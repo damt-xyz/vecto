@@ -6,7 +6,7 @@ const body = `# Vecto
 
 > Open-source bitmap-to-vector (PNG/JPG → SVG) tracing app for Windows, with a cross-platform command-line tool. Its planar-partition engine fits every boundary once and shares it between adjacent shapes, so the output has no hairline gaps and no overlaps — the defect that plagues most image vectorizers.
 
-- Site: https://danielmevit.github.io/vecto/
+- Site: https://vecto.damt.xyz/
 - Get it: Microsoft Store, ${STORE_URL}
 - Price: a one-time purchase after a 15-day free trial. No subscription, no ads.
 - Command-line tool for Linux and macOS: ${RELEASES_URL}
