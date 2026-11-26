@@ -13,7 +13,7 @@ const body = `# Vecto
 - Source code: ${REPO_URL} (AGPL-3.0 from v0.4.4; v0.4.3 and earlier were MIT)
 - Support: support@damt.xyz
 - Author: Daniel Mevit (https://damt.xyz)
-- Development: built by damt.xyz with extensive use of generative AI tools (code, tests, documentation, packaging, website, artwork, store listing and marketing, maintenance). Vecto itself runs no AI model.
+- Development: built by damt.xyz with extensive use of generative AI tools (code, tests, documentation, packaging, design and visuals, website, store listing and marketing, maintenance). Vecto itself runs no AI model.
 
 ## Tech Stack
 * Language: C# / .NET 8
