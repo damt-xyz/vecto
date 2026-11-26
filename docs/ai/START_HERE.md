@@ -9,7 +9,7 @@ no overlaps between shapes. C# / .NET 8 / WPF.
 (GitHub; the owner reported the Store update submitted); v0.4.3 was the previous release
 ($7.99 one-time was the price last locally verified,
 https://apps.microsoft.com/detail/9PM61P4NC8J2) and free/open-source on GitHub Releases;
-product site is Store-first at https://danielmevit.github.io/vecto/ (`site/`, deploys from
+product site is Store-first at https://vecto.damt.xyz/ (`site/`, deploys from
 `main`). Beyond the release, `dev` carries the unreleased CAD/PDF/DXF arc (Line art mode,
 centerline strokes, clean primitives, source-supported arc/attached-line recovery, PDF
 in/out, DXF R12) — see CHANGELOG "Unreleased". The accepted `dev` checkpoint is 394ebf6

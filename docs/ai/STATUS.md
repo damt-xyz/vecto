@@ -15,7 +15,7 @@ Point-in-time status for any agent picking up Vecto. Living orientation is in
   **$7.99** one-time is the price last locally verified (v0.4.3 era). Nothing newer about
   Store price/approval is asserted here.
 - Also **free and open source (AGPL-3.0-only from v0.4.4; v0.4.3 and earlier MIT)** — the same app is downloadable free from GitHub Releases, and the source builds it. The Store purchase buys convenience: one-click, auto-updating, signed install, and it supports development.
-- **Product site is Store-first**, live at https://danielmevit.github.io/vecto/ (deploys from `main` via `.github/workflows/deploy.yml`). The site is the **github.io** URL — `vecto.app` is an unrelated parking page, not this project.
+- **Product site is Store-first**, live at https://vecto.damt.xyz/ (deploys from `main` via `.github/workflows/deploy.yml`). The site is the **github.io** URL — `vecto.app` is an unrelated parking page, not this project.
 - **Dev-only shipped stages (merged to `dev`, NOT released; accepted `dev` base is
   394ebf6, 2026-11-04: Codex lead gate on the merged VEC-140 attached-line tree — the
   Codex lead integrated and reviewed the Claude-authored VEC-140 implementation, with an
