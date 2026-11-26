@@ -10,6 +10,21 @@ const description =
 // Newest first. Add new releases at the top.
 const releases = [
   {
+    v: "0.4.4",
+    d: "2026-10-15",
+    notes: `New app icon, friendlier tips and a new licence. The white Vecto "V" now sits on a solid navy square, so it stays clear on dark taskbars and at small sizes. Small pictures get a tip to use a bigger version, and pictures with smooth colour fades explain that fades come out as bands of colour — one line in the status bar, and the traced result never changes. Light pastel colours next to white keep their own colour instead of fading into one near-white. Vecto is AGPL-3.0 from this version (0.4.3 and earlier stay MIT), with commercial licences available.`,
+  },
+  {
+    v: "0.4.3",
+    d: "2026-10-13",
+    notes: `Tracing quality round: 15% fewer wrong pixels on icons, flags and emoji, 24% fewer on JPEGs (with 39% fewer nodes), and up to 38% fewer on real-world logos, while photos, painted art and old scans are unchanged. Straight edges in JPEGs now come out straight, small dark text in JPEGs stays dark, and large scans trace faster than in 0.4.2. The command-line tool reads JPEGs exactly like the app, so results match on Windows, Linux and macOS. Everyday failures (a locked export folder, a busy clipboard, a file that won't open) now show a short message instead of an error dialog.`,
+  },
+  {
+    v: "0.4.2",
+    d: "2026-07-19",
+    notes: `Corners move to their true sub-pixel position: straight sides are fitted as one line from both ends, and sides within 1° of horizontal, vertical or 45° snap exactly, so they come out mathematically straight. Windows packaging arrives: one script builds the single-file app, the portable ZIP and the Microsoft Store package. A portable mode keeps settings next to the app.`,
+  },
+  {
     v: "0.4.1",
     d: "2026-07-08",
     notes: `First public release. The dark UI theme lands — near-black surfaces, hairline borders, the blue accent, Inter typography and a dark title bar — plus the app icon, the MIT license, and downloads on GitHub Releases: the Windows app as a single self-contained file, and the vecto command-line tool for Windows, Linux and macOS.`,
