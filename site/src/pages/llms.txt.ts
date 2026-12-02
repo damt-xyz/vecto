@@ -10,7 +10,7 @@ const body = `# Vecto
 - Get it: Microsoft Store, ${STORE_URL}
 - Price: a one-time purchase after a 15-day free trial. No subscription, no ads.
 - Command-line tool for Linux and macOS: ${RELEASES_URL}
-- Source code: ${REPO_URL} (AGPL-3.0 from v0.4.4; v0.4.3 and earlier were MIT)
+- Source code: ${REPO_URL} (Apache-2.0)
 - Support: support@damt.xyz
 - Author: Daniel Mevit (https://damt.xyz)
 - Development: built by damt.xyz with extensive use of generative AI tools (code, tests, documentation, packaging, website, store listing and marketing materials, maintenance),

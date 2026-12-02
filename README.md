@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="https://apps.microsoft.com/detail/9PM61P4NC8J2"><img src="https://img.shields.io/badge/Microsoft%20Store-%247.99-0C8CE9" alt="Get it on the Microsoft Store — $7.99"/></a>
-  <img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="AGPL-3.0 license"/>
+  <img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"/>
   <img src="https://img.shields.io/badge/platform-Windows%20app%20%C2%B7%20Linux%20%2F%20macOS%20CLI-0C8CE9" alt="Windows app, plus a command-line tool for Linux and macOS"/>
   <img src="https://img.shields.io/badge/.NET-8.0-512BD4" alt=".NET 8"/>
   <img src="https://img.shields.io/badge/dependencies-zero%20(engine)-success" alt="zero-dependency engine"/>
@@ -146,12 +146,9 @@ Throughout, a real person steers the work and decides what is released.
 
 ## License
 
-From v0.4.4 on, Vecto is licensed under the [GNU AGPL-3.0-only](LICENSE) — © 2026 Daniel Mitev
-(publicly Daniel Mevit, [@danielmevit](https://github.com/danielmevit)); see [NOTICE](NOTICE).
+Vecto is licensed under the [Apache License, Version 2.0](LICENSE) (see [NOTICE](NOTICE)).
+© 2026 Daniel Mitev (publicly Daniel Mevit, [@danielmevit](https://github.com/danielmevit)).
 Versions up to and including v0.4.3 were released under the MIT License and stay MIT.
-
-Want Vecto in a closed-source or commercial product without the AGPL obligations? Commercial
-licences are available on request — contact Daniel Mevit (@danielmevit).
 
 The Vecto name and logo belong to Daniel Mitev (Daniel Mevit); forks must use a different name
 and logo.
