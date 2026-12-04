@@ -1,140 +1,92 @@
 <p align="center">
-  <img src="assets/readme/featured.jpg" alt="Vecto — Image to Vector: the Vecto logo, pixels on the left turning into a clean vector path on the right"/>
+  <a href="https://vecto.damt.xyz/">
+    <img src="assets/Vecto_Icon_1024x1024.png" width="80" height="80" alt="Vecto app icon" />
+  </a>
 </p>
 
 <h1 align="center">Vecto</h1>
 
-<p align="center"><b>Image to Vector</b></p>
+<p align="center">Pixels in. Clean vectors out.</p>
 
 <p align="center">
-  Free and open source. Trace PNG and JPG images — logos, icons, illustrations, pixel art, scans — into clean, editable <b>SVG</b><br/>
-  with mathematically exact circles, true straight lines, and zero gaps between shapes.
+  <a href="https://apps.microsoft.com/detail/9PM61P4NC8J2"><strong>Microsoft Store</strong></a> ·
+  <a href="https://github.com/damt-xyz/vecto/releases/latest">Download</a> ·
+  <a href="https://vecto.damt.xyz/">Website</a> ·
+  <a href="docs/README.md">Docs</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 <p align="center">
-  <a href="https://apps.microsoft.com/detail/9PM61P4NC8J2"><img src="https://img.shields.io/badge/Microsoft%20Store-%247.99-0C8CE9" alt="Get it on the Microsoft Store — $7.99"/></a>
-  <img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"/>
-  <img src="https://img.shields.io/badge/platform-Windows%20app%20%C2%B7%20Linux%20%2F%20macOS%20CLI-0C8CE9" alt="Windows app, plus a command-line tool for Linux and macOS"/>
-  <img src="https://img.shields.io/badge/.NET-8.0-512BD4" alt=".NET 8"/>
-  <img src="https://img.shields.io/badge/dependencies-zero%20(engine)-success" alt="zero-dependency engine"/>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="assets/readme/hero-light.webp" />
+    <img src="assets/readme/hero-dark.webp" width="100%" alt="A small pixelated PNG badge traced by Vecto into a crisp vector image, its outlines drawn shape by shape, with a magnifier showing pixels on one side and smooth vector edges on the other" />
+  </picture>
 </p>
+
+Vecto traces PNG and JPG logos, icons and illustrations into clean, editable SVG. Circles come out as exact circles,
+straight edges as straight lines, and there are no gaps between colors. It runs on your PC, so your artwork never
+leaves it.
+
+## What you get
+
+- **No gaps, no overlaps.** Vecto treats the image as one connected mosaic. Every border between two colors is fitted
+  once and shared by both sides, so the hairline cracks other tracers leave cannot happen.
+- **Real lines, real circles.** Straight edges come out straight, and circles, dots and round caps come out as exact
+  arcs, so logos keep the geometry they were drawn with.
+- **Sharper than the pixels.** Vecto reads the anti-aliased edges and places each border with sub-pixel precision
+  instead of snapping to the pixel grid.
+- **Side by side, live.** The original and the vector sit next to each other with synced zoom and pan. Change colors,
+  style or detail and Vecto traces again on the spot.
+- **Fast.** A small logo traces in well under a second; a 4K photo takes a few seconds.
+- **Private.** No account and no network code. Tracing runs entirely on your PC, with no internet needed.
+- **A command-line tool too.** The same engine as `vecto` for Windows, Linux and macOS, for batch jobs and pipelines.
+  The same input always gives the byte-identical SVG.
 
 <p align="center">
-  <sub><a href="https://apps.microsoft.com/detail/9PM61P4NC8J2"><b>Get it on the Microsoft Store</b></a> for a one-click, auto-updating, signed install that supports development — or build the same open-source app free from the source below.</sub>
+  <img src="assets/readme/app.png" width="100%" alt="The Vecto app showing an image and its vector side by side, with the color, style and detail settings" />
 </p>
-
-![Vecto in a 21-second loop: the app side by side, sharp at any size, exact lines and circles, what works best, three steps, which Style and how much Detail](assets/readme/slideshow.webp)
-
-**Vecto** is a bitmap-to-vector tracing app (auto-tracer / image vectorizer) in the spirit of
-Vector Magic and Adobe Illustrator's Image Trace — but free, open source, and built around one
-structural idea: the traced image is a **planar partition**. Every boundary between two shapes
-is fitted *once* and shared by both sides, so the output physically cannot contain the hairline
-gaps and overlaps that plague most PNG-to-SVG converters.
-
-## Why Vecto instead of other vectorizers?
-
-- **No gaps, no overlaps — by construction.** Shared-boundary planar tracing (the same
-  property Vector Magic's output has, and stacked-layer tracers like potrace don't).
-- **Geometric intelligence.** Straight edges become true straight lines, circles and round
-  caps become mathematically exact arcs (least-squares circle fits) — not wobbly
-  approximations. Icons and logos come out looking *designed*, not traced.
-- **Sub-pixel precision.** Anti-aliasing encodes where the real edge is; Vecto reads it and
-  places boundaries at sub-pixel positions instead of snapping to the pixel grid.
-- **Live side-by-side compare** with synced zoom/pan, segmentation view, palette swatches,
-  and instant re-trace on every setting change. Copy the SVG straight to your clipboard.
-- **Fast.** A 250 px logo traces in ~60 ms; a 4K photo posterizes in ~4.5 s.
-- **Deterministic and tested.** Same input → byte-identical SVG; 14 geometric-invariant
-  tests (exact area preservation, corner exactness, circle accuracy, culture safety).
-- **Headless CLI + benchmark harness** for batch tracing and objective quality measurement.
-
-## Best results — do's and don'ts
-
-Vecto is built for **flat-color graphics**. Know what to feed it:
-
-| Do | Don't |
-|---|---|
-| Logos, icons, badges, stickers, flags | Smooth gradients and soft shadows — they are traced as bands of color |
-| Flat illustrations and cartoon art with clear outlines | Small text — letters can lose their shape; retype text in your vector editor |
-| Clean line drawings and scans of line art | Small or low-resolution images (thumbnails, icons around 128 px) — fine detail is lost |
-| The largest, sharpest version of the image you have (PNG, or a high-quality JPEG) | Photos and painterly art — they come out posterized, not photo-real |
 
 ## Install
 
-### Option 1 — Download (recommended, no setup)
+The desktop app runs on Windows 10 or 11, 64-bit.
 
-Grab the latest from the **[Releases page](https://github.com/DanielMevit/Vecto/releases)**:
+- **[Microsoft Store](https://apps.microsoft.com/detail/9PM61P4NC8J2):** signed, updates itself, and supports
+  development. It is a one-time purchase after a 15-day free trial, with no subscription.
+- **[GitHub release](https://github.com/damt-xyz/vecto/releases/latest):** free and open source.
 
-- **`Vecto-x.y.z.exe`** — the desktop app as one self-contained file. Download, run, done —
-  no .NET, no installer.
-- **`Vecto-x.y.z-win-x64.zip`** — the app **plus the `vecto` command-line tool** (unzip
-  anywhere; add the folder to `PATH` to use `vecto` from any terminal).
+| Download | What it is |
+|---|---|
+| `Vecto-<version>.exe` | The Windows app as one file. Download and run, nothing to install. |
+| `Vecto-<version>-win-x64.zip` | The Windows app plus the `vecto` command-line tool. |
+| `vecto-<version>-linux-x64` | The command-line tool for Linux. |
+| `vecto-<version>-osx-arm64` / `-osx-x64` | The command-line tool for macOS (Apple silicon / Intel). |
 
-**CLI for Linux and macOS** (`vecto-x.y.z-linux-x64` / `-osx-x64` / `-osx-arm64`) is on the same page — full tracing, batch and benchmarking from any terminal (`chmod +x` after download).
+[Install and uninstall](docs/user/install.md) covers the first run, where settings live and how to remove Vecto.
 
-SHA-256 checksums are listed in each release. Windows SmartScreen may warn on first run
-(new, unsigned executable) — choose *More info → Run anyway*.
+## Best results
 
-### Option 2 — Build from source
+Vecto is made for flat-color graphics: logos, icons, badges, stickers, flags, flat illustrations, clean line drawings
+and scans. Smooth gradients, photos and small text are not its strength. Use the largest, sharpest image you have;
+[Best results](docs/user/best-results.md) explains why.
 
-Requires Windows 10/11 and the free
-[.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0):
+## Documentation
 
-```bash
-git clone https://github.com/DanielMevit/Vecto.git
-cd Vecto
-dotnet build -c Release
-```
+- [Install and uninstall](docs/user/install.md)
+- [Using the app](docs/user/using-vecto.md)
+- [Best results](docs/user/best-results.md)
+- [Command line](docs/user/command-line.md)
+- [How it works](docs/user/how-it-works.md)
+- [FAQ](docs/user/faq.md)
 
-After the build:
+[All docs](docs/README.md) has the full list, including building from source.
 
-- **Desktop app:** `Vecto.App\bin\Release\net8.0-windows\Vecto.exe` — run it directly or
-  pin it to the taskbar.
-- **CLI:** `Vecto.Cli\bin\Release\net8.0\vecto.exe` — add that folder to your `PATH` to
-  call `vecto` from anywhere.
+## Contributing
 
-On **Linux or macOS**, use the ready-made `vecto` command-line downloads from the
-[Releases page](https://github.com/DanielMevit/Vecto/releases) — the desktop app itself is Windows-only.
-
-## Using Vecto
-
-**App:** drop / paste (Ctrl+V) / open any PNG, JPG, BMP or GIF → automatic trace →
-export or copy SVG. Transparency is preserved. Tip: feed the highest-resolution image you
-have — trace quality scales with input size.
-
-**CLI:**
-
-```bash
-vecto trace logo.png -o logo.svg --stats       # vectorize an image
-vecto trace photo.jpg --style photo --colors 24
-vecto bench original.svg --scale 2             # round-trip quality benchmark vs ground truth
-vecto samples out/                             # generate test images
-```
-
-## How it works
-
-Palette inference (weighted k-means++ in Oklab) → segmentation with small-region absorption
-→ **planar boundary graph** (every chain between junctions traced once, shared by both
-regions) → corner detection with sub-pixel validation → clamped smoothing + sub-pixel edge
-refinement → simplest-model-first fitting (line → circular arc → least-squares Bezier) →
-compact SVG. The full stage-by-stage map with parameters and code anchors lives in
-[`docs/ai/ALGORITHM_INDEX.md`](docs/ai/ALGORITHM_INDEX.md).
-
-Every algorithm is from the open literature (Schneider curve fitting, k-means++, Kåsa
-circle fit, Oklab, Douglas–Peucker) — no license-encumbered code anywhere in the engine.
-
-## Roadmap
-
-Palette editor & tracing wizard, background removal, batch mode, PDF/EPS/DXF export,
-segmentation editing tools, centerline (stroke) tracing. See [ROADMAP.md](ROADMAP.md).
-
-## Contributing & docs
-
-The repo is agent-friendly and human-friendly: start at [`AGENTS.md`](AGENTS.md) →
-[`docs/ai/START_HERE.md`](docs/ai/START_HERE.md). Build must stay at 0 warnings; every
-engine change should pass `vecto bench` before/after. PRs welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). By contributing, you agree
-that Daniel Mitev may relicense your contribution, including under commercial licences.
-
-Brand (name, logo, app icon, colours): [docs/brand/BRAND.md](docs/brand/BRAND.md).
+- Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+- The build must stay at 0 warnings, `dotnet test` must pass, and engine changes are checked with `vecto trace --check`
+  and `vecto bench` before and after.
+- [Build from source](docs/development/build-from-source.md) has the steps; project conventions are in
+  [AGENTS.md](AGENTS.md).
 
 ## Development & AI disclosure
 
@@ -146,19 +98,9 @@ Throughout, a real person steers the work and decides what is released.
 
 ## License
 
-Vecto is licensed under the [Apache License, Version 2.0](LICENSE) (see [NOTICE](NOTICE)).
+[Apache License, Version 2.0](LICENSE) (see [NOTICE](NOTICE)). Versions up to and including v0.4.3 were released
+under the MIT License and stay MIT. The Vecto name and logo belong to Daniel Mitev (Daniel Mevit); forks must use a
+different name and logo. The tracing engine (`Vecto.Core`) has no dependencies; the command-line tool uses
+SixLabors.ImageSharp to read images (see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
+
 © 2026 Daniel Mitev (publicly Daniel Mevit, [@danielmevit](https://github.com/danielmevit)).
-Versions up to and including v0.4.3 were released under the MIT License and stay MIT.
-
-The Vecto name and logo belong to Daniel Mitev (Daniel Mevit); forks must use a different name
-and logo.
-
-Engine (`Vecto.Core`) has zero dependencies; the CLI uses SixLabors.ImageSharp 4.1.x for image
-decoding (see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
-
----
-
-*Keywords: image to vector converter, PNG to SVG, JPG to SVG, vectorize logo, image
-tracing software, auto trace, bitmap to vector graphics, free Vector Magic alternative,
-Illustrator Image Trace alternative, potrace alternative with color, SVG converter
-Windows, vectorizer C# .NET.*
