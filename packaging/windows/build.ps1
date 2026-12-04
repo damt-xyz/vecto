@@ -18,7 +18,7 @@
         ... -SkipPublish   reuse existing publish\app-* outputs
         ... -SkipMsix      exe + portable ZIP only
         ... -Store         Store package; identity comes from the environment:
-                             VECTO_STORE_IDENTITY_NAME      e.g. 12345DanielMevit.Vecto
+                             VECTO_STORE_IDENTITY_NAME      e.g. 12345Publisher.Vecto
                              VECTO_STORE_PUBLISHER          e.g. CN=A1B2C3D4-....
                              VECTO_STORE_PUBLISHER_DISPLAY  publisher display name
                            (Partner Center: your app -> Product management ->

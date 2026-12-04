@@ -48,7 +48,7 @@ allowed to differ; if it objects, set both to the reserved name.
 | Secondary category | (optional; leave blank) |
 | Privacy policy URL | `https://vecto.damt.xyz/privacy/` |
 | Website | `https://vecto.damt.xyz/` |
-| Support contact info | `https://github.com/danielmevit/vecto/issues` |
+| Support contact info | `https://github.com/damt-xyz/vecto/issues` |
 
 **Product declarations** (checkboxes):
 - Uses the Microsoft commerce platform for purchases — **yes** ($7.99 paid app, Store checkout)
@@ -170,7 +170,7 @@ than being re-fetched each time. `build.ps1 -Store` reads them from the environm
 |---------|-------|
 | `VECTO_STORE_IDENTITY_NAME` | `Mevit.Vecto-ImagetoVector` |
 | `VECTO_STORE_PUBLISHER` | `CN=FC84DC20-8F99-4304-B4A8-3C0DA3D25EF4` |
-| `VECTO_STORE_PUBLISHER_DISPLAY` | `Mevit` |
+| `VECTO_STORE_PUBLISHER_DISPLAY` | `damt.xyz` (the Partner Center account name since November 2026) |
 
 Reserved name: **Vecto - Image to Vector** (the identity is that string with spaces
 stripped, which is how you can check the two still agree — `Properties/DisplayName` in the
@@ -190,7 +190,7 @@ From Windows PowerShell at the repo root:
 ```powershell
 $env:VECTO_STORE_IDENTITY_NAME    = "Mevit.Vecto-ImagetoVector"
 $env:VECTO_STORE_PUBLISHER        = "CN=FC84DC20-8F99-4304-B4A8-3C0DA3D25EF4"
-$env:VECTO_STORE_PUBLISHER_DISPLAY = "Mevit"
+$env:VECTO_STORE_PUBLISHER_DISPLAY = "damt.xyz"
 powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Store
 ```
 

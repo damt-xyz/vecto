@@ -81,10 +81,10 @@ bitmap to vector
 
 
 ## Copyright and trademark info (optional)
-© 2026 Daniel Mevit
+© 2026 damt.xyz
 
 ## Developed by (optional)
-Daniel Mevit — damt.xyz
+damt.xyz
 
 ## Category
 Photo & video (or: Productivity; Photo & video fits a design tool better)

@@ -12,7 +12,7 @@ const body = `# Vecto
 - Command-line tool for Linux and macOS: ${RELEASES_URL}
 - Source code: ${REPO_URL} (Apache-2.0)
 - Support: support@damt.xyz
-- Author: Daniel Mevit (https://damt.xyz)
+- Author: damt.xyz (https://damt.xyz)
 - Development: built by damt.xyz with extensive use of generative AI tools (code, tests, documentation, packaging, website, store listing and marketing materials, maintenance),
   steered by a real person who decides what is released. Vecto itself runs no AI model.
 
@@ -32,7 +32,7 @@ const body = `# Vecto
 
 ## Install & Run from Source
 \`\`\`bash
-git clone https://github.com/danielmevit/vecto.git
+git clone https://github.com/damt-xyz/vecto.git
 cd vecto
 dotnet build -c Release
 \`\`\`
