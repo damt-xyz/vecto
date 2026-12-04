@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Version>0.4.4</Version>
-    <Authors>Daniel Mevit</Authors>
+    <Authors>damt.xyz</Authors>
     <Product>Vecto</Product>
     <!-- Apache-2.0 (see LICENSE and NOTICE) -->
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>

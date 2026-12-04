@@ -1,6 +1,5 @@
 Vecto (Image to Vector)
-Copyright 2026 Daniel Mitev
-Public attribution: Daniel Mevit (@danielmevit)
+Copyright 2026 damt.xyz and contributors
 Original project: https://github.com/damt-xyz/vecto
 
 Unless otherwise indicated, original Vecto source code and documentation
@@ -13,8 +12,9 @@ warranty disclaimers and liability limitations.
 
 Trademark
 
-The Vecto name and logo belong to Daniel Mitev (Daniel Mevit, damt.xyz).
-Forks must use a different name and logo (see Apache License 2.0 Section 6).
+The Vecto name and logo are trademarks of damt.xyz. The Apache License does
+not grant permission to use them (section 6), so forks must use a different
+name and logo.
 
 Third-party components bundled with Vecto keep their own licenses; see
 THIRD-PARTY-NOTICES.md.
