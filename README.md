@@ -43,7 +43,10 @@ leaves it.
   The same input always gives the byte-identical SVG.
 
 <p align="center">
-  <img src="assets/readme/app.png" width="100%" alt="The Vecto app showing an image and its vector side by side, with the color, style and detail settings" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/app.png" />
+    <img src="assets/readme/app-light.png" width="100%" alt="The Vecto app tracing a colourful landscape badge: the original image on the left, the clean vector result on the right, with the palette, style and detail settings beside them" />
+  </picture>
 </p>
 
 ## Install

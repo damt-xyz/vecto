@@ -1,6 +1,6 @@
 # Using the app
 
-![The Vecto app showing an image and its vector side by side, with the color, style and detail settings](../../assets/readme/app.png)
+![The Vecto app tracing a colourful landscape badge: the original image on the left, the vector result on the right, with the palette, style and detail settings](../../assets/readme/app.png)
 
 1. **Drop in an image.** Open a file, drag it in or paste with Ctrl + V. PNG, JPG, BMP and GIF work, and transparency
    is kept. You can also open images with Vecto from File Explorer.
