@@ -1,0 +1,15 @@
+---
+// Background motif: slow Bézier curves with their control handles (see src/scripts/bezierfield.ts).
+// Put it inside an element with data-bf="active|calm"; an optional [data-bf-anchor] child is the focus.
+---
+<canvas class="bf" aria-hidden="true"></canvas>
+<script>import '../scripts/bezierfield.ts';</script>
+
+<style>
+  :global([data-bf]) { position: relative; isolation: isolate; }
+  :global([data-bf] > :not(.bf)) { position: relative; z-index: 1; }
+  .bf {
+    position: absolute; inset: 0; z-index: 0; inline-size: 100%; block-size: 100%;
+    pointer-events: none; display: block;
+  }
+</style>

@@ -1,0 +1,136 @@
+---
+// Hero stage: the real Vecto 0.4.4 output of badge-160.png, drawn path by path as outlines with node handles,
+// then filled, then the status line. ~9 s loop. Without JS or with reduced motion the finished state shows.
+import svgRaw from '../assets/badge-160.svg?raw';
+import { t } from '../lib/i18n';
+interface Props { lang: string }
+const { lang } = Astro.props;
+
+const LOOP = 9; // seconds
+const paths = [...svgRaw.matchAll(/<path fill="(#[0-9a-f]{6})"[^>]*\sd="([^"]+)"/gi)].map((m) => ({ fill: m[1], d: m[2].trim() }));
+// Anchor points: the end point of every absolute M / L / C segment (the engine writes only those).
+const anchors = (d: string) => {
+  const out: [number, number][] = [];
+  for (const m of d.matchAll(/([MLC])([^MLCZ]*)/g)) {
+    const n = m[2].trim().split(/[\s,]+/).map(Number);
+    if (n.length >= 2) out.push([n[n.length - 2], n[n.length - 1]]);
+  }
+  // Drop the closing point when it repeats the start.
+  return out.filter((p, i) => i === 0 || p[0] !== out[i - 1][0] || p[1] !== out[i - 1][1]);
+};
+// Loupe: a 13 x 13 px window on the right edge of the orange sun (x 119–132, y 59–72, the lower-right edge), ~6x.
+const LOUPE_VB = '119 59 13 13';
+const pct = (s: number) => `${((s / LOOP) * 100).toFixed(2)}%`;
+const START = 0.4, STEP = 0.55, DRAW = 0.75, FILL_AT = 5.0, FILL_END = 5.9, STATS_AT = 6.6, LOUPE_AT = 6.0, HOLD_END = 8.4;
+const shapes = paths.map((p, i) => ({ ...p, i, nodes: anchors(p.d) }));
+const kf = shapes.map(({ i }) => {
+  const s = START + i * STEP, e = s + DRAW;
+  return `@keyframes tr-o${i}{0%,${pct(s)}{stroke-dashoffset:1;opacity:1}${pct(e)}{stroke-dashoffset:0;opacity:1}${pct(FILL_AT + 0.2)}{stroke-dashoffset:0;opacity:1}${pct(FILL_END)},100%{stroke-dashoffset:0;opacity:0}}`
+    + `@keyframes tr-h${i}{0%,${pct(s + 0.15)}{opacity:0}${pct(s + 0.4)}{opacity:1}${pct(FILL_AT)}{opacity:1}${pct(FILL_END - 0.2)},100%{opacity:0}}`;
+}).join('')
+  + `@keyframes tr-f{0%,${pct(FILL_AT)}{opacity:0}${pct(FILL_END)},${pct(HOLD_END)}{opacity:1}100%{opacity:0}}`
+  + `@keyframes tr-l{0%,${pct(LOUPE_AT)}{opacity:0;transform:scale(.85)}${pct(LOUPE_AT + 0.3)},${pct(HOLD_END)}{opacity:1;transform:none}100%{opacity:0;transform:none}}`
+  + `@keyframes tr-s{0%,${pct(STATS_AT)}{opacity:0}${pct(STATS_AT + 0.3)},${pct(HOLD_END)}{opacity:1}100%{opacity:0}}`;
+const css = `${kf}@media (prefers-reduced-motion: no-preference){`
+  + shapes.map(({ i }) => `.tr-play .tr-o${i}{animation:tr-o${i} ${LOOP}s linear infinite}.tr-play .tr-h${i}{animation:tr-h${i} ${LOOP}s linear infinite}`).join('')
+  + `.tr-play .tr-fills{animation:tr-f ${LOOP}s linear infinite}.tr-play .tr-loupe{animation:tr-l ${LOOP}s linear infinite}.tr-play .tr-stats{animation:tr-s ${LOOP}s linear infinite}`
+  + `.tr-play.tr-paused *{animation-play-state:paused!important}}`;
+---
+<div class="stage" role="img" aria-label={t(lang, 'hero.demoLabel')} id="trace-demo" data-bf-anchor>
+  <div class="window" aria-hidden="true">
+    <div class="win-bar">
+      <img src="/assets/vecto_icon_180.png" alt="" width="16" height="16" />
+      <span>{t(lang, 'hero.demoWindow')}</span>
+    </div>
+    <div class="panes">
+      <figure class="pane">
+        <div class="art"><img class="px" src="/assets/badge-160.png" alt="" width="160" height="160" /><span class="loupe loupe-px" aria-hidden="true"></span></div>
+        <figcaption>{t(lang, 'hero.demoIn')}</figcaption>
+      </figure>
+      <figure class="pane">
+        <div class="art">
+          <svg class="vec" viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+            <g class="tr-fills">{shapes.map((s) => <path fill={s.fill} d={s.d} />)}</g>
+            <g class="tr-lines">
+              {shapes.map((s) => <path class={`tr-o tr-o${s.i}`} d={s.d} pathLength="1" />)}
+            </g>
+            <g class="tr-nodes">
+              {shapes.map((s) => (
+                <g class={`tr-h tr-h${s.i}`}>{s.nodes.map(([x, y]) => <rect x={x - 1.1} y={y - 1.1} width="2.2" height="2.2" />)}</g>
+              ))}
+            </g>
+          </svg>
+          <span class="loupe tr-loupe" aria-hidden="true"><svg viewBox={LOUPE_VB} xmlns="http://www.w3.org/2000/svg">{shapes.map((s) => <path fill={s.fill} d={s.d} />)}</svg></span>
+        </div>
+        <figcaption>{t(lang, 'hero.demoOut')}</figcaption>
+      </figure>
+    </div>
+    <div class="status"><span class="tr-stats">{t(lang, 'hero.demoStats')}</span></div>
+  </div>
+</div>
+<style set:html={css} is:inline></style>
+
+<script>
+  const stage = document.getElementById('trace-demo');
+  if (stage) {
+    stage.classList.add('tr-play');
+    // Paused offscreen and in hidden tabs.
+    let onScreen = true;
+    const sync = () => stage.classList.toggle('tr-paused', !onScreen || document.hidden);
+    new IntersectionObserver((es) => { onScreen = es[0].isIntersecting; sync(); }).observe(stage);
+    document.addEventListener('visibilitychange', sync);
+  }
+</script>
+
+<style>
+  .stage { position: relative; isolation: isolate; }
+  .stage::before {
+    content: ''; position: absolute; z-index: -1; inset-block: -14%; inset-inline: -10%;
+    background: var(--shot-pool); pointer-events: none;
+  }
+  /* The app's own dark look in both site themes. */
+  .window {
+    background: #111113; border-radius: 10px; overflow: hidden; box-shadow: var(--shot-shadow);
+    color: #E8E8E8; color-scheme: dark;
+  }
+  .win-bar {
+    display: flex; align-items: center; gap: 8px; background: #202020;
+    padding-block: 8px; padding-inline: 12px; font-size: 0.8125rem; color: #B4B4B4; white-space: nowrap; overflow: hidden;
+  }
+  .win-bar img { inline-size: 16px; block-size: 16px; border-radius: 3px; flex: none; }
+  .win-bar span { overflow: hidden; text-overflow: ellipsis; }
+  .panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1px; background: #1C1C1E; }
+  @media (max-width: 559px) { .panes { grid-template-columns: minmax(0, 1fr); } }
+  .pane { margin: 0; background: #111113; padding: clamp(14px, 2.2vw, 24px); display: grid; gap: 10px; }
+  .art { background: #F7F7F5; aspect-ratio: 1; display: grid; place-items: center; padding: 8%; }
+  @media (max-width: 559px) { .art { aspect-ratio: auto; padding: 14px; } .art > :not(.loupe) { inline-size: min(100%, 190px); } }
+  .px, .vec { inline-size: 100%; block-size: auto; aspect-ratio: 1; display: block; }
+  .px { image-rendering: pixelated; }
+  /* Magnifier, same spot in both panels, in the light frame's top-start corner (clear of the mountains). */
+  .art { position: relative; --lp: 80px; }
+  @media (max-width: 1279px) { .art { --lp: 72px; } }
+  @media (max-width: 559px) { .art { --lp: 64px; } }
+  .loupe {
+    position: absolute; inset-block-start: 3%; inset-inline-start: 3%; inline-size: var(--lp); block-size: var(--lp);
+    border-radius: 50%; overflow: hidden; background-color: #F7F7F5;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), 0 0 0 2px rgba(0, 0, 0, 0.18), 0 8px 20px -6px rgba(0, 0, 0, 0.55);
+  }
+  .loupe-px {
+    background-image: url(/assets/badge-160.png); background-repeat: no-repeat; image-rendering: pixelated;
+    background-size: calc(var(--lp) * 160 / 13) auto;
+    background-position: calc(var(--lp) * -119 / 13) calc(var(--lp) * -59 / 13);
+  }
+  /* Phones: the loupe sits in the empty frame beside the image, vertically centred. */
+  @media (max-width: 559px) { .loupe { inset-block-start: calc(50% - var(--lp) / 2); inset-inline-start: 12px; } }
+  .loupe svg { display: block; inline-size: 100%; block-size: 100%; }
+  figcaption { font-size: 0.8125rem; color: #B4B4B4; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .status {
+    background: #171717; border-block-start: 1px solid #242426; min-block-size: 34px;
+    padding-block: 7px; padding-inline: 12px; font-size: 0.8125rem; color: #C8C8C8; font-variant-numeric: tabular-nums;
+  }
+  /* Finished state by default (no JS, reduced motion): fills and stats shown, outlines and nodes hidden. */
+  .tr-o { fill: none; stroke: #0C8CE9; stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round;
+    stroke-dasharray: 1 1; stroke-dashoffset: 0; opacity: 0; }
+  .tr-h { opacity: 0; }
+  .tr-h rect { fill: #FFFFFF; stroke: #0C8CE9; stroke-width: 1; vector-effect: non-scaling-stroke; }
+</style>

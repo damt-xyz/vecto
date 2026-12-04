@@ -1,8 +1,6 @@
 ---
-import SiteHeader from "../components/SiteHeader.astro";
-import SiteFooter from "../components/SiteFooter.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
 import { REPO_URL } from "../lib/site";
-const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const title = "Changelog | Vecto";
 const description =
   "Version history for Vecto, the open-source image-to-vector (PNG to SVG) converter for Windows. Every release, what changed, and when.";
@@ -12,7 +10,7 @@ const releases = [
   {
     v: "0.4.4",
     d: "2026-10-15",
-    notes: `New app icon, friendlier tips and a new licence. The white Vecto "V" now sits on a solid navy square, so it stays clear on dark taskbars and at small sizes. Small pictures get a tip to use a bigger version, and pictures with smooth colour fades explain that fades come out as bands of colour — one line in the status bar, and the traced result never changes. Light pastel colours next to white keep their own colour instead of fading into one near-white. Vecto is AGPL-3.0 from this version (0.4.3 and earlier stay MIT), with commercial licences available.`,
+    notes: `New app icon, friendlier tips and a new licence. The white Vecto "V" now sits on a solid navy square, so it stays clear on dark taskbars and at small sizes. Small pictures get a tip to use a bigger version, and pictures with smooth colour fades explain that fades come out as bands of colour — one line in the status bar, and the traced result never changes. Light pastel colours next to white keep their own colour instead of fading into one near-white. Vecto is AGPL-3.0 from this version (0.4.3 and earlier stay MIT), with commercial licences available. (Update, December 2026: Vecto is now licensed under Apache 2.0.)`,
   },
   {
     v: "0.4.3",
@@ -51,89 +49,32 @@ const releases = [
   },
 ];
 ---
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title}</title>
-    <meta name="description" content={description} />
-    <link rel="icon" href={`${base}/favicon.ico`} sizes="any" />
-    <link
-      rel="alternate"
-      type="text/plain"
-      href={`${base}/llms.txt`}
-      title="LLM Documentation"
-    />
-    <meta name="theme-color" content="#0a0a0a" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
-    <meta property="og:type" content="website" />
-    <link rel="canonical" href="https://vecto.damt.xyz/changelog/" />
-    <meta property="og:url" content="https://vecto.damt.xyz/changelog/" />
-    <style>
-      :root {
-        --bg: #0a0a0a;
-        --card: #151515;
-        --text: #c9c9c9;
-        --heading: #ffffff;
-        --muted: #8c8c8c;
-        --border: #232323;
-        --accent-hi: #3fa4ee;
-      }
-      * { box-sizing: border-box; }
-      body {
-        font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-          Helvetica, Arial, sans-serif;
-        background: var(--bg);
-        color: var(--text);
-        line-height: 1.65;
-        margin: 0;
-        -webkit-font-smoothing: antialiased;
-      }
-      main { max-width: 820px; margin: 2.5rem auto 4rem; padding: 0 clamp(16px, 4vw, 64px); box-sizing: content-box; }
-      a { color: var(--accent-hi); text-decoration: none; }
-      a:hover { text-decoration: underline; }
-      h1 { color: var(--heading); font-size: 2.5rem; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 0.25rem; }
-      .lede { color: var(--muted); margin: 0 0 3rem; }
-      .release { padding: 1.75rem 0; border-top: 1px solid var(--border); display: grid; grid-template-columns: 130px 1fr; gap: 1.5rem; }
-      .release:first-of-type { border-top: none; }
-      .rel-head { display: flex; flex-direction: column; gap: 0.15rem; }
-      .rel-v { color: var(--accent-hi); font-weight: 600; font-size: 1.15rem; }
-      .rel-d { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
-      .rel-notes { margin: 0; }
-      @media (max-width: 620px) {
-        .release { grid-template-columns: 1fr; gap: 0.4rem; }
-        h1 { font-size: 2rem; }
-      }
-    </style>
-  </head>
-  <body>
-    <SiteHeader />
-    <main>
+<BaseLayout title={title} description={description} page="changelog">
+  <div class="doc">
+    <header class="doc-head">
       <h1>Changelog</h1>
       <p class="lede">
         Every Vecto release, what changed, and when. Newest first. Full technical detail lives in
         <a href={`${REPO_URL}/blob/main/CHANGELOG.md`}>CHANGELOG.md</a>.
       </p>
+    </header>
 
-      {releases.map((r) => (
-        <article class="release">
-          <div class="rel-head">
-            <span class="rel-v">{r.v}</span>
-            <time class="rel-d" datetime={r.d}>{r.d}</time>
-          </div>
-          <p class="rel-notes">{r.notes}</p>
-        </article>
-      ))}
-    </main>
+    {releases.map((r) => (
+      <article class="release doc-sec">
+        <div class="rel-head">
+          <span class="rel-v">{r.v}</span>
+          <time class="rel-d" datetime={r.d}>{r.d}</time>
+        </div>
+        <p class="rel-notes body">{r.notes}</p>
+      </article>
+    ))}
+  </div>
+</BaseLayout>
 
-    <SiteFooter />
-  </body>
-</html>
+<style>
+  .rel-head { display: flex; flex-direction: column; gap: 2px; }
+  .rel-v { font-weight: 620; font-size: 1.25rem; letter-spacing: -0.01em; }
+  .rel-d { color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+  .rel-notes { max-width: 72ch; }
+  @media (min-width: 900px) { .release.doc-sec { grid-template-columns: minmax(140px, 12rem) minmax(0, 72ch); } }
+</style>
