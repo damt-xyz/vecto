@@ -108,8 +108,8 @@ PDFtoImage pulls prebuilt **PDFium** native binaries from the `bblanchon.PDFium.
 packages (win32/linux/macos RID packages; the non-V8 builds — no JavaScript/XFA support
 compiled in). PDFium itself is dual-licensed under **Apache-2.0** and the **BSD-3-Clause**
 -style notice below; the bblanchon binary distribution is MIT/Apache-2.0 and carries the
-PDFium notices forward. All permissive — compatible with Vecto's AGPL-3.0 and commercial
-dual-licensing. Redistributed CLI binaries must carry this licence text.
+PDFium notices forward. All permissive — compatible with Vecto's Apache-2.0 licence.
+Redistributed CLI binaries must carry this licence text.
 
 ### PDFium LICENSE — full text (BSD notice + Apache License 2.0)
 
