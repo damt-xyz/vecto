@@ -11,6 +11,8 @@ vecto trace logo.png -o logo.svg --stats          # vectorize an image and print
 vecto trace photo.jpg --style photo --colors 24   # a photo with a larger palette
 vecto trace *.png --out-dir out                   # trace a batch
 vecto trace icon.png --check                      # verify the no-gaps guarantee
+vecto trace scan.png --style lineart -o cad.dxf   # CAD linework (ASCII DXF R12)
+vecto trace drawing.pdf --pages 1-2 --out-dir out # trace PDF pages (rasterized at 600 DPI)
 vecto bench original.svg --scale 2                # round-trip quality benchmark vs the original vector
 vecto samples out/                                # write test images
 ```
@@ -19,7 +21,7 @@ vecto samples out/                                # write test images
 
 | Command | What it does |
 |---|---|
-| `vecto trace <images...> [options]` | Vectorize images (also `vecto <image>`). Wildcards work. |
+| `vecto trace <images...> [options]` | Vectorize images (also `vecto <image>`). Wildcards work. PDF input is rasterized in memory (PDFium) and traced page by page. |
 | `vecto samples [dir]` | Write procedural test images. |
 | `vecto render <svg> [-o png] [--scale s]` | Rasterize an SVG made of M/L/H/V/C/Z paths. |
 | `vecto bench <svg...> [--scale s] [--out-dir d] [trace options]` | Ground-truth round trip: rasterize the original vector, trace it and compare the result. |
@@ -29,15 +31,42 @@ vecto samples out/                                # write test images
 
 | Option | Meaning |
 |---|---|
-| `-o, --out <file>` | Output SVG path, single input only (default: the input name with `.svg`) |
+| `-o, --out <file>` | Output path, single input only: `.pdf` writes a vector PDF, `.dxf` an ASCII DXF R12 (CAD linework), anything else SVG (default: the input name with `.svg`) |
 | `--out-dir <dir>` | Output folder for batches (default: next to each input) |
 | `--colors <n\|auto>` | Fixed palette size, or automatic (default `auto`) |
 | `--max-colors <n>` | Cap for the automatic palette (default 16) |
 | `--detail <level>` | `low`, `medium` or `high` (default `medium`) |
-| `--style <style>` | `auto`, `crisp`, `blended` or `photo` (default `auto`) |
+| `--style <style>` | `auto`, `crisp`, `blended`, `photo` or `lineart` (default `auto`) |
 | `--polygons` | Skip curve fitting and write simplified polygons |
 | `--epsilon <px>` | Polygon simplification tolerance (0 = exact pixel lattice) |
 | `--seed <n>` | Random seed for palette clustering (default 1) |
+| `--pdf-dpi <n>` | Rasterization DPI for PDF pages (default 600) |
+| `--pages <range>` | PDF pages to trace: `1`, `2-4`, comma lists (default `1`) |
 | `--seg-png <file>` | Also write the segmentation as a PNG (single input only) |
 | `--check` | Verify the planar partition: region areas must tile the canvas. Failures give exit code 2. |
 | `--stats` | Print the resolved parameters and stage timings |
+
+## Stats
+
+`--stats` prints the resolved parameters, stage timings and shape counts
+(chains, regions, strokes, nodes, palette) to the console — the exported
+file is byte-for-byte identical with or without it.
+
+## DXF export
+
+**DXF export** (also in the app: Export DXF…) writes ASCII DXF R12 — the one dialect
+virtually every CAD tool reads. Region outlines and holes become closed zero-width
+polyline contours (R12 has no region fill — a hole is simply a second closed contour);
+line-art strokes become polylines carrying the stroke width, with circular pieces as
+vertex bulges and recovered full circles as CIRCLE entities where no width is attached.
+Circular recovery checks the fitter’s endpoint, tangent and control construction,
+recovering the intended analytic circle even when its cubic approximation differs
+by more than 0.1 px at large radii. Other cubics use control-hull-bounded subdivision
+and cleanup checked against all subdivision vertices (combined error ≤0.1 px).
+Export fails explicitly if the bounded subdivision budget cannot meet tolerance.
+Units are unitless: 1 image pixel = 1 drawing unit (`$INSUNITS` is written as 0 —
+advisory metadata that strict R12 readers ignore; scale to mm/inch in your CAD tool).
+Colours map to the nearest standard ACI pen on one layer per palette colour
+(`VECTO_0`, `VECTO_1`, …), so traces toggle per colour. The complete conventional 255-colour palette
+is searched by squared RGB distance, with ties going to the lower index; ACI 7
+changes between black and white with the CAD background.
