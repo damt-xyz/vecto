@@ -43,7 +43,8 @@ Vecto stays in beta: every release is 0.4.x.
   Done 2026-10-15: navy plate (#0f1f45) with the white pixel-V, chosen by the owner from real-context mockups
   (store-images/icon-options); larger V at 16-32 px; brand logo `Vecto_Logo_1024x1024.png` stays transparent, app
   icon master is `assets/Vecto_Icon_1024x1024.png`.
-- [x] **Relicense to AGPL-3.0-only** (owner decision 2026-10-14, dual licensing; v0.4.3 and earlier stay MIT) — done
+- [x] **Relicense to AGPL-3.0-only** (owner decision 2026-10-14, dual licensing; v0.4.3 and earlier stay MIT) — done;
+  superseded in December 2026: Vecto is now Apache-2.0
   in 0.4.4, see docs/ai/DECISIONS.md and NOTICE.
 
 ### M2 — Tracing fixes

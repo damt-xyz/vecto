@@ -6,11 +6,10 @@ Thanks for helping. Start at [`AGENTS.md`](AGENTS.md) → [`docs/ai/START_HERE.m
 - Engine changes: check the result with `vecto trace <img> --check` and `vecto bench` before and after.
 - Results must stay identical on Windows, Linux and macOS.
 
-## Licence of contributions
+## License of contributions
 
-Vecto is licensed under the [GNU AGPL-3.0-only](LICENSE) from v0.4.4 and is also offered under
-commercial licences (dual licensing, see [NOTICE](NOTICE)). By submitting a contribution, you agree
-that it is licensed under the AGPL-3.0-only and that Daniel Mitev (Daniel Mevit, @danielmevit) may
-relicense it, including under commercial licences.
+Vecto is licensed under the [Apache License, Version 2.0](LICENSE) (see [NOTICE](NOTICE)). By
+submitting a contribution, you agree that your contribution is licensed under the Apache License,
+Version 2.0 (Section 5 of the license).
 
-The Vecto name and logo are not covered by the code licence: forks must use a different name and logo.
+The Vecto name and logo are not covered by the code license: forks must use a different name and logo.

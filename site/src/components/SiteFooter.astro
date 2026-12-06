@@ -1,0 +1,57 @@
+---
+import { REPO_URL, STORE_URL, SUPPORT_EMAIL } from '../lib/site';
+import { DEFAULT_LANG, pageLink, pagePath, t, tSplit } from '../lib/i18n';
+interface Props { lang?: string }
+const { lang = DEFAULT_LANG } = Astro.props;
+const [madeA, madeB] = tSplit(lang, 'footer.madeBy');
+---
+<footer class="site-footer">
+  <div class="f-brand">
+    <a href={pagePath(lang)} aria-label={t(lang, 'nav.home')}><img src="/assets/vecto_icon_180.png" alt="" width="24" height="24" /><span>Vecto</span></a>
+  </div>
+  <div class="f-group">
+    <h2>{t(lang, 'footer.get')}</h2>
+    <ul>
+      <li><a href={STORE_URL}>{t(lang, 'footer.store')}</a></li>
+      <li><a href="/changelog/" hreflang={lang === 'en' ? undefined : 'en'}>{t(lang, 'footer.changelog')}</a></li>
+      <li><a href={REPO_URL}>{t(lang, 'footer.source')}</a></li>
+    </ul>
+  </div>
+  <div class="f-group">
+    <h2>{t(lang, 'footer.help')}</h2>
+    <ul>
+      <li><a href={`mailto:${SUPPORT_EMAIL}`}>{t(lang, 'footer.support')}</a></li>
+      <li><a href={pageLink(lang, 'privacy').href} hreflang={pageLink(lang, 'privacy').hreflang}>{t(lang, 'footer.privacy')}</a></li>
+    </ul>
+  </div>
+  <div class="f-group">
+    <h2>{t(lang, 'footer.about')}</h2>
+    <ul>
+      <li>{madeA}<a href="https://damt.xyz">damt.xyz</a>{madeB}</li>
+      <li>{t(lang, 'footer.copyright')}</li>
+    </ul>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    display: grid; gap: 32px 40px;
+    grid-template-columns: minmax(160px, 1.6fr) repeat(3, minmax(140px, 1fr));
+    border-block-start: 1px solid var(--line); background: var(--canvas);
+    padding-block: 48px 56px; padding-inline: var(--pad-x);
+    color: var(--muted); font-size: 0.9375rem;
+  }
+  .f-brand a {
+    display: inline-flex; align-items: center; gap: 10px; color: var(--text); border-radius: 6px;
+    font-family: var(--font-display); font-size: 1.125rem; font-weight: 650; letter-spacing: -0.02em; line-height: 1;
+  }
+  .f-brand img { inline-size: 24px; block-size: 24px; border-radius: 6px; }
+  h2 { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-block-end: 12px; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  a { color: var(--text); text-decoration: none; transition: color var(--ease); }
+  .f-group a:hover { color: var(--accent); text-decoration: underline; transition-duration: 0s; }
+  @media (max-width: 760px) {
+    .site-footer { grid-template-columns: 1fr 1fr; }
+    .f-brand { grid-column: 1 / -1; }
+  }
+</style>

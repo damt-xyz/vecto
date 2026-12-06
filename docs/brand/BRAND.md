@@ -5,8 +5,8 @@ The single place for Vecto's name, logo, app icon, colours and type. Last update
 ## Name and voice
 - **Vecto**, with the factual descriptor **"Image to Vector"** (Store name: "Vecto - Image to Vector").
 - No slogans. Plain words a first-time user understands; say what it does and what it is not for.
-- The name and logo belong to Daniel Mitev (publicly Daniel Mevit, @danielmevit). Forks must use a different name
-  and logo (see NOTICE).
+- The name and logo are reserved for the official Vecto app by damt.xyz. Forks must use a different name and logo
+  (see NOTICE).
 
 ## Logo vs app icon
 | | File | Use |

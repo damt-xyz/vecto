@@ -8,7 +8,7 @@ Copyright (c) Six Labors.
 
 `Vecto.Cli` (the `vecto` CLI) uses the **SixLabors.ImageSharp** library, version 4.1.3,
 loaded from NuGet as a direct package dependency. Vecto is free and open-source software
-(AGPL-3.0-only from v0.4.4; MIT up to v0.4.3), so ImageSharp is used here under the **Six Labors Split License** on its
+(Apache-2.0; MIT up to v0.4.3), so ImageSharp is used here under the **Six Labors Split License** on its
 **Apache-2.0 terms** (open-source use). Redistributed CLI binaries must carry this
 licence text.
 
@@ -108,8 +108,8 @@ PDFtoImage pulls prebuilt **PDFium** native binaries from the `bblanchon.PDFium.
 packages (win32/linux/macos RID packages; the non-V8 builds — no JavaScript/XFA support
 compiled in). PDFium itself is dual-licensed under **Apache-2.0** and the **BSD-3-Clause**
 -style notice below; the bblanchon binary distribution is MIT/Apache-2.0 and carries the
-PDFium notices forward. All permissive — compatible with Vecto's AGPL-3.0 and commercial
-dual-licensing. Redistributed CLI binaries must carry this licence text.
+PDFium notices forward. All permissive — compatible with Vecto's Apache-2.0 licence.
+Redistributed CLI binaries must carry this licence text.
 
 ### PDFium LICENSE — full text (BSD notice + Apache License 2.0)
 
