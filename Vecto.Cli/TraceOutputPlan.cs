@@ -9,7 +9,7 @@ public enum CaseRule
     Insensitive,
     /// <summary>Different files (typical Linux filesystems).</summary>
     Sensitive,
-    /// <summary>Ask the filesystem; when it cannot tell, treat them as the same file.</summary>
+    /// <summary>Ask the filesystem (default on every host); when it cannot tell, treat them as the same file.</summary>
     Probe,
 }
 
@@ -20,14 +20,25 @@ public enum CaseRule
 /// </summary>
 public sealed class PathIdentity(CaseRule rule)
 {
+    readonly Dictionary<string, string> canonical = new(StringComparer.Ordinal);
+    readonly Dictionary<string, bool> folds = new(StringComparer.Ordinal);
+    readonly Dictionary<string, string> resolvedDirs = new(StringComparer.Ordinal);
+
     public CaseRule Rule { get; } = rule;
 
-    /// <summary>Windows and macOS fold case; Linux is probed (WSL drive mounts fold case, ext4 does not).</summary>
-    public static PathIdentity ForHost() => new(
-        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? CaseRule.Insensitive : CaseRule.Probe);
+    /// <summary>
+    /// Probed on every host: a Windows process may be reading a case-sensitive WSL tree,
+    /// and a Linux one a case-folding drive mount.
+    /// </summary>
+    public static PathIdentity ForHost() => new(CaseRule.Probe);
 
-    public string Canonical(string path) =>
-        Resolve(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)));
+    /// <summary>Full path, no trailing separator, existing symlinks resolved; computed once per spelling.</summary>
+    public string Canonical(string path)
+    {
+        if (!canonical.TryGetValue(path, out var c))
+            canonical[path] = c = Resolve(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)));
+        return c;
+    }
 
     public bool Same(string a, string b)
     {
@@ -43,34 +54,68 @@ public sealed class PathIdentity(CaseRule rule)
     }
 
     /// <summary>
-    /// Two spellings differing only by case: if only one exists the directory keeps case
-    /// apart; if both exist, they are distinct only when the folder lists both names.
-    /// Neither existing cannot be decided, so it counts as the same file (refuse rather
-    /// than risk an overwrite).
+    /// Two spellings that differ only by case. If exactly one exists, the filesystem keeps
+    /// case apart. If both exist, they are distinct only when their folder lists both
+    /// names. If neither exists, the nearest existing folder is asked whether it folds
+    /// case; when nothing there can be probed, they count as one file (refuse rather than
+    /// risk an overwrite).
     /// </summary>
-    static bool ProbeSame(string a, string b)
+    bool ProbeSame(string a, string b)
     {
-        bool ea = File.Exists(a) || Directory.Exists(a), eb = File.Exists(b) || Directory.Exists(b);
+        bool ea = Exists(a), eb = Exists(b);
         if (ea != eb) return false;
-        if (!ea) return true;
-        var dir = Path.GetDirectoryName(a);
-        if (dir != null && string.Equals(dir, Path.GetDirectoryName(b), StringComparison.Ordinal))
+        if (ea)
         {
-            try
-            {
-                var names = Directory.GetFileSystemEntries(dir).Select(Path.GetFileName).ToHashSet(StringComparer.Ordinal);
-                if (names.Contains(Path.GetFileName(a)) && names.Contains(Path.GetFileName(b))) return false;
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            var dir = Path.GetDirectoryName(a);
+            if (dir != null && string.Equals(dir, Path.GetDirectoryName(b), StringComparison.Ordinal)
+                && Entries(dir) is { } names
+                && names.Contains(Path.GetFileName(a)) && names.Contains(Path.GetFileName(b)))
+                return false;
+            return true;
         }
-        return true;
+        var probe = Path.GetDirectoryName(a);
+        while (probe != null && !Directory.Exists(probe)) probe = Path.GetDirectoryName(probe);
+        return probe == null || FoldsCase(probe);
     }
 
-    static string Resolve(string full)
+    /// <summary>Whether a folder folds case, from one of its entries (or itself) spelled with flipped case.</summary>
+    bool FoldsCase(string dir)
+    {
+        if (folds.TryGetValue(dir, out var known)) return known;
+        bool result = true;   // undecidable: refuse
+        var candidates = (Entries(dir) ?? []).Select(n => Path.Combine(dir, n)).Append(dir);
+        foreach (var path in candidates)
+        {
+            var name = Path.GetFileName(path);
+            var flipped = new string(name.Select(ch => char.IsUpper(ch) ? char.ToLowerInvariant(ch) : char.ToUpperInvariant(ch)).ToArray());
+            var parent = Path.GetDirectoryName(path);
+            if (parent == null || flipped == name) continue;
+            var siblings = Entries(parent);
+            if (siblings == null || siblings.Contains(flipped)) continue;   // a real other file: no answer
+            result = Exists(Path.Combine(parent, flipped));
+            break;
+        }
+        folds[dir] = result;
+        return result;
+    }
+
+    static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
+
+    static HashSet<string>? Entries(string dir)
+    {
+        try { return Directory.GetFileSystemEntries(dir).Select(e => Path.GetFileName(e)).ToHashSet(StringComparer.Ordinal); }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>Resolves symlinks along the path; folders are resolved once and remembered.</summary>
+    string Resolve(string full)
     {
         var dir = Path.GetDirectoryName(full);
-        var path = dir == null ? full : Path.Combine(Resolve(dir), Path.GetFileName(full));
+        string parent = "";
+        if (dir != null && !resolvedDirs.TryGetValue(dir, out parent!))
+            resolvedDirs[dir] = parent = Resolve(dir);
+        var path = dir == null ? full : Path.Combine(parent, Path.GetFileName(full));
         try
         {
             FileSystemInfo info = Directory.Exists(path) ? new DirectoryInfo(path) : new FileInfo(path);
@@ -162,11 +207,15 @@ public static class TraceOutputPlan
                         "list each input once");
                 }
 
+        bool Repeat(Destination d) => d.Input >= 0 && root[d.Input] != d.Input;
+
         for (int i = 0; i < plan.Count; i++)
-            foreach (var input in inputs)
-                if (paths.Same(plan[i].Path, input))
+            for (int k = 0; k < inputs.Count && !Repeat(plan[i]); k++)
+                if (root[k] == k && paths.Same(plan[i].Path, inputs[k]))
                 {
-                    Add($"{plan[i].Writer} would overwrite the input {Quote(input)}",
+                    Add(plan[i].Writer is not ("-o" or "--seg-png") && root[plan[i].Input] == k
+                            ? $"{plan[i].Writer} would overwrite itself with its output"
+                            : $"{plan[i].Writer} would overwrite the input {Quote(inputs[k])}",
                         plan[i].Writer is "-o" or "--seg-png"
                             ? $"choose another {plan[i].Writer} file name"
                             : "rename the input or use --out-dir");
@@ -176,13 +225,11 @@ public static class TraceOutputPlan
         var taken = new bool[plan.Count];
         for (int i = 0; i < plan.Count; i++)
         {
-            if (taken[i]) continue;
+            if (taken[i] || Repeat(plan[i])) continue;
             for (int j = i + 1; j < plan.Count; j++)
             {
-                if (taken[j] || !paths.Same(plan[i].Path, plan[j].Path)) continue;
+                if (taken[j] || Repeat(plan[j]) || !paths.Same(plan[i].Path, plan[j].Path)) continue;
                 taken[j] = true;
-                if (plan[i].Input >= 0 && plan[j].Input >= 0 && root[plan[i].Input] == root[plan[j].Input])
-                    continue; // a repeated input, already reported
                 if (plan[i].Writer == "-o" && plan[j].Writer == "--seg-png")
                     Add($"-o and --seg-png both name {Quote(plan[i].Path)}", "give them different file names");
                 else

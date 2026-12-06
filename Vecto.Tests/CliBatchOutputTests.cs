@@ -163,6 +163,20 @@ public sealed class CliBatchOutputTests : IDisposable
     }
 
     [Fact]
+    public void InputWritingOverItself_IsNamedOnce()
+    {
+        var msg = AssertRefused(P("k.svg"));
+        Assert.Equal($"error: '{P("k.svg")}' would overwrite itself with its output; rename the input or use --out-dir", msg);
+    }
+
+    [Fact]
+    public void RepeatedInput_IsReportedOnlyAsARepeat()
+    {
+        var msg = AssertRefused(P("a.p*"), P("a.png"), P("b.png"));
+        Assert.Equal($"error: '{P("a.png")}' is listed twice; list each input once", msg);
+    }
+
+    [Fact]
     public void LongConflictLists_AreCapped()
     {
         var args = new List<string>();
@@ -244,7 +258,8 @@ public sealed class CliBatchOutputTests : IDisposable
         var probe = new PathIdentity(CaseRule.Probe);
         bool folds = File.Exists(P("A.PNG"));   // this host's temp folder folds case or not
         Assert.Equal(folds, probe.Same(P("a.png"), P("A.PNG")));
-        Assert.True(probe.Same(P("nothing.svg"), P("NOTHING.svg")));   // undecidable: refuse
+        // neither exists: the folder itself is asked whether it folds case
+        Assert.Equal(folds, probe.Same(P("nothing.svg"), P("NOTHING.svg")));
     }
 
     /// <summary>Minimal two-page PDF (60x40 pt pages, one filled rectangle each).</summary>
