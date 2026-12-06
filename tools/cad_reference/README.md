@@ -111,3 +111,44 @@ Distance-based coverage still cannot distinguish a sufficiently close small-arc
 chord from a curve; curvature/arc length, duplicate arc ownership, arc merges and
 text roles remain unscored, alongside the limitations above. No matching or
 export-policy redesign is implied.
+
+## Full-precision causal diagnostic ledger (`diagnostics.py`)
+
+`diagnostics.py` is a standard-library diagnostic companion to `grade.py`. It
+calls `score_case` and the existing geometry/registration helpers unchanged,
+never alters tolerances or truth, and emits a line-by-line causal ledger (JSON
+and Markdown) plus 4-panel PNG local views (source crop, truth overlay, paint
+ownership overlay, tight endpoint zooms) for failing entities.
+
+```
+python3 -B tools/cad_reference/diagnostics.py \
+  --truth <truth.json> --geometry <geometry.json> --dpi 600 --case-id clean-600 \
+  --dxf <recovered.dxf> --input-png <image.png> --recovered-png <recovered.png> \
+  --recovered-strokes-png <recovered-strokes.png> --case-manifest <manifest.json> \
+  --reference-svg <reference.svg> --out-json _bench/out/ledger.json \
+  --out-md _bench/out/ledger.md --views-dir _bench/out/views
+```
+
+Key conventions:
+- **Separate pairings:** each truth line reports the grader's one-to-one
+  bipartite match (`grader_paired_stroke_index`), the grader's best single
+  covering stroke (`grader_best_covering_stroke_index`), all eligible strict
+  candidates (flagging ambiguity or bipartite displacement), and the lead
+  diagnostic's nearest single-segment finite-line match
+  (`lead_nearest_single_stroke_index`) as distinct fields.
+- **Sign and orientation:** recovered endpoints are oriented to truth `(a, b)`
+  using `grade._end_errs`. Per-end `along_outward` is positive when the stroke
+  extends outward past the truth endpoint (overshoot) and negative when it stops
+  short inside the truth segment (undershoot); `across` projects onto the left
+  unit normal `(-uy, ux)` in y-down page coordinates; `signed_length_error` is
+  `recovered_len - truth_len` (positive = overshoot).
+- **Exact predicate order:** `first_failed_predicate` follows `score_case` and
+  `_line_cost` in order: `segment_count`, `straightness`, `endpoint`,
+  `drawn_curve_extent`, `angle`, `length`, then `bipartite_unmatched` (or
+  `filled_silhouette_only` / `missing` when no stroke covers the line).
+- **Registration transparency:** declared `dpi / 25.4` registration is kept
+  explicit alongside the rounded-viewport `xMidYMid meet` alternative and direct
+  raster pixel-centroid probes.
+- **Paint ownership:** reads opaque dark pixels (`luminance < 128` and
+  `alpha >= 128`) so transparent background pixels in `recovered-strokes.png` are
+  never misclassified as stroke ink.

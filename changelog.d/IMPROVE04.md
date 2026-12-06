@@ -1,0 +1,1 @@
+- IMPROVE-04: Add full-precision CAD diagnostic ledger (`tools/cad_reference/diagnostics.py`), unit/control tests (`tools/cad_reference/tests/test_diagnostics.py`), and README docs diagnosing the 27-line accepted modern CAD reference and lower-DPI counterparts without modifying grading, tolerances, truth, or product code.
