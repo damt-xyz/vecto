@@ -113,6 +113,19 @@ public static class PdfInput
         return result;
     }
 
+    /// <summary>
+    /// The 1-based page numbers --pages selects in a PDF, from the page table only (the
+    /// same checks as <see cref="Load"/>, no rasterization), so a whole batch can be
+    /// planned before anything is written.
+    /// </summary>
+    public static List<int> SelectedPages(string path, string pageRange)
+    {
+        var sizes = Conversion.GetPageSizes(File.ReadAllBytes(path));
+        if (sizes.Count == 0)
+            throw new ArgumentException($"{Path.GetFileName(path)}: PDF has no pages");
+        return ParsePageRange(pageRange, sizes.Count);
+    }
+
     /// <summary>SKBitmap (Bgra8888 premultiplied) → RasterImage (straight RGBA8888, row-major).</summary>
     static RasterImage ToRasterImage(SKBitmap bitmap)
     {
