@@ -320,7 +320,7 @@ class GradeParityAndRegressionControls(unittest.TestCase):
         self.assertEqual(lg["causal_class_counts"]["filled_silhouette_short_wall"], 1)
         self.assertEqual(lg["first_failed_predicate_counts"]["segment_count"], 2)
         self.assertEqual(lg["first_failed_predicate_counts"]["filled_silhouette_only"], 1)
-        # Also verify lead comparison helper confirms matching rows
+        # Lead diagnostic comparison uses lead-nearest stroke and keeps grader pairing separate
         lead_mock = {
             "revision": "control",
             "rows": [{
@@ -335,6 +335,8 @@ class GradeParityAndRegressionControls(unittest.TestCase):
         cmp_res = D.compare_lead_diagnostic(lg, lead_mock)
         self.assertEqual(cmp_res["confirmed_count"], 1)
         self.assertEqual(cmp_res["refuted_count"], 0)
+        self.assertTrue(cmp_res["rows"][0]["lead_rule_reproduced"])
+        self.assertTrue(cmp_res["rows"][0]["agrees_with_grader_best_covering"])
         md = D.format_ledger_markdown(lg)
         self.assertIn("one-seg-0", md)
         json.dumps(lg, allow_nan=False)
@@ -348,7 +350,10 @@ class GradeParityAndRegressionControls(unittest.TestCase):
         geo_path = os.path.join(trace_dir, "geometry.json")
         dxf_path = os.path.join(trace_dir, "recovered.dxf")
         if not all(os.path.exists(p) for p in (grade_path, truth_path, geo_path, dxf_path)):
-            self.skipTest("local _bench/improve04 clean-600 trace or accepted gallery not present")
+            self.skipTest(
+                "fresh checkout without _bench/improve04 evidence or accepted gallery: "
+                "live clean-600 grade.json regression requires local _bench trace outputs"
+            )
 
         acc = D.load_json(grade_path)
         truth = D.load_json(truth_path)
@@ -388,6 +393,303 @@ class GradeParityAndRegressionControls(unittest.TestCase):
             "partial_solid_buried_and_crossing_stub": 1,
         })
         json.dumps(lg, allow_nan=False)
+
+
+class ReviewDefectRegressionControls(unittest.TestCase):
+    """Controls targeting defects found in review of commit 1f57180."""
+
+    def test_a_lead_row_compares_against_lead_nearest_when_inspected_differs(self):
+        # Truth line L: (10, 20) -> (30, 20), length 20 mm.
+        # S0: 2-segment polyline exactly matching L (inspected stroke, 0 endpoint/length err).
+        # S1: 1-segment straight line overshooting End A by +0.9 mm (lead-nearest single stroke).
+        truth = C.truth([C.t_line("L", (10.0, 20.0), (30.0, 20.0), width=0.7)])
+        s0_poly = C.polyline([(10.0, 20.0), (20.0, 20.0), (30.0, 20.0)], width=0.7)
+        s1_single = C.line((9.1, 20.0), (30.0, 20.0), width=0.7)
+        lg = D.build_line_ledger(truth, C.geo([s0_poly, s1_single]), C.CASE)
+        row = lg["lines"][0]
+        self.assertEqual(row["inspected_stroke_index"], 0)
+        self.assertEqual(row["grader_best_covering_stroke_index"], 0)
+        self.assertEqual(row["lead_nearest_single_stroke_index"], 1)
+
+        # Lead row reports S1's exact numbers (+0.9 mm overshoot -> endpoint, length).
+        lead_matching_s1 = {
+            "revision": "control-a",
+            "rows": [{
+                "id": "L",
+                "nearest_single_L_stroke_index": 1,
+                "endpoint_errors_mm": [0.9, 0.0],
+                "signed_length_error_mm": 0.9,
+                "angle_error_deg": 0.0,
+                "failed_basic_checks": ["endpoint", "length"],
+            }],
+        }
+        cmp_res = D.compare_lead_diagnostic(lg, lead_matching_s1)
+        r = cmp_res["rows"][0]
+        self.assertEqual(r["verdict"], "confirmed")
+        self.assertTrue(r["lead_rule_reproduced"])
+        self.assertTrue(r["lead_stroke_index_match"])
+        self.assertTrue(r["checks_match"])
+        self.assertAlmostEqual(r["full_signed_length_error_mm"], 0.9, places=6)
+        self.assertAlmostEqual(r["max_endpoint_diff_mm"], 0.0, places=6)
+        self.assertAlmostEqual(r["length_diff_mm"], 0.0, places=6)
+        self.assertEqual(r["full_all_failed_predicates"], ["endpoint", "drawn_curve_extent", "length"])
+        self.assertEqual(r["full_first_failed_predicate"], "endpoint")
+        # Pairing agreement with grader is reported separately as False.
+        self.assertFalse(r["agrees_with_grader_best_covering"])
+        self.assertEqual(r["full_grader_best_covering_stroke_index"], 0)
+
+        # Conversely, a lead row claiming S0's zero-error numbers for S1 must be refuted.
+        lead_wrong_numbers = {
+            "revision": "control-a-neg",
+            "rows": [{
+                "id": "L",
+                "nearest_single_L_stroke_index": 1,
+                "endpoint_errors_mm": [0.0, 0.0],
+                "signed_length_error_mm": 0.0,
+                "angle_error_deg": 0.0,
+                "failed_basic_checks": [],
+            }],
+        }
+        cmp_neg = D.compare_lead_diagnostic(lg, lead_wrong_numbers)
+        self.assertEqual(cmp_neg["rows"][0]["verdict"], "refuted")
+        self.assertFalse(cmp_neg["rows"][0]["lead_rule_reproduced"])
+
+    def test_b_reproduced_lead_row_with_different_grader_best_covering_is_not_refuted(self):
+        # Two 1-segment straight strokes for L (10, 20) -> (30, 20):
+        # S0: (10.0, 20.0) -> (32.0, 20.0) covers 100% of truth (best covering), endpoint sum = 2.0 mm.
+        # S1: (10.8, 20.0) -> (29.2, 20.0) covers < 100%, endpoint sum = 1.6 mm (lead-nearest).
+        truth = C.truth([C.t_line("L", (10.0, 20.0), (30.0, 20.0), width=0.5)])
+        s0 = C.line((10.0, 20.0), (32.0, 20.0), width=0.5)
+        s1 = C.line((10.8, 20.0), (29.2, 20.0), width=0.5)
+        lg = D.build_line_ledger(truth, C.geo([s0, s1]), C.CASE)
+        row = lg["lines"][0]
+        self.assertEqual(row["grader_best_covering_stroke_index"], 0)
+        self.assertEqual(row["lead_nearest_single_stroke_index"], 1)
+
+        lead_mock = {
+            "revision": "control-b",
+            "rows": [{
+                "id": "L",
+                "nearest_single_L_stroke_index": 1,
+                "endpoint_errors_mm": [0.8, 0.8],
+                "signed_length_error_mm": -1.6,
+                "angle_error_deg": 0.0,
+                "failed_basic_checks": ["endpoint", "length"],
+            }],
+        }
+        cmp_res = D.compare_lead_diagnostic(lg, lead_mock)
+        r = cmp_res["rows"][0]
+        self.assertNotEqual(r["verdict"], "refuted")
+        self.assertEqual(r["verdict"], "confirmed")
+        self.assertTrue(r["lead_rule_reproduced"])
+        self.assertFalse(r["agrees_with_grader_best_covering"])
+        self.assertEqual(r["grader_pairing_verdict"], "differs_from_grader_best_covering")
+        self.assertEqual(cmp_res["confirmed_count"], 1)
+        self.assertEqual(cmp_res["refuted_count"], 0)
+        self.assertEqual(cmp_res["grader_best_covering_agreement_count"], 0)
+        self.assertEqual(cmp_res["grader_best_covering_disagreement_count"], 1)
+
+    def test_c_lead_row_for_line_with_no_recovered_stroke_does_not_crash(self):
+        # 1. Filled silhouette only with zero strokes in geometry (deltas and lead_deltas both None).
+        truth_fill, geo_fill, _ = C.controls()["fill_only_vs_stroke"]
+        lg_fill = D.build_line_ledger(truth_fill, geo_fill, C.CASE)
+        fill_id = lg_fill["lines"][0]["id"]
+        lead_fill = {
+            "revision": "control-c-fill",
+            "rows": [{
+                "id": fill_id,
+                "nearest_single_L_stroke_index": 0,
+                "endpoint_errors_mm": [0.1, 0.1],
+                "signed_length_error_mm": 0.0,
+                "angle_error_deg": 0.0,
+                "failed_basic_checks": [],
+            }],
+        }
+        cmp_fill = D.compare_lead_diagnostic(lg_fill, lead_fill)
+        rf = cmp_fill["rows"][0]
+        self.assertEqual(rf["verdict"], "no_recovered_stroke")
+        self.assertFalse(rf["lead_rule_reproduced"])
+        self.assertFalse(rf["agrees_with_grader_best_covering"])
+        self.assertEqual(cmp_fill["confirmed_count"], 0)
+        self.assertEqual(cmp_fill["refuted_count"], 0)
+        self.assertEqual(cmp_fill["non_comparable_count"], 1)
+
+        # 2. Missing line with zero strokes in geometry.
+        truth_miss = C.truth([C.t_line("missing-line", (10.0, 20.0), (30.0, 20.0))])
+        lg_miss = D.build_line_ledger(truth_miss, C.geo([]), C.CASE)
+        lead_miss = {
+            "revision": "control-c-miss",
+            "rows": [{
+                "id": "missing-line",
+                "nearest_single_L_stroke_index": 0,
+                "endpoint_errors_mm": [0.5, 0.5],
+                "signed_length_error_mm": 0.0,
+                "angle_error_deg": 0.0,
+                "failed_basic_checks": ["endpoint"],
+            }],
+        }
+        cmp_miss = D.compare_lead_diagnostic(lg_miss, lead_miss)
+        self.assertEqual(cmp_miss["rows"][0]["verdict"], "no_recovered_stroke")
+        self.assertFalse(cmp_miss["rows"][0]["lead_rule_reproduced"])
+
+        # 3. Filled silhouette line alongside another stroked line (row["deltas"] is None,
+        # while row["lead_nearest_single_deltas"] exists from the unrelated stroke).
+        truth_mix = C.truth([
+            C.t_line("stroked", (10.0, 10.0), (30.0, 10.0)),
+            C.t_line("fill-only", (10.0, 30.0), (30.0, 30.0)),
+        ])
+        geo_mix = C.geo(
+            [C.line((10.0, 10.0), (30.0, 10.0))],
+            regions=[C.region_rect(10.0, 29.75, 30.0, 30.25)],
+        )
+        lg_mix = D.build_line_ledger(truth_mix, geo_mix, C.CASE)
+        self.assertIsNone(lg_mix["lines"][1]["deltas"])
+        lead_mix = {
+            "revision": "control-c-mix",
+            "rows": [{
+                "id": "fill-only",
+                "nearest_single_L_stroke_index": 0,
+                "endpoint_errors_mm": [20.0, 20.0],
+                "signed_length_error_mm": 0.0,
+                "angle_error_deg": 0.0,
+                "failed_basic_checks": ["endpoint"],
+            }],
+        }
+        cmp_mix = D.compare_lead_diagnostic(lg_mix, lead_mix)
+        rm = cmp_mix["rows"][0]
+        self.assertEqual(rm["verdict"], "confirmed")
+        self.assertTrue(rm["lead_rule_reproduced"])
+        self.assertFalse(rm["agrees_with_grader_best_covering"])
+        self.assertEqual(rm["line_form"], "filled_silhouette_only")
+        self.assertFalse(rm["has_recovered_stroke"])
+
+        # 4. Present line with only a multi-segment stroke (no single-segment strokes in geo).
+        truth_poly = C.truth([C.t_line("poly-only", (10.0, 20.0), (30.0, 20.0))])
+        geo_poly = C.geo([C.polyline([(10.0, 20.0), (20.0, 20.0), (30.0, 20.0)])])
+        lg_poly = D.build_line_ledger(truth_poly, geo_poly, C.CASE)
+        lead_poly = {
+            "revision": "control-c-poly",
+            "rows": [{
+                "id": "poly-only",
+                "nearest_single_L_stroke_index": 0,
+                "endpoint_errors_mm": [0.0, 0.0],
+                "signed_length_error_mm": 0.0,
+                "angle_error_deg": 0.0,
+                "failed_basic_checks": [],
+            }],
+        }
+        cmp_poly = D.compare_lead_diagnostic(lg_poly, lead_poly)
+        self.assertEqual(cmp_poly["rows"][0]["verdict"], "no_single_segment_stroke")
+        self.assertFalse(cmp_poly["rows"][0]["lead_rule_reproduced"])
+        json.dumps([cmp_fill, cmp_miss, cmp_mix, cmp_poly], allow_nan=False)
+
+    def test_d_empty_segment_stroke_before_displaced_candidate_resolves_right_stroke(self):
+        # Two close parallel truth lines competing for one candidate stroke at raw index 1,
+        # preceded by an empty-segment stroke at raw index 0 (skipped by grade.build_strokes).
+        truth = C.truth([
+            C.t_line("L1", (10.0, 20.0), (50.0, 20.0)),
+            C.t_line("L2", (10.0, 20.25), (50.0, 20.25)),
+        ])
+        empty_stroke = {"segments": [], "width": 0.5, "closed": False}
+        cand_stroke = C.line((10.0, 20.05), (50.0, 20.05), width=0.5)
+        decoy_stroke = C.line((10.0, 50.0), (50.0, 50.0), width=0.5)
+
+        # Case 1: Only [empty, cand] -> old strokes[1] raised IndexError.
+        lg_short = D.build_line_ledger(truth, C.geo([empty_stroke, cand_stroke]), C.CASE)
+        r1_s, r2_s = lg_short["lines"]
+        self.assertEqual(r1_s["grader_paired_stroke_index"], 1)
+        self.assertIsNone(r2_s["grader_paired_stroke_index"])
+        self.assertEqual(r2_s["inspected_stroke_source"], "bipartite_displaced_candidate")
+        self.assertEqual(r2_s["inspected_stroke_index"], 1)
+        self.assertEqual(r2_s["first_failed_predicate"], "bipartite_unmatched")
+        self.assertAlmostEqual(r2_s["deltas"]["end_a"]["across_mm"], -0.20, places=6)
+
+        # Case 2: [empty, cand, decoy] -> old strokes[1] silently resolved decoy (raw index 2).
+        lg_decoy = D.build_line_ledger(truth, C.geo([empty_stroke, cand_stroke, decoy_stroke]), C.CASE)
+        r1_d, r2_d = lg_decoy["lines"]
+        self.assertEqual(r1_d["grader_paired_stroke_index"], 1)
+        self.assertEqual(r2_d["inspected_stroke_source"], "bipartite_displaced_candidate")
+        self.assertEqual(r2_d["inspected_stroke_index"], 1)
+        self.assertAlmostEqual(r2_d["deltas"]["end_a"]["across_mm"], -0.20, places=6)
+
+    def test_e_missing_renderer_metadata_reported_as_unverified(self):
+        truth = C.truth([C.t_line("L", (10.0, 20.0), (30.0, 20.0))])
+        truth["page"] = {"width_mm": 100.0, "height_mm": 75.0}
+        reg = Registration(600.0 / 25.4, 600.0 / 25.4, 0.0, 0.0, method="declared")
+        svg_text = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="75mm" viewBox="0 0 100 75"/>\n'
+        )
+        with tempfile.TemporaryDirectory() as td:
+            svg_path = os.path.join(td, "ref.svg")
+            with open(svg_path, "w", encoding="utf-8") as fh:
+                fh.write(svg_text)
+
+            # 1. Case manifest without renderer metadata -> must NOT invent cairosvg 2.9.1.
+            manifest_no_renderer = {
+                "case_id": "no-renderer-600",
+                "dpi": 600,
+                "image": {"width_px": 2362, "height_px": 1772},
+            }
+            rep_missing = D.verify_renderer_registration(
+                truth, manifest_no_renderer, reference_svg=svg_path, reg_used=reg
+            )
+            rv_missing = rep_missing["rounded_viewport_meet"]
+            self.assertFalse(rv_missing["renderer_verified"])
+            self.assertTrue(rv_missing["hypothetical"])
+            self.assertEqual(rv_missing["method"], "hypothetical_rounded_viewport_meet")
+            self.assertNotIn("cairosvg", rv_missing["method"].lower())
+            self.assertIsNone(rv_missing["renderer"])
+            self.assertTrue(rv_missing.get("unverified_reason"))
+
+            # Verify Markdown output also labels it hypothetical/unverified.
+            case_600 = {
+                "case_id": "no-renderer-600",
+                "dpi": 600,
+                "page_mm": [100.0, 75.0],
+                "pixel_size": [2362, 1772],
+                "transform": "px = mm * dpi / 25.4",
+            }
+            geo_600 = {"width": 2362, "height": 1772, "strokes": [], "regions": []}
+            lg = D.build_line_ledger(
+                truth, geo_600, case_600, reg=reg,
+                case_manifest=manifest_no_renderer, reference_svg=svg_path,
+            )
+            md = D.format_ledger_markdown(lg)
+            self.assertIn("hypothetical", md.lower())
+            self.assertIn("unverified", md.lower())
+            self.assertNotIn("cairosvg_2.9.1", md.lower())
+
+            # 2. Unsupported renderer in manifest -> also hypothetical and unverified.
+            manifest_other = {
+                "case_id": "other-renderer-600",
+                "dpi": 600,
+                "image": {"width_px": 2362, "height_px": 1772},
+                "renderer": {"name": "Inkscape", "version": "1.3"},
+            }
+            rep_other = D.verify_renderer_registration(
+                truth, manifest_other, reference_svg=svg_path, reg_used=reg
+            )
+            rv_other = rep_other["rounded_viewport_meet"]
+            self.assertFalse(rv_other["renderer_verified"])
+            self.assertTrue(rv_other["hypothetical"])
+            self.assertEqual(rv_other["method"], "hypothetical_rounded_viewport_meet")
+
+            # 3. Manifest explicitly recording CairoSVG 2.9.1 + valid SVG -> verified.
+            manifest_cairo = {
+                "case_id": "cairo-600",
+                "dpi": 600,
+                "image": {"width_px": 2362, "height_px": 1772},
+                "renderer": {"name": "CairoSVG", "version": "2.9.1"},
+            }
+            rep_cairo = D.verify_renderer_registration(
+                truth, manifest_cairo, reference_svg=svg_path, reg_used=reg
+            )
+            rv_cairo = rep_cairo["rounded_viewport_meet"]
+            self.assertTrue(rv_cairo["renderer_verified"])
+            self.assertFalse(rv_cairo["hypothetical"])
+            self.assertEqual(rv_cairo["method"], "cairosvg_2.9.1_rounded_viewport_meet")
+            json.dumps([rep_missing, rep_other, rep_cairo], allow_nan=False)
 
 
 if __name__ == "__main__":

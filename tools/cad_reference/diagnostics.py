@@ -48,7 +48,7 @@ from cad_reference.grade import (
     tolerances_for,
     truth_items,
 )
-from cad_reference.registration import Registration
+from cad_reference.registration import Registration, RegistrationError
 
 SCHEMA_LEDGER = "vecto.cad-ref.diagnostic-ledger/1"
 
@@ -660,8 +660,26 @@ def classify_line_cause(row):
 # ----------------------------------------------------------------------------- registration verification
 
 
+def _extract_manifest_renderer(manifest_renderer, default_w, default_h):
+    """Extract normalized renderer metadata from a case manifest, or None if missing/incomplete."""
+    if not isinstance(manifest_renderer, dict):
+        return None
+    raw_tool = manifest_renderer.get("tool") or manifest_renderer.get("name")
+    raw_ver = manifest_renderer.get("version")
+    if not isinstance(raw_tool, str) or not raw_tool.strip():
+        return None
+    if raw_ver is None or not str(raw_ver).strip():
+        return None
+    return {
+        "tool": raw_tool.strip().lower(),
+        "version": str(raw_ver).strip(),
+        "output_width": manifest_renderer.get("output_width", default_w),
+        "output_height": manifest_renderer.get("output_height", default_h),
+    }
+
+
 def verify_renderer_registration(truth, case_manifest, input_png=None, reference_svg=None, reg_used=None):
-    """Make declared vs actual CairoSVG renderer registration completely explicit."""
+    """Compare declared registration with manifest-backed or hypothetical rounded-viewport registration."""
     page_w = float(truth["page"]["width_mm"])
     page_h = float(truth["page"]["height_mm"])
     dpi = float(case_manifest["dpi"])
@@ -670,6 +688,8 @@ def verify_renderer_registration(truth, case_manifest, input_png=None, reference
     H = int(img_info["height_px"])
 
     reg_decl = Registration(dpi / 25.4, dpi / 25.4, 0.0, 0.0, method="declared")
+    reg_used = reg_used or reg_decl
+    manifest_renderer = case_manifest.get("renderer")
     out = {
         "used": {
             "method": reg_used.method,
@@ -688,10 +708,13 @@ def verify_renderer_registration(truth, case_manifest, input_png=None, reference
             "mm_per_px": reg_decl.mm_per_px,
             "offset_px": [0.0, 0.0],
         },
-        "manifest_renderer": case_manifest.get("renderer"),
+        "manifest_renderer": manifest_renderer,
     }
 
-    if reference_svg and os.path.exists(reference_svg):
+    renderer_spec = _extract_manifest_renderer(manifest_renderer, W, H)
+    reg_meet = None
+    unverified_reason = None
+    if renderer_spec is not None and reference_svg and os.path.exists(reference_svg):
         case_meet = {
             "case_id": case_manifest.get("case_id"),
             "dpi": dpi,
@@ -699,20 +722,58 @@ def verify_renderer_registration(truth, case_manifest, input_png=None, reference
             "pixel_size": [W, H],
             "mm_per_px": 25.4 / dpi,
             "transform": "px = mm * dpi / 25.4",
-            "renderer": {"tool": "cairosvg", "version": "2.9.1", "output_width": W, "output_height": H},
+            "renderer": renderer_spec,
         }
-        reg_meet = Registration.from_case(case_meet, reference_svg=reference_svg)
-        max_disagree_px = reg_meet.record.get("nominal_dpi_max_disagreement_px")
+        try:
+            reg_meet = Registration.from_case(case_meet, reference_svg=reference_svg)
+            max_disagree_px = reg_meet.record.get("nominal_dpi_max_disagreement_px")
+            out["rounded_viewport_meet"] = {
+                "method": reg_meet.method,
+                "renderer_verified": bool(reg_meet.record.get("renderer_verified", False)),
+                "hypothetical": False,
+                "renderer": renderer_spec,
+                "px_per_mm": reg_meet.sx,
+                "mm_per_px": reg_meet.mm_per_px,
+                "offset_px": [reg_meet.ox, reg_meet.oy],
+                "max_disagreement_vs_declared_px": max_disagree_px,
+                "max_disagreement_vs_declared_mm": (
+                    max_disagree_px * reg_decl.mm_per_px if max_disagree_px is not None else None
+                ),
+            }
+        except RegistrationError as exc:
+            unverified_reason = f"renderer metadata not verified by registration contract: {exc}"
+    elif renderer_spec is None:
+        unverified_reason = (
+            "case manifest does not specify renderer tool and version; "
+            "rounded-viewport meet alternative is hypothetical and unverified"
+        )
+    else:
+        unverified_reason = (
+            "reference SVG not available to verify viewport; "
+            "rounded-viewport meet alternative is hypothetical and unverified"
+        )
+
+    if reg_meet is None:
+        meet = min(W / page_w, H / page_h)
+        mox, moy = (W - page_w * meet) / 2.0, (H - page_h * meet) / 2.0
+        reg_meet = Registration(meet, meet, mox, moy, method="hypothetical_rounded_viewport_meet")
+        nominal = dpi / 25.4
+        max_disagree_px = max(
+            *(abs(x * (meet - nominal) + mox) for x in (0.0, page_w)),
+            *(abs(y * (meet - nominal) + moy) for y in (0.0, page_h)),
+        )
         out["rounded_viewport_meet"] = {
-            "method": reg_meet.method,
+            "method": "hypothetical_rounded_viewport_meet",
+            "renderer_verified": False,
+            "hypothetical": True,
+            "renderer": manifest_renderer,
+            "unverified_reason": unverified_reason,
             "px_per_mm": reg_meet.sx,
             "mm_per_px": reg_meet.mm_per_px,
             "offset_px": [reg_meet.ox, reg_meet.oy],
             "max_disagreement_vs_declared_px": max_disagree_px,
-            "max_disagreement_vs_declared_mm": max_disagree_px * reg_decl.mm_per_px if max_disagree_px is not None else None,
+            "max_disagreement_vs_declared_mm": max_disagree_px * reg_decl.mm_per_px,
         }
-    else:
-        reg_meet = None
 
     if input_png and os.path.exists(input_png):
         w, h, rgba = pngio.read_png(input_png)
@@ -807,6 +868,7 @@ def build_line_ledger(
     t_lines, t_circles, t_arcs, zones = truth_items(truth)
     solid_zones = [z for z in zones if z["kind"] == "solid"]
     strokes, _loops = build_strokes(geo, reg)
+    strokes_by_index = {s["index"]: s for s in strokes}
     ink_loops = _ink_fill_loops(geo, reg)
 
     # Reconstruct exact grader candidate pool & bipartite match using grader functions
@@ -866,7 +928,7 @@ def build_line_ledger(
             inspected_s = paired_s
             inspected_source = "grader_paired"
         elif eligible:
-            inspected_s = strokes[eligible[0]["stroke_index"]]
+            inspected_s = strokes_by_index[eligible[0]["stroke_index"]]
             inspected_source = "bipartite_displaced_candidate"
         elif grow["form"] in ("present_not_two_anchor", "partial") and best_s is not None:
             inspected_s = best_s
@@ -1013,22 +1075,109 @@ def build_line_ledger(
 
 
 def compare_lead_diagnostic(ledger, lead_diag):
-    """Confirm or refute each row of LEAD-CAD-GAP-DIAGNOSTIC at full precision."""
+    """Compare each row of LEAD-CAD-GAP-DIAGNOSTIC at full precision.
+
+    Reports two separate outcomes per row:
+      1. Whether the lead's nearest-single-stroke rule reproduced (stroke index,
+         endpoint/length/angle figures, and failed basic checks compared against
+         row["lead_nearest_single_deltas"] and row["lead_nearest_single_strict"]).
+      2. Whether that lead-rule stroke agrees with the grader's best covering stroke.
+    A disagreement with the grader does not turn a reproduced lead row into "refuted".
+    """
     by_id = {r["id"]: r for r in ledger["lines"]}
     comparisons = []
     for lrow in lead_diag.get("rows", []):
         eid = lrow["id"]
         row = by_id.get(eid)
         if row is None:
-            comparisons.append({"id": eid, "verdict": "missing_in_ledger"})
+            comparisons.append({
+                "id": eid,
+                "verdict": "missing_in_ledger",
+                "lead_rule_reproduced": False,
+                "agrees_with_grader_best_covering": None,
+                "grader_pairing_verdict": "missing_in_ledger",
+            })
             continue
-        lead_idx = lrow["nearest_single_L_stroke_index"]
+
+        lead_idx = lrow.get("nearest_single_L_stroke_index")
         full_lead_idx = row["lead_nearest_single_stroke_index"]
         full_best_idx = row["grader_best_covering_stroke_index"]
-        deltas = row["deltas"]
-        full_eps = [deltas["end_a"]["euclidean_mm"], deltas["end_b"]["euclidean_mm"]]
+        full_paired_idx = row["grader_paired_stroke_index"]
+        inspected_idx = row["inspected_stroke_index"]
+        has_recovered = inspected_idx is not None
+        lead_deltas = row["lead_nearest_single_deltas"]
+        lead_strict = row["lead_nearest_single_strict"]
+
+        agrees_with_grader = (
+            full_lead_idx is not None
+            and full_best_idx is not None
+            and full_lead_idx == full_best_idx
+        )
+        if full_lead_idx is None:
+            grader_pairing_verdict = (
+                "no_grader_covering_stroke" if full_best_idx is None else "no_lead_single_stroke"
+            )
+        elif full_best_idx is None:
+            grader_pairing_verdict = "no_grader_covering_stroke"
+        elif agrees_with_grader:
+            grader_pairing_verdict = "agrees_with_grader_best_covering"
+        else:
+            grader_pairing_verdict = "differs_from_grader_best_covering"
+
+        lead_eps_raw = lrow.get("endpoint_errors_mm")
+        lead_len = lrow.get("signed_length_error_mm")
+        lead_ang = lrow.get("angle_error_deg")
+        lead_inputs_ok = (
+            lead_idx is not None
+            and isinstance(lead_eps_raw, (list, tuple))
+            and len(lead_eps_raw) == 2
+            and lead_len is not None
+            and lead_ang is not None
+        )
+
+        if lead_deltas is None or lead_strict is None or not lead_inputs_ok:
+            if not has_recovered and (lead_deltas is None or not lead_inputs_ok):
+                verdict = "no_recovered_stroke"
+            elif lead_deltas is None or lead_strict is None:
+                verdict = "no_single_segment_stroke"
+            else:
+                verdict = "incomplete_lead_row"
+            comparisons.append({
+                "id": eid,
+                "verdict": verdict,
+                "lead_rule_reproduced": False,
+                "agrees_with_grader_best_covering": agrees_with_grader,
+                "grader_pairing_verdict": grader_pairing_verdict,
+                "line_form": row["form"],
+                "has_recovered_stroke": has_recovered,
+                "lead_stroke_index": lead_idx,
+                "full_lead_nearest_stroke_index": full_lead_idx,
+                "full_grader_best_covering_stroke_index": full_best_idx,
+                "full_grader_inspected_stroke_index": inspected_idx,
+                "full_grader_paired_stroke_index": full_paired_idx,
+                "lead_stroke_index_match": (lead_idx == full_lead_idx),
+                "lead_endpoint_errors_mm_aligned": None,
+                "full_endpoint_errors_mm": None,
+                "max_endpoint_diff_mm": None,
+                "lead_signed_length_error_mm": lead_len,
+                "full_signed_length_error_mm": None,
+                "length_diff_mm": None,
+                "lead_angle_error_deg": lead_ang,
+                "full_angle_error_deg": None,
+                "lead_failed_basic_checks": lrow.get("failed_basic_checks"),
+                "full_all_failed_predicates": None,
+                "full_first_failed_predicate": None,
+                "grader_inspected_first_failed_predicate": row["first_failed_predicate"],
+                "checks_match": False,
+                "causal_class": row["causal_class"],
+                "end_a_along_mm": None,
+                "end_b_along_mm": None,
+            })
+            continue
+
+        full_eps = [lead_deltas["end_a"]["euclidean_mm"], lead_deltas["end_b"]["euclidean_mm"]]
         # Match lead's 2-element endpoint_errors_mm against full (a, b) with best ordering
-        le0, le1 = lrow["endpoint_errors_mm"]
+        le0, le1 = lead_eps_raw
         if abs(le0 - full_eps[0]) + abs(le1 - full_eps[1]) <= abs(le0 - full_eps[1]) + abs(le1 - full_eps[0]):
             ep_diffs = [full_eps[0] - le0, full_eps[1] - le1]
             ordered_lead_eps = [le0, le1]
@@ -1036,45 +1185,69 @@ def compare_lead_diagnostic(ledger, lead_diag):
             ep_diffs = [full_eps[0] - le1, full_eps[1] - le0]
             ordered_lead_eps = [le1, le0]
         max_ep_diff = max(abs(ep_diffs[0]), abs(ep_diffs[1]))
-        len_diff = deltas["signed_length_error_mm"] - lrow["signed_length_error_mm"]
-        ang_diff_val = deltas["angle_error_deg"] - lrow["angle_error_deg"]
-        # Compare failed_basic_checks against full-precision failed predicates among {endpoint, angle, length}
-        full_basic = [p for p in row["all_failed_predicates"] if p in ("endpoint", "angle", "length")]
-        checks_match = set(lrow["failed_basic_checks"]) == set(full_basic)
-        idx_match = (lead_idx == full_lead_idx == full_best_idx)
-        sign_match = (deltas["signed_length_error_mm"] >= 0) == (lrow["signed_length_error_mm"] >= 0)
+        full_len = lead_deltas["signed_length_error_mm"]
+        len_diff = full_len - lead_len
+        ang_diff_val = lead_deltas["angle_error_deg"] - lead_ang
+
+        # Compare failed_basic_checks against the lead-rule stroke's own strict predicates
+        lead_all_failed = lead_strict["all_failed_predicates"]
+        lead_first_failed = lead_strict["first_failed_predicate"]
+        full_basic = [p for p in lead_all_failed if p in ("endpoint", "angle", "length")]
+        checks_match = set(lrow.get("failed_basic_checks", [])) == set(full_basic)
+        lead_idx_match = (lead_idx == full_lead_idx)
+        sign_match = (
+            (abs(full_len) <= 1e-6 and abs(lead_len) <= 1e-6)
+            or ((full_len >= 0) == (lead_len >= 0))
+        )
         # SVG 2-decimal rounding at 600 DPI is <= 0.005 px = 0.00021 mm per coord (<= ~0.0006 mm sum)
         numeric_close = max_ep_diff <= 0.002 and abs(len_diff) <= 0.002 and abs(ang_diff_val) <= 0.05
-        verdict = "confirmed" if (idx_match and checks_match and sign_match and numeric_close) else "refuted"
+        lead_reproduced = bool(lead_idx_match and checks_match and sign_match and numeric_close)
+        verdict = "confirmed" if lead_reproduced else "refuted"
+
         comparisons.append({
             "id": eid,
             "verdict": verdict,
+            "lead_rule_reproduced": lead_reproduced,
+            "agrees_with_grader_best_covering": agrees_with_grader,
+            "grader_pairing_verdict": grader_pairing_verdict,
+            "line_form": row["form"],
+            "has_recovered_stroke": has_recovered,
             "lead_stroke_index": lead_idx,
             "full_lead_nearest_stroke_index": full_lead_idx,
             "full_grader_best_covering_stroke_index": full_best_idx,
-            "stroke_index_match": idx_match,
+            "full_grader_inspected_stroke_index": inspected_idx,
+            "full_grader_paired_stroke_index": full_paired_idx,
+            "lead_stroke_index_match": lead_idx_match,
             "lead_endpoint_errors_mm_aligned": ordered_lead_eps,
             "full_endpoint_errors_mm": [round(full_eps[0], 6), round(full_eps[1], 6)],
             "max_endpoint_diff_mm": round(max_ep_diff, 6),
-            "lead_signed_length_error_mm": lrow["signed_length_error_mm"],
-            "full_signed_length_error_mm": round(deltas["signed_length_error_mm"], 6),
+            "lead_signed_length_error_mm": lead_len,
+            "full_signed_length_error_mm": round(full_len, 6),
             "length_diff_mm": round(len_diff, 6),
-            "lead_angle_error_deg": lrow["angle_error_deg"],
-            "full_angle_error_deg": round(deltas["angle_error_deg"], 6),
-            "lead_failed_basic_checks": lrow["failed_basic_checks"],
-            "full_all_failed_predicates": row["all_failed_predicates"],
-            "full_first_failed_predicate": row["first_failed_predicate"],
+            "lead_angle_error_deg": lead_ang,
+            "full_angle_error_deg": round(lead_deltas["angle_error_deg"], 6),
+            "lead_failed_basic_checks": lrow.get("failed_basic_checks", []),
+            "full_all_failed_predicates": lead_all_failed,
+            "full_first_failed_predicate": lead_first_failed,
+            "grader_inspected_first_failed_predicate": row["first_failed_predicate"],
             "checks_match": checks_match,
             "causal_class": row["causal_class"],
-            "end_a_along_mm": round(deltas["end_a"]["along_outward_mm"], 6),
-            "end_b_along_mm": round(deltas["end_b"]["along_outward_mm"], 6),
+            "end_a_along_mm": round(lead_deltas["end_a"]["along_outward_mm"], 6),
+            "end_b_along_mm": round(lead_deltas["end_b"]["along_outward_mm"], 6),
         })
     confirmed_n = sum(1 for c in comparisons if c["verdict"] == "confirmed")
+    refuted_n = sum(1 for c in comparisons if c["verdict"] == "refuted")
+    non_comparable_n = len(comparisons) - confirmed_n - refuted_n
+    grader_agree_n = sum(1 for c in comparisons if c.get("agrees_with_grader_best_covering") is True)
+    grader_disagree_n = sum(1 for c in comparisons if c.get("agrees_with_grader_best_covering") is False)
     return {
         "lead_revision": lead_diag.get("revision"),
         "lead_row_count": len(comparisons),
         "confirmed_count": confirmed_n,
-        "refuted_count": len(comparisons) - confirmed_n,
+        "refuted_count": refuted_n,
+        "non_comparable_count": non_comparable_n,
+        "grader_best_covering_agreement_count": grader_agree_n,
+        "grader_best_covering_disagreement_count": grader_disagree_n,
         "rows": comparisons,
     }
 
@@ -1097,8 +1270,13 @@ def format_ledger_markdown(ledger, title=None):
     )
     if "rounded_viewport_meet" in ledger["registration"]:
         rv = ledger["registration"]["rounded_viewport_meet"]
+        status = (
+            "verified from manifest"
+            if rv.get("renderer_verified") and not rv.get("hypothetical")
+            else "hypothetical, unverified renderer"
+        )
         lines.append(
-            f"- Rounded-viewport `meet` alternative (`{rv['method']}`): scale `{rv['px_per_mm']:.9f} px/mm`, "
+            f"- Rounded-viewport `meet` alternative (`{rv['method']}`, {status}): scale `{rv['px_per_mm']:.9f} px/mm`, "
             f"offset `({rv['offset_px'][0]:.4f}, {rv['offset_px'][1]:.4f}) px`, "
             f"max disagreement `{rv['max_disagreement_vs_declared_px']:.4f} px` "
             f"(`{rv['max_disagreement_vs_declared_mm']:.5f} mm`)."
@@ -1639,7 +1817,10 @@ def main(argv=None):
 
     truth = load_json(args.truth)
     geo = load_json(args.geometry)
-    dxf_text = open(args.dxf, encoding="utf-8", errors="replace").read() if args.dxf else None
+    dxf_text = None
+    if args.dxf:
+        with open(args.dxf, encoding="utf-8", errors="replace") as fh:
+            dxf_text = fh.read()
     case_manifest = load_json(args.case_manifest) if args.case_manifest else None
     page_w = float(truth["page"]["width_mm"])
     page_h = float(truth["page"]["height_mm"])

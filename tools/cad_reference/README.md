@@ -135,7 +135,10 @@ Key conventions:
   covering stroke (`grader_best_covering_stroke_index`), all eligible strict
   candidates (flagging ambiguity or bipartite displacement), and the lead
   diagnostic's nearest single-segment finite-line match
-  (`lead_nearest_single_stroke_index`) as distinct fields.
+  (`lead_nearest_single_stroke_index`) as distinct fields. `compare_lead_diagnostic`
+  evaluates lead rows against `lead_nearest_single_deltas` and
+  `lead_nearest_single_strict`, and reports lead-rule reproduction separately
+  from agreement with the grader's best covering stroke.
 - **Sign and orientation:** recovered endpoints are oriented to truth `(a, b)`
   using `grade._end_errs`. Per-end `along_outward` is positive when the stroke
   extends outward past the truth endpoint (overshoot) and negative when it stops
@@ -146,9 +149,22 @@ Key conventions:
   `_line_cost` in order: `segment_count`, `straightness`, `endpoint`,
   `drawn_curve_extent`, `angle`, `length`, then `bipartite_unmatched` (or
   `filled_silhouette_only` / `missing` when no stroke covers the line).
-- **Registration transparency:** declared `dpi / 25.4` registration is kept
-  explicit alongside the rounded-viewport `xMidYMid meet` alternative and direct
-  raster pixel-centroid probes.
+- **Registration transparency:** the accepted modern CAD reference `grade.json`
+  was produced with `"method": "declared"` (`px = mm * dpi / 25.4`, zero offset),
+  the same registration the ledger uses. Declared registration is reported
+  explicitly alongside direct raster pixel-centroid probes and a rounded-viewport
+  `xMidYMid meet` alternative that reads renderer metadata from the case manifest
+  (and is labeled hypothetical and unverified whenever renderer metadata is
+  missing or unverified).
+- **Causal classes are heuristic labels:** `classify_line_cause` uses
+  hand-picked thresholds tuned on the single accepted reference drawing, and the
+  live regression test pins counts produced by that same classifier. The
+  evidence is the signed per-end deltas, predicate results, end roles, and paint
+  ownership, not the class label.
+- **Live regression test scope:** `tests/test_diagnostics.py` always runs its
+  synthetic controls, while the live regression against the real accepted
+  `grade.json` skips on a fresh checkout that does not have local
+  `_bench/improve04` trace evidence and the accepted gallery present.
 - **Paint ownership:** reads opaque dark pixels (`luminance < 128` and
   `alpha >= 128`) so transparent background pixels in `recovered-strokes.png` are
   never misclassified as stroke ink.
