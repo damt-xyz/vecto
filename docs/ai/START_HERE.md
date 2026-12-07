@@ -1,5 +1,8 @@
 # START HERE — Vecto
 
+**Read [`HANDOFF.md`](HANDOFF.md) first** (2026-12-07): it is newer than the status below. Starting a new
+agent session: [`NEXT_AGENT.md`](NEXT_AGENT.md).
+
 **What this is:** a Windows desktop bitmap-to-vector tracer in the fashion of Vector Magic
 (the Qt app in `C:\Program Files\Vector Magic`): full-color planar vectorization — every
 boundary is fitted once and shared by both adjacent regions, so the output has no gaps and
