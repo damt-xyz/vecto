@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **A measuring tool for the CAD mode (developers).** `tools/cad_reference/diagnostics.py`
+  explains, line by line, why a reference drawing's lines miss the strict single-line
+  check. Tracing output is unchanged.
 - **The command line no longer overwrites your files by surprise.** `vecto trace`
   now checks every output before writing anything, and refuses with one `error:`
   line when two results would land on one file (such as `a.png` and `a.jpg` in one
