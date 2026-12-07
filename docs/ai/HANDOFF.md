@@ -14,19 +14,33 @@ Current state for the next person or AI agent. Newer than the status claims in `
 
 ## Decisions
 
-- The free trial is **15 days**. `ROADMAP.md` still describes a 24-hour trial and needs correcting. How the app enforces it is not designed yet.
+- The free trial is **15 days**. How the app enforces it is not designed yet.
 - Work goes through pull requests into `dev`, merged with a merge commit once CI passes. `main` and releases only on the maintainer's explicit request.
 
-## Next work (recommended order, not yet ranked by the maintainer)
+## Priorities (maintainer, 2026-12-07)
 
-1. Docs refresh: `STATUS.md`, `START_HERE.md`, the command-line guide (new error messages), the roadmap trial line.
-2. v0.4.5 must-haves: first-run onboarding, and one running window that receives files.
-3. App export consistency. Suspected from the code, not reproduced: exporting while a new image is tracing may save the previous drawing under the new name.
-4. CAD quality: trim straight line ends against already-recovered arcs (`RepairLocalJunctions` targets only straight segments and closed circles). Predicted 15 to 18 of 27 strict lines on a single reference drawing; add more modern source drawings so the fix is not tuned to one picture.
-5. Trial enforcement for the Store build.
-6. Before a release: input size limits, and the move to .NET 10 (.NET 8 is out of support since November 2026).
+**First: the main tracer's quality.**
 
-Open question for the maintainer: how the general tracing items in `ROADMAP.md` (small text in JPEGs, gradient fills, JPEG tile patterns) rank against the CAD work.
+1. **Better small text in JPEGs** — thin letters deform and faint captions vanish today.
+2. **Real gradient fills** — detect smooth gradients and emit SVG gradients instead of colour bands.
+
+**CAD / line-art work is on the back burner.** It has taken a lot of resources for a long time without a clear
+result for users. Do not start the arc-end trim, the CAD drawing corpus, vector-PDF import or further CAD tooling
+unless the maintainer asks. What is already on `dev` stays.
+
+Measure tracing changes on real JPEG inputs before and after, and show the pictures side by side.
+
+## Other work (after the two above, or when the maintainer asks)
+
+- Small docs refresh: `STATUS.md` and the command-line guide (new error messages).
+- v0.4.5 must-haves: first-run onboarding, and one running window that receives files.
+- App export consistency. Suspected from the code, not reproduced: exporting while a new image is tracing may save
+  the previous drawing under the new name.
+- Trial enforcement (15 days) for the Store build.
+- Before a release: input size limits, and the move to .NET 10 (.NET 8 is out of support since November 2026).
+
+Open question for the maintainer: when the next release happens, do the CAD, PDF and DXF features already on `dev`
+ship (marked experimental) or stay hidden?
 
 ## Evidence limits
 
