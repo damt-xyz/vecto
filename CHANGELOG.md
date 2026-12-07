@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The command line no longer overwrites your files by surprise.** `vecto trace`
+  now checks every output before writing anything, and refuses with one `error:`
+  line when two results would land on one file (such as `a.png` and `a.jpg` in one
+  batch) or an output would replace any input, including through symbolic links or
+  another spelling of the same path. Valid runs keep the same file names and bytes.
 - **A broken CAD line can rejoin across a real junction.** Line art mode now
   checks straightness, a terminating branch, and source ink before welding
   separated line fragments. On the controlled 600-DPI CAD reference, line
