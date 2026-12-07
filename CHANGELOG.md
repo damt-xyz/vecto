@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Handoff notes for developers** added in `docs/ai/`. No change to the app.
 - **A measuring tool for the CAD mode (developers).** `tools/cad_reference/diagnostics.py`
   explains, line by line, why a reference drawing's lines miss the strict single-line
   check. Tracing output is unchanged.
