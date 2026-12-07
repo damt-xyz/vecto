@@ -12,7 +12,7 @@ namespace Vecto.Cli;
 
 internal static class Program
 {
-    static int Main(string[] args)
+    internal static int Main(string[] args)
     {
         try
         {
@@ -131,12 +131,15 @@ internal static class Program
         if (inputs.Count == 0) throw new ArgumentException("no input image given (see: vecto --help)");
         if (inputs.Count > 1 && output != null) throw new ArgumentException("-o is for a single input; use --out-dir for batches");
         if (inputs.Count > 1 && segPng != null) throw new ArgumentException("--seg-png is for a single input");
+        // every destination is planned before any folder is created or file written
+        TraceOutputPlan.Check(inputs,
+            TraceOutputPlan.Build(inputs, output, outDir, segPng, f => PdfInput.SelectedPages(f, pdfPages)),
+            PathIdentity.ForHost());
         if (outDir != null) Directory.CreateDirectory(outDir);
 
         bool allPlanar = true;
         foreach (var input in inputs)
         {
-            var basePath = outDir == null ? input : Path.Combine(outDir, Path.GetFileName(input));
             var pages = PdfInput.IsPdf(input)
                 ? PdfInput.Load(input, pdfDpi, pdfPages)
                 : [new PdfInput.PdfPage(1, ImageIo.Load(input))];
@@ -146,12 +149,7 @@ internal static class Program
                 throw new ArgumentException("--seg-png is for a single page");
             foreach (var page in pages)
             {
-                string baseNoExt = Path.Combine(
-                    Path.GetDirectoryName(basePath) ?? "",
-                    Path.GetFileNameWithoutExtension(basePath));
-                var outPath = output ?? (pages.Count > 1
-                    ? baseNoExt + FormattableString.Invariant($"-{page.Number}.svg")
-                    : baseNoExt + ".svg");
+                var outPath = TraceOutputPlan.OutputPath(input, output, outDir, pages.Count, page.Number);
                 var img = page.Image;
                 var res = Tracer.Trace(img, opt);
                 var ext = Path.GetExtension(outPath);
