@@ -14,15 +14,68 @@ public enum CaseRule
 }
 
 /// <summary>
-/// Decides whether two path spellings name the same file: full path, trailing separators
-/// dropped, existing symlinks resolved, letter case judged by a <see cref="CaseRule"/>.
-/// Hard links cannot be seen with the BCL and are not detected.
+/// The little of the filesystem <see cref="PathIdentity"/> asks about, so tests can stand
+/// in a filesystem with any case policy and any links on any host.
 /// </summary>
-public sealed class PathIdentity(CaseRule rule)
+public interface IFileSystemView
 {
+    /// <summary>Whether a file or folder exists at the path (links followed).</summary>
+    bool Exists(string path);
+
+    /// <summary>Names in a folder (links followed), or null when it cannot be listed.</summary>
+    IReadOnlyCollection<string>? Entries(string dir);
+
+    /// <summary>
+    /// Where the path itself points when it is a symbolic link (the last component is not
+    /// followed), absolute or relative to the link's folder; null when it is not a link.
+    /// </summary>
+    string? LinkTarget(string path);
+}
+
+/// <summary>The real filesystem, through the base library.</summary>
+public sealed class RealFileSystemView : IFileSystemView
+{
+    public static readonly RealFileSystemView Instance = new();
+
+    public bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
+
+    public IReadOnlyCollection<string>? Entries(string dir)
+    {
+        try { return Directory.GetFileSystemEntries(dir).Select(e => Path.GetFileName(e)).ToHashSet(StringComparer.Ordinal); }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
+
+    public string? LinkTarget(string path)
+    {
+        try
+        {
+            FileSystemInfo info = Directory.Exists(path) ? new DirectoryInfo(path) : new FileInfo(path);
+            if (info.LinkTarget == null) return null;
+            // Windows reports junction and symlink targets in device forms; the base library
+            // turns the immediate target into a plain full path there
+            return OperatingSystem.IsWindows() ? info.ResolveLinkTarget(false)?.FullName : info.LinkTarget;
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
+}
+
+/// <summary>
+/// Decides whether two path spellings name the same file: full path, trailing separators
+/// dropped, every symbolic link along the path resolved (also those met inside a link's
+/// target), letter case judged by a <see cref="CaseRule"/>. Hard links cannot be seen with
+/// the BCL and are not detected.
+/// </summary>
+public sealed class PathIdentity(CaseRule rule, IFileSystemView? fileSystem = null)
+{
+    /// <summary>Most links followed while resolving one path, as on Linux.</summary>
+    public const int MaxLinkHops = 40;
+
+    readonly IFileSystemView fs = fileSystem ?? RealFileSystemView.Instance;
     readonly Dictionary<string, string> canonical = new(StringComparer.Ordinal);
     readonly Dictionary<string, bool> folds = new(StringComparer.Ordinal);
-    readonly Dictionary<string, string> resolvedDirs = new(StringComparer.Ordinal);
+    readonly Dictionary<string, string?> links = new(StringComparer.Ordinal);
 
     public CaseRule Rule { get; } = rule;
 
@@ -32,11 +85,15 @@ public sealed class PathIdentity(CaseRule rule)
     /// </summary>
     public static PathIdentity ForHost() => new(CaseRule.Probe);
 
-    /// <summary>Full path, no trailing separator, existing symlinks resolved; computed once per spelling.</summary>
+    /// <summary>
+    /// Full path, no trailing separator, every symbolic link resolved; computed once per
+    /// spelling. Throws <see cref="ArgumentException"/> on a link loop or more than
+    /// <see cref="MaxLinkHops"/> links.
+    /// </summary>
     public string Canonical(string path)
     {
         if (!canonical.TryGetValue(path, out var c))
-            canonical[path] = c = Resolve(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)));
+            canonical[path] = c = Resolve(path, Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)));
         return c;
     }
 
@@ -53,78 +110,120 @@ public sealed class PathIdentity(CaseRule rule)
         };
     }
 
+    static (string Root, List<string> Parts) Split(string full)
+    {
+        var root = Path.GetPathRoot(full) ?? "";
+        var parts = full[root.Length..]
+            .Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries)
+            .ToList();
+        return (root, parts);
+    }
+
     /// <summary>
-    /// Two spellings that differ only by case. If exactly one exists, the filesystem keeps
-    /// case apart. If both exist, they are distinct only when their folder lists both
-    /// names. If neither exists, the nearest existing folder is asked whether it folds
-    /// case; when nothing there can be probed, they count as one file (refuse rather than
-    /// risk an overwrite).
+    /// Walks the path one component at a time like realpath: a link's target replaces the
+    /// link, relative targets continue from the already resolved folder, and `..` after a
+    /// resolved folder leaves that real folder.
+    /// </summary>
+    string Resolve(string spelling, string full)
+    {
+        var (root, rest) = Split(full);
+        var pending = new LinkedList<string>(rest);
+        var current = root;
+        int hops = 0;
+        while (pending.First is { } node)
+        {
+            var part = node.Value;
+            pending.RemoveFirst();
+            if (part == ".") continue;
+            if (part == "..")
+            {
+                current = Path.GetDirectoryName(current) ?? current;
+                continue;
+            }
+            var candidate = Path.Combine(current, part);
+            if (!links.TryGetValue(candidate, out var target))
+                links[candidate] = target = fs.LinkTarget(candidate);
+            if (target == null)
+            {
+                current = candidate;
+                continue;
+            }
+            if (++hops > MaxLinkHops)
+                throw new ArgumentException($"'{spelling}' has too many levels of symbolic links");
+            string[] targetParts;
+            if (Path.IsPathRooted(target))
+            {
+                var (targetRoot, parts) = Split(target);
+                // a Windows target like \dir keeps the drive of the folder it was met in
+                current = OperatingSystem.IsWindows() && targetRoot.Length == 1 ? Path.GetPathRoot(current) ?? root : targetRoot;
+                targetParts = [.. parts];
+            }
+            else
+            {
+                targetParts = target.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+            }
+            for (int i = targetParts.Length - 1; i >= 0; i--) pending.AddFirst(targetParts[i]);
+        }
+        return Path.TrimEndingDirectorySeparator(current);
+    }
+
+    /// <summary>
+    /// Two canonical spellings that differ only by case, compared component by component.
+    /// At the first component that differs, its folder decides: both names listed there,
+    /// or only one of them present, means different files; both present but listed once
+    /// means the folder folds case and the walk goes on inside that one folder; neither
+    /// present asks the nearest existing folder's own case policy. When that cannot be
+    /// learned they count as one file (refuse rather than risk an overwrite).
     /// </summary>
     bool ProbeSame(string a, string b)
     {
-        bool ea = Exists(a), eb = Exists(b);
-        if (ea != eb) return false;
-        if (ea)
+        var (rootA, partsA) = Split(a);
+        var (_, partsB) = Split(b);
+        if (partsA.Count != partsB.Count) return false;
+        var folder = rootA;
+        for (int i = 0; i < partsA.Count; i++)
         {
-            var dir = Path.GetDirectoryName(a);
-            if (dir != null && string.Equals(dir, Path.GetDirectoryName(b), StringComparison.Ordinal)
-                && Entries(dir) is { } names
-                && names.Contains(Path.GetFileName(a)) && names.Contains(Path.GetFileName(b)))
-                return false;
-            return true;
+            string pa = partsA[i], pb = partsB[i];
+            if (!string.Equals(pa, pb, StringComparison.Ordinal))
+            {
+                if (fs.Entries(folder) is { } names && names.Contains(pa) && names.Contains(pb)) return false;
+                bool ea = fs.Exists(Path.Combine(folder, pa)), eb = fs.Exists(Path.Combine(folder, pb));
+                if (ea != eb) return false;
+                if (!ea && !FoldsCase(NearestExisting(folder))) return false;
+            }
+            folder = Path.Combine(folder, pa);
         }
-        var probe = Path.GetDirectoryName(a);
-        while (probe != null && !Directory.Exists(probe)) probe = Path.GetDirectoryName(probe);
-        return probe == null || FoldsCase(probe);
+        return true;
     }
 
-    /// <summary>Whether a folder folds case, from one of its entries (or itself) spelled with flipped case.</summary>
-    bool FoldsCase(string dir)
+    string? NearestExisting(string dir)
     {
+        string? probe = dir;
+        while (probe != null && !fs.Exists(probe)) probe = Path.GetDirectoryName(probe);
+        return probe;
+    }
+
+    /// <summary>
+    /// Whether a folder folds case, learned only from its own entries spelled with flipped
+    /// case (a mount point or a per-folder setting may differ from its parent). Nothing is
+    /// created to find out; an empty or unreadable folder stays undecidable (true).
+    /// </summary>
+    bool FoldsCase(string? dir)
+    {
+        if (dir == null) return true;
         if (folds.TryGetValue(dir, out var known)) return known;
         bool result = true;   // undecidable: refuse
-        var candidates = (Entries(dir) ?? []).Select(n => Path.Combine(dir, n)).Append(dir);
-        foreach (var path in candidates)
-        {
-            var name = Path.GetFileName(path);
-            var flipped = new string(name.Select(ch => char.IsUpper(ch) ? char.ToLowerInvariant(ch) : char.ToUpperInvariant(ch)).ToArray());
-            var parent = Path.GetDirectoryName(path);
-            if (parent == null || flipped == name) continue;
-            var siblings = Entries(parent);
-            if (siblings == null || siblings.Contains(flipped)) continue;   // a real other file: no answer
-            result = Exists(Path.Combine(parent, flipped));
-            break;
-        }
+        if (fs.Entries(dir) is { } names)
+            foreach (var name in names)
+            {
+                var flipped = new string(name.Select(ch => char.IsUpper(ch) ? char.ToLowerInvariant(ch) : char.ToUpperInvariant(ch)).ToArray());
+                if (flipped == name || names.Contains(flipped)) continue;   // no letters, or a real other entry
+                if (!fs.Exists(Path.Combine(dir, name))) continue;           // e.g. a dangling link: no answer
+                result = fs.Exists(Path.Combine(dir, flipped));
+                break;
+            }
         folds[dir] = result;
         return result;
-    }
-
-    static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
-
-    static HashSet<string>? Entries(string dir)
-    {
-        try { return Directory.GetFileSystemEntries(dir).Select(e => Path.GetFileName(e)).ToHashSet(StringComparer.Ordinal); }
-        catch (IOException) { return null; }
-        catch (UnauthorizedAccessException) { return null; }
-    }
-
-    /// <summary>Resolves symlinks along the path; folders are resolved once and remembered.</summary>
-    string Resolve(string full)
-    {
-        var dir = Path.GetDirectoryName(full);
-        string parent = "";
-        if (dir != null && !resolvedDirs.TryGetValue(dir, out parent!))
-            resolvedDirs[dir] = parent = Resolve(dir);
-        var path = dir == null ? full : Path.Combine(parent, Path.GetFileName(full));
-        try
-        {
-            FileSystemInfo info = Directory.Exists(path) ? new DirectoryInfo(path) : new FileInfo(path);
-            if (info.Exists && info.LinkTarget != null && info.ResolveLinkTarget(true) is { } target)
-                return Path.TrimEndingDirectorySeparator(target.FullName);
-        }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        return path;
     }
 }
 

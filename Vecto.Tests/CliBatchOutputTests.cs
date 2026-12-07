@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Vecto.Cli;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace Vecto.Tests;
 
@@ -19,9 +20,11 @@ public sealed class CliBatchOutputCollection;
 public sealed class CliBatchOutputTests : IDisposable
 {
     readonly string dir = Path.Combine(Path.GetTempPath(), "vecto-cli-dest-" + Guid.NewGuid().ToString("N"));
+    readonly ITestOutputHelper output;
 
-    public CliBatchOutputTests()
+    public CliBatchOutputTests(ITestOutputHelper output)
     {
+        this.output = output;
         Directory.CreateDirectory(Path.Combine(dir, "d1"));
         Directory.CreateDirectory(Path.Combine(dir, "d2"));
         ImageIo.SavePng(SampleGen.Crisp(), P("a.png"));
@@ -260,6 +263,237 @@ public sealed class CliBatchOutputTests : IDisposable
         Assert.Equal(folds, probe.Same(P("a.png"), P("A.PNG")));
         // neither exists: the folder itself is asked whether it folds case
         Assert.Equal(folds, probe.Same(P("nothing.svg"), P("NOTHING.svg")));
+    }
+
+    // ---- IMPROVE-01 fix 1: links inside link targets, per-folder case policy, case per component ----
+
+    static string F(params string[] parts) => Path.Combine([FakeFileSystem.Root, .. parts]);
+
+    [Fact]
+    public void FolderLinkInsideALinkTarget_IsResolved()
+    {
+        var fs = new FakeFileSystem(folds: false);
+        fs.File(F("real", "in.png"));
+        fs.Link(F("alias"), "real");
+        fs.Link(F("out.svg"), Path.Combine("alias", "in.png"));
+        fs.Link(F("abs.svg"), F("alias", "in.png"));
+        var paths = new PathIdentity(CaseRule.Probe, fs);
+        Assert.Equal(F("real", "in.png"), paths.Canonical(F("out.svg")));
+        Assert.Equal(F("real", "in.png"), paths.Canonical(F("abs.svg")));
+        Assert.Equal(F("real", "in.png"), paths.Canonical(F("alias", "in.png")));
+
+        string[] inputs = [F("real", "in.png")];
+        var ex = Assert.Throws<ArgumentException>(() => TraceOutputPlan.Check(inputs,
+            TraceOutputPlan.Build(inputs, F("out.svg"), null, null, _ => [1]), paths));
+        Assert.Equal($"-o would overwrite the input '{F("real", "in.png")}'; choose another -o file name", ex.Message);
+    }
+
+    [Fact]
+    public void DotDotInALinkTarget_LeavesTheRealFolder()
+    {
+        var fs = new FakeFileSystem(folds: false);
+        fs.File(F("deep", "x.png"));
+        fs.Dir(F("deep", "sub"));
+        fs.Link(F("up"), Path.Combine("deep", "sub"));
+        fs.Link(F("t.png"), Path.Combine("up", "..", "x.png"));   // up/.. is deep, not the root
+        Assert.Equal(F("deep", "x.png"), new PathIdentity(CaseRule.Probe, fs).Canonical(F("t.png")));
+    }
+
+    [Fact]
+    public void LinkLoop_IsRefusedWithOneClearLine()
+    {
+        var fs = new FakeFileSystem(folds: false);
+        fs.Link(F("l1"), "l2");
+        fs.Link(F("l2"), "l1");
+        var ex = Assert.Throws<ArgumentException>(() => new PathIdentity(CaseRule.Probe, fs).Canonical(F("l1", "x.svg")));
+        Assert.Equal($"'{F("l1", "x.svg")}' has too many levels of symbolic links", ex.Message);
+    }
+
+    [Fact]
+    public void LinkChains_AreFollowedUpToTheHopLimit()
+    {
+        static FakeFileSystem Chain(int links)
+        {
+            var fs = new FakeFileSystem(folds: false);
+            fs.File(F("end.png"));
+            for (int i = 0; i < links; i++) fs.Link(F($"c{i}"), i == links - 1 ? "end.png" : $"c{i + 1}");
+            return fs;
+        }
+        Assert.Equal(F("end.png"), new PathIdentity(CaseRule.Probe, Chain(PathIdentity.MaxLinkHops)).Canonical(F("c0")));
+        var ex = Assert.Throws<ArgumentException>(() =>
+            new PathIdentity(CaseRule.Probe, Chain(PathIdentity.MaxLinkHops + 1)).Canonical(F("c0")));
+        Assert.Contains("too many levels of symbolic links", ex.Message);
+    }
+
+    [Fact]
+    public void EmptyFolder_CasePolicyIsUndecidable_NotTakenFromItsParent()
+    {
+        // a case-folding mount inside a case-sensitive tree: the old probe asked the parent
+        // about the folder's own name, concluded "keeps case apart" and allowed the overwrite
+        var fs = new FakeFileSystem(folds: false);
+        fs.Dir(F("mnt"), folds: true);
+        var paths = new PathIdentity(CaseRule.Probe, fs);
+        Assert.True(paths.Same(F("mnt", "x.svg"), F("mnt", "X.svg")));
+
+        // a folder with entries answers for itself, whatever its parent does
+        fs.File(F("fold", "f.txt"), folds: true);
+        fs.File(F("sens", "f.txt"), folds: false);
+        Assert.True(paths.Same(F("fold", "x.svg"), F("fold", "X.svg")));
+        Assert.False(paths.Same(F("sens", "x.svg"), F("sens", "X.svg")));
+
+        var folding = new FakeFileSystem(folds: true);
+        folding.File(F("sens", "f.txt"), folds: false);
+        Assert.False(new PathIdentity(CaseRule.Probe, folding).Same(F("sens", "x.svg"), F("sens", "X.svg")));
+    }
+
+    [Fact]
+    public void CaseDifferentFolders_AreJudgedWhereTheyDiffer()
+    {
+        // case-sensitive tree: A/ and a/ are two folders, so their in.png are two files
+        var sensitive = new FakeFileSystem(folds: false);
+        sensitive.File(F("A", "in.png"));
+        sensitive.File(F("a", "in.png"));
+        var paths = new PathIdentity(CaseRule.Probe, sensitive);
+        Assert.False(paths.Same(F("A", "in.png"), F("a", "in.png")));
+        string[] inputs = [F("A", "in.png"), F("a", "in.png")];
+        TraceOutputPlan.Check(inputs, TraceOutputPlan.Build(inputs, null, null, null, _ => [1]), paths);
+        // only A/ exists: a/ is another (new) folder
+        sensitive.File(F("B", "in.png"));
+        Assert.False(paths.Same(F("B", "in.svg"), F("b", "in.svg")));
+
+        // case-folding tree: A/ and a/ are one folder, and the walk goes on inside it
+        var folding = new FakeFileSystem(folds: true);
+        folding.File(F("A", "in.png"));
+        var foldPaths = new PathIdentity(CaseRule.Probe, folding);
+        Assert.True(foldPaths.Same(F("A", "in.png"), F("a", "in.png")));
+        Assert.True(foldPaths.Same(F("A", "in.png"), F("a", "IN.PNG")));
+        Assert.True(foldPaths.Same(F("A", "new.svg"), F("a", "NEW.svg")));
+        var ex = Assert.Throws<ArgumentException>(() =>
+            TraceOutputPlan.Check(inputs, TraceOutputPlan.Build(inputs, null, null, null, _ => [1]), foldPaths));
+        Assert.Contains("are the same file", ex.Message);
+    }
+
+    [Fact]
+    public void CaseDifferentFolders_OnACaseSensitiveTempFolder_AreTracedBoth()
+    {
+        Directory.CreateDirectory(P("Up"));
+        if (Directory.Exists(P("up")))
+        {
+            output.WriteLine($"not run: the temporary folder '{dir}' folds case, so 'Up' and 'up' are one folder here; FakeFileSystem tests cover this case");
+            return;
+        }
+        Directory.CreateDirectory(P("up"));
+        File.Copy(P("a.png"), P("Up", "in.png"));
+        File.Copy(P("b.png"), P("up", "in.png"));
+        var (exit, _, stderr) = Run("trace", P("Up", "in.png"), P("up", "in.png"));
+        Assert.Equal("", stderr);
+        Assert.Equal(0, exit);
+        Assert.True(File.Exists(P("Up", "in.svg")));
+        Assert.True(File.Exists(P("up", "in.svg")));
+        output.WriteLine("ran on a case-sensitive temporary folder: both outputs written");
+    }
+
+    /// <summary>
+    /// An in-memory filesystem: folders with their own case policy, files, and symbolic
+    /// links holding their target text. Lookups follow links like a real one.
+    /// </summary>
+    sealed class FakeFileSystem(bool folds) : IFileSystemView
+    {
+        readonly bool defaultFolds = folds;
+        public static readonly string Root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "vecto-fake-fs"));
+
+        sealed class Node
+        {
+            public string? Target;
+            public List<(string Name, Node Node)>? Children;
+            public bool Folds;
+        }
+
+        readonly Dictionary<string, Node> roots = new(StringComparer.OrdinalIgnoreCase);
+
+        Node RootNode(string root)
+        {
+            if (!roots.TryGetValue(root, out var n)) roots[root] = n = new Node { Children = [], Folds = defaultFolds };
+            return n;
+        }
+
+        static string[] Parts(string s) => s.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+
+        static Node? Child(Node d, string name) => d.Children?.FirstOrDefault(c =>
+            string.Equals(c.Name, name, d.Folds ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)).Node;
+
+        Node Add(string path, Node leaf, bool? parentFolds)
+        {
+            var root = Path.GetPathRoot(path)!;
+            var parts = Parts(path[root.Length..]);
+            var d = RootNode(root);
+            for (int i = 0; i < parts.Length; i++)
+            {
+                var c = Child(d, parts[i]);
+                if (c == null)
+                {
+                    c = i == parts.Length - 1 ? leaf : new Node { Children = [], Folds = defaultFolds };
+                    d.Children!.Add((parts[i], c));
+                }
+                if (i == parts.Length - 2 && parentFolds is { } f) c.Folds = f;
+                d = c;
+            }
+            return d;
+        }
+
+        public void Dir(string path, bool? folds = null)
+        {
+            var n = Add(path, new Node { Children = [], Folds = folds ?? defaultFolds }, null);
+            if (folds is { } f) n.Folds = f;
+        }
+
+        public void File(string path, bool? folds = null) => Add(path, new Node(), folds);
+
+        public void Link(string path, string target) => Add(path, new Node { Target = target }, null);
+
+        Node? Walk(string path, bool followLast)
+        {
+            var root = Path.GetPathRoot(path)!;
+            var pending = new LinkedList<string>(Parts(path[root.Length..]));
+            var stack = new List<Node> { RootNode(root) };
+            int hops = 0;
+            while (pending.First is { } first)
+            {
+                var part = first.Value;
+                pending.RemoveFirst();
+                if (part == ".") continue;
+                if (part == "..")
+                {
+                    if (stack.Count > 1) stack.RemoveAt(stack.Count - 1);
+                    continue;
+                }
+                var c = Child(stack[^1], part);
+                if (c == null) return null;
+                if (c.Target != null && (pending.Count > 0 || followLast))
+                {
+                    if (++hops > 40) return null;
+                    var t = c.Target;
+                    if (Path.IsPathRooted(t))
+                    {
+                        var tr = Path.GetPathRoot(t)!;
+                        stack = [RootNode(tr)];
+                        t = t[tr.Length..];
+                    }
+                    var tp = Parts(t);
+                    for (int i = tp.Length - 1; i >= 0; i--) pending.AddFirst(tp[i]);
+                    continue;
+                }
+                stack.Add(c);
+            }
+            return stack[^1];
+        }
+
+        public bool Exists(string path) => Walk(path, true) is { Target: null };
+
+        public IReadOnlyCollection<string>? Entries(string dir) =>
+            Walk(dir, true) is { Children: { } c } ? c.Select(e => e.Name).ToHashSet(StringComparer.Ordinal) : null;
+
+        public string? LinkTarget(string path) => Walk(path, false)?.Target;
     }
 
     /// <summary>Minimal two-page PDF (60x40 pt pages, one filled rectangle each).</summary>
