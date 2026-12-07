@@ -10,6 +10,15 @@
   (`site/`, Astro → GitHub Pages); quick wins 2026-07-19: PNG export, nodes view,
   settings persistence, CLI batch mode
 
+## Priorities (owner, 2026-12-07)
+
+1. **Better small text in JPEGs** — thin letters keep their shape, faint captions survive.
+2. **Real gradient fills** — emit SVG gradients instead of colour bands.
+
+**CAD / line-art work is on the back burner**: it has used a lot of effort for a long time without a clear
+result for users. Do not schedule further CAD engine or CAD tooling work unless the owner asks. What is already
+on `dev` stays; nothing is removed.
+
 ## Next version (v0.4.5) — MUST
 - **First-launch onboarding** (owner requirement 2026-10-15, same for Laydown and Eqho). A short, skippable
   welcome on the very first start, plain language a first-time user understands:
@@ -86,12 +95,13 @@ Vecto stays in beta: every release is 0.4.x.
   app-side PDF page picker; steam-engine render for the showcase; perf watch beyond 14k-px sheets. Keeping real
   glyphs filled and legible is mandatory; the semantic text/graphics discrimination needed for CAD quality is
   current work. Deskew and OCR/editable-text recognition stay optional/later.
-- **App-owned 24-hour Windows trial enforcement** (owner-reported 2026-10-19): the Store-configured one-day trial
-  reportedly still allows use after 24 hours (owner observation, not an independently diagnosed platform defect).
-  The app must enforce expiry itself — at launch, during a session that crosses the deadline, and on resume — while
-  preserving paid entitlements. Scoped design still needed: trial start event, authoritative time source, persisted
-  state scope, offline policy, clock rollback/timezone, reinstall/state-reset, practical tamper limits. No hosted
-  service, deployment or account collection assumed; nothing implemented or released.
+- **App-owned 15-day Windows trial enforcement** (length confirmed by the owner 2026-12-07; first reported
+  2026-10-19, when a Store-configured trial reportedly still allowed use after it ended — owner observation, not
+  an independently diagnosed platform defect). The app must enforce expiry itself — at launch, during a session
+  that crosses the deadline, and on resume — while preserving paid entitlements. Scoped design still needed: trial
+  start event, authoritative time source, persisted state scope, offline policy, clock rollback/timezone,
+  reinstall/state-reset, practical tamper limits. No hosted service, deployment or account collection assumed;
+  nothing implemented or released.
 - **Small text in JPEGs** (thin letters deform, faint captions vanish) — text-aware tracing.
 - **JPEG tile patterns** (pattern-tiles-style JPEGs): noisy smoothing per chain (fewer passes on curved chains) to
   recover the last realistic regression vs 0.4.2.

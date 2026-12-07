@@ -18,15 +18,9 @@ centerline strokes, clean primitives, source-supported arc/attached-line recover
 in/out, DXF R12) — see CHANGELOG "Unreleased". The accepted `dev` checkpoint is 394ebf6
 (2026-11-04): Windows Release 0 warnings / 0 errors, 379/379 .NET + 52/52 Python CAD
 reference checks. Full snapshot in `STATUS.md`.
-**Current priority:** (1) the modern CAD line/hatch gap — issue #1 stays OPEN:
-the vector-original CAD references at controlled DPI are the quality gate (DECISIONS.md,
-2026-11-04 — measured 23/27 line presence, 14/27 two-anchor, exact circle and analytic
-arcs, text/solid protection on the primary clean600 case), and the active VEC-143
-hatch-recovery task targets the still-filled hatch grids; no general success rate is
-claimed; (2) in-app "rate on the Store" review prompt — post-launch,
-highest leverage; (3) sub-pixel junction/corner relaxation — top engine-quality lever, see
-ROADMAP; plus Phase 4 UX: palette editor + tracing wizard, and tuning-backlog items as
-they bite.
+**Current priority** (owner, 2026-12-07, see ROADMAP): (1) better small text in JPEGs; (2) real gradient fills.
+**CAD / line-art work is on the back burner** — do not schedule it unless the owner asks (issue #1 stays open).
+The v0.4.5 must-haves in ROADMAP still apply to that release.
 
 ## Solution layout (structure beyond this → CodeGraph)
 - `Vecto.Core` — the engine, zero dependencies. Pipeline lives in `Tracer.Trace`.
