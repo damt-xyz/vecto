@@ -43,7 +43,7 @@
   "diff.d5.title": "Fast enough to tune by eye",
   "diff.d5.body": "A logo traces in a blink, and even a 4K photo takes seconds. Every change re-traces live next to the original, so you adjust by looking.",
   "diff.d6.title": "Open source",
-  "diff.d6.body": "Apache 2.0, with no watermark and no paid tier holding the good output back.",
+  "diff.d6.body": "AGPL-3.0 open source, with no watermark and no paid tier holding the good output back.",
   "app.label": "The app",
   "app.title": "Side by side, live",
   "app.body": "The original and the vector sit next to each other with synced zoom. Change the colors, style or detail and Vecto traces again on the spot.",

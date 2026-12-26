@@ -74,6 +74,10 @@ needs the Split License's small-company clause (< 1M USD revenue) or a Six Labor
 licence. The app and the engine do not use ImageSharp.
 
 
+**Confirmed 2026-12-27 (owner): the licence is AGPL-3.0-only.** The repository was switched to Apache-2.0 on
+2026-12-02 and back to AGPL-3.0 on 2026-12-13 (`main`), when the contributor agreement (CLA) check was added; `dev`
+followed on 2026-12-27.
+
 ## LineArt scan mode: binarize to pure ink/paper before the pipeline (VEC-07, issue #1)
 
 The `ImageStyle.LineArt` front-end (`ScanPreprocess.ToInkPaper`) normalizes any scan to pure
