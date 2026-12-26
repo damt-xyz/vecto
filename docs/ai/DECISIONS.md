@@ -200,3 +200,17 @@ global width; only exact zero-width full circles become CIRCLE — no universal-
 text-fill claim. General curves stay within `ApproxTolerance` 0.1 px of the traced geometry,
 with an explicit failure if the bounded subdivision budget cannot meet the tolerance.
 
+## Small text is traced on its own finer lattice (2026-12-27)
+
+Strokes about one pixel wide cannot survive a pixel-lattice label map: nearest-colour labelling drops the
+half-covered pixels, 4-connectivity cuts the diagonals and absorption eats the fragments. This is a resolution
+limit, not a JPEG one — clean PNGs lost 14 px text too.
+
+- **Rejected: enlarging the whole picture first.** It helps text, but costs about twice the nodes everywhere,
+  4× the pixels, and changes every shape that already traced well.
+- **Chosen:** lift only the text rows out, trace them at 4×, set them back as holes of the region they sit on.
+  The planar partition holds (outlines are shared curves) and pictures without small text stay byte-identical.
+- **Node counts rise on text-heavy pictures** (2-6×). The +15 % node rule compares equal content; here the extra
+  nodes are letters that were missing, about ten curves each. It still applies to everything else.
+- **Wrong positives are worse than misses.** A swatch or icon taken for a letter loses its colour, so solid blocks
+  and marks with a second colour are refused; a refused mark simply traces as before.

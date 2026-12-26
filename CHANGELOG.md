@@ -3,6 +3,13 @@
 ## Unreleased
 
 - **Handoff notes for developers** added in `docs/ai/`. No change to the app.
+- **Small text comes out readable.** Letters up to about 28 px high used to break into fragments, and pale
+  captions could vanish, in JPEGs and in clean PNGs. Vecto now finds rows of small text on a flat background and
+  traces just those at four times the resolution, in their own colour. On the test pictures the error around
+  small text drops by 55-85 %. Files with a lot of small text get bigger,
+  because the letters are now really there (about ten curves per letter), and take 0.1-0.8 s longer. Pictures
+  without small text, and the Crisp, Photo and Line art styles, give exactly the same output as before. Very
+  small text (under about 12 px) is legible but not perfect.
 - **A measuring tool for the CAD mode (developers).** `tools/cad_reference/diagnostics.py`
   explains, line by line, why a reference drawing's lines miss the strict single-line
   check. Tracing output is unchanged.

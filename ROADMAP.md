@@ -12,7 +12,8 @@
 
 ## Priorities (owner, 2026-12-07)
 
-1. **Better small text in JPEGs** — thin letters keep their shape, faint captions survive.
+1. ~~**Better small text in JPEGs**~~ — **done 2026-12-27** (unreleased): small text rows are traced on their own
+   4× lattice. Still open: text under about 12 px, text on gradients or photos, slanted lines of text.
 2. **Real gradient fills** — emit SVG gradients instead of colour bands.
 
 **CAD / line-art work is on the back burner**: it has used a lot of effort for a long time without a clear
@@ -102,7 +103,7 @@ Vecto stays in beta: every release is 0.4.x.
   start event, authoritative time source, persisted state scope, offline policy, clock rollback/timezone,
   reinstall/state-reset, practical tamper limits. No hosted service, deployment or account collection assumed;
   nothing implemented or released.
-- **Small text in JPEGs** (thin letters deform, faint captions vanish) — text-aware tracing.
+- ~~**Small text in JPEGs**~~ — done on `dev`, see Priorities above.
 - **JPEG tile patterns** (pattern-tiles-style JPEGs): noisy smoothing per chain (fewer passes on curved chains) to
   recover the last realistic regression vs 0.4.2.
 - **Gradient fills** — detect smooth gradients and emit SVG gradients instead of colour bands.

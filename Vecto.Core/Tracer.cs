@@ -33,6 +33,8 @@ public sealed class TraceDiagnostics
     public required EffectiveParams Params { get; init; }
     public int RegionCount { get; init; }
     public int StrokeCount { get; init; }
+    /// <summary>Small-text rows traced on their own finer lattice (<see cref="SmallText"/>).</summary>
+    public int TextRows { get; init; }
     public int ChainCount { get; init; }
     public int NodeCount { get; init; }
     public long PaletteMs { get; init; }
@@ -115,6 +117,13 @@ public static class Tracer
                 p.MinRegionArea = noisyMin;
             }
         }
+        // small text falls apart on the pixel lattice: lift it out here, trace it on a finer one below
+        var text = new List<TextPatch>();
+        if (options.CurveFitting && p.Style == ImageStyle.Blended && !p.Textured)
+        {
+            int maxColors = options.PaletteMode == PaletteMode.Auto ? p.KMeansK : 0;
+            text = SmallText.Extract(img, labels, palette, maxColors, ct);
+        }
         // LineArt only (VEC-50): thin line-work becomes stroked centerline paths; their pixels
         // relabel to paper first, so the planar partition still tiles the canvas exactly
         progress?.Invoke("centerline", 0.4);
@@ -135,9 +144,57 @@ public static class Tracer
         // kept ramp lines are 1-2 px wide and low-contrast: sub-pixel refinement can't hold
         // their staircase, so let the smoothing move them further
         double smoothClamp = rampLines ? Math.Max(p.SmoothClamp, RampSmoothClamp) : p.SmoothClamp;
+        FitChains(graph, img, ColorOf, p, smoothClamp, ct);
+        var textTraces = new BoundaryTrace[text.Count];
+        Parallel.For(0, text.Count, new ParallelOptions { CancellationToken = ct }, t => textTraces[t] = TraceText(text[t], p, ct));
+        long fitMs = sw.ElapsedMilliseconds;
+
+        progress?.Invoke("emit", 0.9);
+        var regionOrder = Enumerable.Range(0, seg.RegionCount)
+            .OrderByDescending(r => seg.RegionArea[r])
+            .ToList();
+        var regions = new List<RegionPath>(seg.RegionCount);
+        int nodes = 0;
+        foreach (var r in regionOrder)
+        {
+            var loops = graph.RegionLoops[r].Select(loop => BuildLoop(loop, graph.Chains)).ToList();
+            nodes += loops.Sum(l => l.Count);
+            regions.Add(new RegionPath
+            {
+                PaletteIndex = seg.RegionPalette[r],
+                Area = seg.RegionArea[r],
+                Loops = loops,
+            });
+        }
+        if (text.Count > 0)
+        {
+            nodes += SetText(text, textTraces, seg, regionOrder, regions, labels, w);
+            palette = DropUnused(labels, palette, regions);
+        }
+        var doc = new VectorDocument { Width = w, Height = h, Palette = palette, Regions = regions, Strokes = strokes };
+        var diag = new TraceDiagnostics
+        {
+            Params = p,
+            RegionCount = regions.Count,
+            StrokeCount = strokes.Count,
+            ChainCount = graph.Chains.Count + textTraces.Sum(t => t.Graph.Chains.Count),
+            TextRows = text.Count,
+            NodeCount = nodes,
+            PaletteMs = paletteMs,
+            SegmentMs = segmentMs,
+            BoundaryMs = boundaryMs,
+            FitMs = fitMs,
+        };
+        diag.TotalMs = total.ElapsedMilliseconds;
+        return new TraceResult { Document = doc, LabelMap = labels, Width = w, Height = h, Diagnostics = diag };
+    }
+
+    /// <summary>Corners, smoothing, sub-pixel refinement and curve fitting for every chain of a graph.</summary>
+    static void FitChains(BoundaryGraph graph, RasterImage img, Func<int, Rgba32?> ColorOf, EffectiveParams p, double smoothClamp, CancellationToken ct)
+    {
         Parallel.ForEach(graph.Chains, new ParallelOptions { CancellationToken = ct }, chain =>
         {
-            if (options.CurveFitting)
+            if (p.CurveFitting)
             {
                 // structural corners: optimal polygon of the lattice chain, then a per-vertex
                 // turn test on its own two edges (CornerPolygon — Potrace-style)
@@ -188,40 +245,112 @@ public static class Tracer
                 chain.Curve = segs;
             }
         });
-        long fitMs = sw.ElapsedMilliseconds;
+    }
 
-        progress?.Invoke("emit", 0.9);
-        var regionOrder = Enumerable.Range(0, seg.RegionCount)
-            .OrderByDescending(r => seg.RegionArea[r])
-            .ToList();
-        var regions = new List<RegionPath>(seg.RegionCount);
+    /// <summary>
+    /// Puts the traced letters into the document. A patch's outermost region is the background the
+    /// text sits on, so its inner loops (the letter outlines) become holes of the enclosing region
+    /// and every other region — letters, and the background inside an "o" — is added as its own
+    /// path. Both sides share the same curves, exactly like chains of the main graph.
+    /// </summary>
+    static int SetText(List<TextPatch> text, BoundaryTrace[] traces, Segmentation seg, List<int> regionOrder,
+        List<RegionPath> regions, int[] labels, int w)
+    {
+        const int k = SmallText.Scale;
+        var at = new Dictionary<int, int>();
+        for (int i = 0; i < regionOrder.Count; i++) at[regionOrder[i]] = i;
         int nodes = 0;
-        foreach (var r in regionOrder)
+        for (int t = 0; t < text.Count; t++)
         {
-            var loops = graph.RegionLoops[r].Select(loop => BuildLoop(loop, graph.Chains)).ToList();
-            nodes += loops.Sum(l => l.Count);
-            regions.Add(new RegionPath
+            var patch = text[t];
+            var (fine, graph) = traces[t];
+            int outer = fine.RegionId[0], host = at[seg.RegionId[patch.Anchor]], inked = 0;
+            for (int r = 0; r < fine.RegionCount; r++)
             {
-                PaletteIndex = seg.RegionPalette[r],
-                Area = seg.RegionArea[r],
-                Loops = loops,
-            });
+                var loops = graph.RegionLoops[r]
+                    .Where(loop => !loop.Any(u => graph.Chains[u.Chain].Left < 0 || graph.Chains[u.Chain].Right < 0))
+                    .Select(loop => BuildLoop(loop, graph.Chains).Select(ToImage).ToList()).ToList();
+                nodes += loops.Sum(l => l.Count);
+                if (r == outer) { regions[host].Loops.AddRange(loops); continue; }
+                int area = (int)Math.Round(fine.RegionArea[r] / (double)(k * k));
+                inked += area;
+                regions.Add(new RegionPath
+                {
+                    PaletteIndex = fine.RegionPalette[r] == 1 ? patch.InkLabel : patch.BackLabel,
+                    Area = area,
+                    Loops = loops,
+                });
+            }
+            var h0 = regions[host];
+            regions[host] = new RegionPath { PaletteIndex = h0.PaletteIndex, Area = h0.Area - inked, Loops = h0.Loops };
+
+            // the segmentation view shows the image's own pixels: ink where it covers at least half
+            for (int y = 0; y < patch.Height / k; y++)
+                for (int x = 0; x < patch.Width / k; x++)
+                {
+                    int ink = 0;
+                    for (int dy = 0; dy < k; dy++)
+                        for (int dx = 0; dx < k; dx++)
+                            ink += patch.Labels[(y * k + dy) * patch.Width + x * k + dx];
+                    if (2 * ink >= k * k) labels[(patch.Y + y) * w + patch.X + x] = patch.InkLabel;
+                }
+
+            CubicBezier ToImage(CubicBezier c) => new(Map(c.P0), Map(c.P1), Map(c.P2), Map(c.P3));
+            Vec2 Map(Vec2 v) => new(patch.X + v.X / k, patch.Y + v.Y / k);
         }
-        var doc = new VectorDocument { Width = w, Height = h, Palette = palette, Regions = regions, Strokes = strokes };
-        var diag = new TraceDiagnostics
+        var sorted = regions.OrderByDescending(r => r.Area).ToList();   // stable: ties keep their order
+        regions.Clear();
+        regions.AddRange(sorted);
+        return nodes;
+    }
+
+    /// <summary>Recounts the palette after the text stage and drops colours no region uses any more.</summary>
+    static List<PaletteEntry> DropUnused(int[] labels, List<PaletteEntry> palette, List<RegionPath> regions)
+    {
+        var count = new int[palette.Count];
+        foreach (int l in labels)
+            if (l >= 0) count[l]++;
+        var used = new bool[palette.Count];
+        foreach (var r in regions) used[r.PaletteIndex] = true;
+        var map = new int[palette.Count];
+        var kept = new List<PaletteEntry>();
+        for (int c = 0; c < palette.Count; c++)
         {
-            Params = p,
-            RegionCount = seg.RegionCount,
-            StrokeCount = strokes.Count,
-            ChainCount = graph.Chains.Count,
-            NodeCount = nodes,
-            PaletteMs = paletteMs,
-            SegmentMs = segmentMs,
-            BoundaryMs = boundaryMs,
-            FitMs = fitMs,
+            map[c] = kept.Count;
+            if (used[c] || count[c] > 0) kept.Add(new PaletteEntry { Color = palette[c].Color, PixelCount = count[c] });
+        }
+        for (int i = 0; i < labels.Length; i++)
+            if (labels[i] >= 0) labels[i] = map[labels[i]];
+        for (int i = 0; i < regions.Count; i++)
+            regions[i] = new RegionPath { PaletteIndex = map[regions[i].PaletteIndex], Area = regions[i].Area, Loops = regions[i].Loops };
+        return kept;
+    }
+
+    readonly record struct BoundaryTrace(Segmentation Seg, BoundaryGraph Graph);
+
+    /// <summary>The curve stages on a text patch's own lattice; tolerances are in its finer pixels.</summary>
+    static BoundaryTrace TraceText(TextPatch patch, EffectiveParams p, CancellationToken ct)
+    {
+        var seg = Segmenter.Components(patch.Labels, patch.Width, patch.Height);
+        var graph = new BoundaryTracer(seg.RegionId, patch.Width, patch.Height, seg.RegionCount).Run(ct);
+        double tol = SmallText.FitToleranceShare * SmallText.Scale;
+        var fine = new EffectiveParams
+        {
+            CurveFitting = true,
+            SmoothIterations = 8,
+            SmoothLambda = p.SmoothLambda,
+            SmoothClamp = 0.6,
+            CornerThresholdDeg = p.CornerThresholdDeg,
+            CornerKeepDeg = p.CornerKeepDeg,
+            SubpixelMaxShift = 0.75,
+            CornerRelocateMaxShift = p.CornerRelocateMaxShift,
+            AngleSnapDeg = p.AngleSnapDeg,
+            FitToleranceSq = p.FitToleranceSq * tol * tol,
         };
-        diag.TotalMs = total.ElapsedMilliseconds;
-        return new TraceResult { Document = doc, LabelMap = labels, Width = w, Height = h, Diagnostics = diag };
+        Rgba32? ColorOf(int region) => region < 0 ? null
+            : seg.RegionPalette[region] == 1 ? new Rgba32(255, 255, 255, 255) : new Rgba32(0, 0, 0, 255);
+        FitChains(graph, patch.Coverage, ColorOf, fine, fine.SmoothClamp, ct);
+        return new BoundaryTrace(seg, graph);
     }
 
     static List<CubicBezier> BuildLoop(List<ChainUse> loop, List<Chain> chains)

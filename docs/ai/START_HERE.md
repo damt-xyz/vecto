@@ -18,7 +18,8 @@ centerline strokes, clean primitives, source-supported arc/attached-line recover
 in/out, DXF R12) — see CHANGELOG "Unreleased". The accepted `dev` checkpoint is 394ebf6
 (2026-11-04): Windows Release 0 warnings / 0 errors, 379/379 .NET + 52/52 Python CAD
 reference checks. Full snapshot in `STATUS.md`.
-**Current priority** (owner, 2026-12-07, see ROADMAP): (1) better small text in JPEGs; (2) real gradient fills.
+**Current priority** (owner, 2026-12-07, see ROADMAP): (1) better small text in JPEGs — done 2026-12-27,
+see `SmallText` in ALGORITHM_INDEX; (2) real gradient fills — next.
 **CAD / line-art work is on the back burner** — do not schedule it unless the owner asks (issue #1 stays open).
 The v0.4.5 must-haves in ROADMAP still apply to that release.
 

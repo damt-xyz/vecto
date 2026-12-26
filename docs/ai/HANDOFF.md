@@ -21,7 +21,7 @@ Current state for the next person or AI agent. Newer than the status claims in `
 
 **First: the main tracer's quality.**
 
-1. **Better small text in JPEGs** — thin letters deform and faint captions vanish today.
+1. **Better small text in JPEGs** — done 2026-12-27 (`SmallText.cs`, see ALGORITHM_INDEX 5a and DECISIONS).
 2. **Real gradient fills** — detect smooth gradients and emit SVG gradients instead of colour bands.
 
 **CAD / line-art work is on the back burner.** It has taken a lot of resources for a long time without a clear
