@@ -34,8 +34,6 @@ Measure tracing changes on real JPEG inputs before and after, and show the pictu
 
 - Small docs refresh: `STATUS.md` and the command-line guide (new error messages).
 - v0.4.5 must-haves: first-run onboarding, and one running window that receives files.
-- App export consistency. Suspected from the code, not reproduced: exporting while a new image is tracing may save
-  the previous drawing under the new name.
 - Trial enforcement (15 days) for the Store build.
 - Before a release: input size limits, and the move to .NET 10 (.NET 8 is out of support since November 2026).
 
@@ -48,6 +46,8 @@ The CAD figures (25/27 lines present, 15/27 strict two-anchor, 1/1 circle, 3/3 a
 
 ## Known issues from review (not filed yet)
 
+- App: a slow PDF that finishes loading after a newer image was opened replaces that image. Seen in the code
+  (`MainViewModel.LoadPdf`), not reproduced.
 - `vecto render x.svg -o x.svg` and `vecto bench` can overwrite their own input.
 - A `--seg-png` clash with an auto-named output suggests renaming an input instead of choosing another `--seg-png` name.
 - A folder holding only case-inverted names (`a.png`, `A.PNG`) is refused (fails safe).

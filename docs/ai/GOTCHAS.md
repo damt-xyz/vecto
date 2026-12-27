@@ -40,5 +40,7 @@
 
 ## App
 - `Vecto.exe --smoke` is a headless self-test (traces a generated image, writes
-  `%TEMP%\vecto-smoke.svg`, exit 0/11) — WinExe has no console, so check the exit code.
+  `%TEMP%\vecto-smoke.svg`, checks the WPF rendering and that an export always belongs to the
+  open image, exit 0/11) — WinExe has no console, so check the exit code. Failures are
+  explained in `%TEMP%\vecto-smoke-error.log`. CI runs it.
 - Crashes log to `%TEMP%\vecto-crash.log`.
