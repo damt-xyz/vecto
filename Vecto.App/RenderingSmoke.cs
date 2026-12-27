@@ -76,7 +76,20 @@ internal static class RenderingSmoke
         Require(((DrawingGroup)((DrawingImage)VectorRendering.ToWireframeImage(doc, 1)).Drawing).Children.Count == 3, "20k markers retained");
         doc.Strokes.Add(new() { Width = 1, Segments = [Line(10,50,15,50)] });
         Require(((DrawingGroup)((DrawingImage)VectorRendering.ToWireframeImage(doc, 1)).Drawing).Children.Count == 2, "stroke anchors enforce marker limit");
-        File.WriteAllText(Path.Combine(output, "checks.txt"), "PASS: geometry, pixels, frozen images, two zooms, 20k threshold\n");
+        // gradients: the preview paints what the engine's own renderer does
+        Vecto.Core.GradientStop[] stops = [new(0.1, new(30, 60, 200, 255)), new(0.5, new(240, 240, 250, 255)), new(1, new(220, 40, 60, 255))];
+        Gradient[] gradients = [new() { Start = new(20, 10), End = new(140, 100), Stops = stops },
+            new() { Radial = true, Start = new(60, 50), End = new(60, 50), RadiusX = 90, RadiusY = 60, Stops = stops }];
+        foreach (var gradient in gradients)
+        {
+            var faded = new VectorDocument { Width = 160, Height = 120, Palette = [new() { Color = new(128, 128, 128, 255), Gradient = gradient }], Regions = [doc.Regions[0]] };
+            var shown = Render(VectorRendering.ToDrawingImage(faded), 1, gradient.Radial ? "radial" : "linear");
+            var expected = Rasterizer.Render(faded).Pixels;
+            for (int y = 5; y < 120; y += 10)
+                for (int x = 5; x < 160; x += 10)
+                    CheckColor(shown, x, y, expected[(y * 160 + x) * 4], expected[(y * 160 + x) * 4 + 1], expected[(y * 160 + x) * 4 + 2]);
+        }
+        File.WriteAllText(Path.Combine(output, "checks.txt"), "PASS: geometry, pixels, gradients, frozen images, two zooms, 20k threshold\n");
 
         BitmapSource Render(ImageSource source, double scale, string name)
         {

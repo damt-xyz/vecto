@@ -22,7 +22,8 @@ Current state for the next person or AI agent. Newer than the status claims in `
 **First: the main tracer's quality.**
 
 1. **Better small text in JPEGs** — done 2026-12-27 (`SmallText.cs`, see ALGORITHM_INDEX 5a and DECISIONS).
-2. **Real gradient fills** — detect smooth gradients and emit SVG gradients instead of colour bands.
+2. **Real gradient fills** — done 2026-12-27 (`GradientFinder.cs`, see ALGORITHM_INDEX 2c and DECISIONS). The store
+   listing, website and README still say gradients become bands: update them with the release that ships this.
 
 **CAD / line-art work is on the back burner.** It has taken a lot of resources for a long time without a clear
 result for users. Do not start the arc-end trim, the CAD drawing corpus, vector-PDF import or further CAD tooling

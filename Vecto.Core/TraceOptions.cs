@@ -27,11 +27,23 @@ public sealed class TraceOptions
     public int ColorCount { get; set; } = 12;
     public ImageStyle Style { get; set; } = ImageStyle.Auto;
     public DetailLevel Detail { get; set; } = DetailLevel.Medium;
+    /// <summary>
+    /// Paint smooth colour fades as real gradients instead of bands of flat colour. Automatic
+    /// palette only: a fixed number of colours asks for flat fills.
+    /// </summary>
+    public bool Gradients { get; set; } = true;
     /// <summary>false → emit simplified polygons instead of fitted curves (debug/inspection).</summary>
     public bool CurveFitting { get; set; } = true;
     /// <summary>Polygon-mode simplification tolerance; negative → derive from Detail, 0 → exact lattice polygons.</summary>
     public double PolygonEpsilon { get; set; } = -1;
     public int Seed { get; set; } = 1;
+
+    internal TraceOptions WithoutGradients()
+    {
+        var copy = (TraceOptions)MemberwiseClone();
+        copy.Gradients = false;
+        return copy;
+    }
 }
 
 /// <summary>Every tuning constant the pipeline actually runs with, resolved from options + image stats.</summary>

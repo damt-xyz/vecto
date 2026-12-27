@@ -30,6 +30,11 @@ public static class Rasterizer
         for (int s = 0; s < doc.Strokes.Count; s++)
             colors[doc.Regions.Count + s] = doc.Palette[doc.Strokes[s].PaletteIndex].Color;
 
+        var gradients = new Gradient?[colors.Length];
+        for (int r = 0; r < doc.Regions.Count; r++)
+            gradients[r] = doc.Palette[doc.Regions[r].PaletteIndex].Gradient;
+        bool anyGradient = gradients.Any(g => g != null);
+
         var img = new RasterImage(outW, outH);
         var px = img.Pixels;
         int area = supersample * supersample;
@@ -37,6 +42,7 @@ public static class Rasterizer
         {
             for (int x = 0; x < outW; x++)
             {
+                if (anyGradient && MixGradients(x, y)) continue;
                 long sr = 0, sg = 0, sb = 0;
                 int hit = 0;
                 for (int dy = 0; dy < supersample; dy++)
@@ -71,6 +77,40 @@ public static class Rasterizer
             }
         }
         return img;
+
+        // a pixel any gradient region touches: colours at the pixel centre, mixed by coverage
+        bool MixGradients(int x, int y)
+        {
+            bool any = false;
+            for (int dy = 0; dy < supersample && !any; dy++)
+                for (int dx = 0; dx < supersample && !any; dx++)
+                    any = owner[(y * supersample + dy) * ssW + x * supersample + dx] is var o && o >= 0 && gradients[o] != null;
+            if (!any) return false;
+            double cx = (x + 0.5) * doc.Width / outW, cy = (y + 0.5) * doc.Height / outH;
+            double r = 0, g = 0, b = 0;
+            int hit = 0, last = -1;
+            (double R, double G, double B) c = default;
+            for (int dy = 0; dy < supersample; dy++)
+                for (int dx = 0; dx < supersample; dx++)
+                {
+                    int o = owner[(y * supersample + dy) * ssW + x * supersample + dx];
+                    if (o < 0 && background == null) continue;
+                    if (o != last || hit == 0)
+                    {
+                        var flat = o < 0 ? background!.Value : colors[o];
+                        c = o >= 0 && gradients[o] is { } gradient ? gradient.ColorAt(cx, cy) : (flat.R, flat.G, flat.B);
+                        last = o;
+                    }
+                    r += c.R; g += c.G; b += c.B;
+                    hit++;
+                }
+            int pi = (y * outW + x) * 4;
+            px[pi] = (byte)(r / hit + 0.5);
+            px[pi + 1] = (byte)(g / hit + 0.5);
+            px[pi + 2] = (byte)(b / hit + 0.5);
+            px[pi + 3] = (byte)(255 * hit / area);
+            return true;
+        }
     }
 
     static void FillRegion(int[] owner, int ssW, int ssH, RegionPath region, double sx, double sy, int id)

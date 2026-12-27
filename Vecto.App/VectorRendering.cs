@@ -31,9 +31,7 @@ internal static class VectorRendering
                 }
             }
             geometry.Freeze();
-            var c = doc.Palette[region.PaletteIndex].Color;
-            var brush = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B));
-            brush.Freeze();
+            var brush = ToBrush(doc.Palette[region.PaletteIndex]);
             group.Children.Add(new GeometryDrawing(brush, null, geometry));
         }
         foreach (var stroke in doc.Strokes)
@@ -54,6 +52,35 @@ internal static class VectorRendering
         return image;
 
         static Point P(Vec2 v) => new(v.X, v.Y);
+    }
+
+    /// <summary>The entry's flat colour, or its gradient in image coordinates (frozen).</summary>
+    public static Brush ToBrush(PaletteEntry entry)
+    {
+        Brush brush;
+        if (entry.Gradient is not { } g)
+            brush = new SolidColorBrush(Color.FromRgb(entry.Color.R, entry.Color.G, entry.Color.B));
+        else
+        {
+            var stops = new GradientStopCollection(g.Stops.Select(s => new System.Windows.Media.GradientStop(
+                Color.FromRgb(s.Color.R, s.Color.G, s.Color.B), s.Offset)));
+            var start = new Point(g.Start.X, g.Start.Y);
+            brush = g.Radial
+                ? new RadialGradientBrush(stops) { Center = start, GradientOrigin = start, RadiusX = g.RadiusX, RadiusY = g.RadiusY, MappingMode = BrushMappingMode.Absolute }
+                : new LinearGradientBrush(stops, start, new Point(g.End.X, g.End.Y)) { MappingMode = BrushMappingMode.Absolute };
+        }
+        brush.Freeze();
+        return brush;
+    }
+
+    /// <summary>The entry's paint for a small square: a gradient runs from left to right.</summary>
+    public static Brush ToSwatchBrush(PaletteEntry entry)
+    {
+        if (entry.Gradient is not { } g) return ToBrush(entry);
+        var brush = new LinearGradientBrush(new GradientStopCollection(g.Stops.Select(s => new System.Windows.Media.GradientStop(
+            Color.FromRgb(s.Color.R, s.Color.G, s.Color.B), s.Offset))), 0);
+        brush.Freeze();
+        return brush;
     }
 
     /// <summary>Path outlines + node markers over a transparent canvas; stroke/marker sizes are in

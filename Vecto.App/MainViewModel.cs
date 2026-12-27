@@ -262,18 +262,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
             SegmentationBitmap = VectorRendering.ToSegmentationBitmap(result);
             _wireframeImage = null;
             if (_rightMode == 2) RefreshWireframe();
-            Swatches = result.Document.Palette.Select(p =>
+            Swatches = result.Document.Palette.Select(p => new PaletteSwatch
             {
-                var brush = new SolidColorBrush(Color.FromRgb(p.Color.R, p.Color.G, p.Color.B));
-                brush.Freeze();
-                return new PaletteSwatch
-                {
-                    Brush = brush,
-                    Tooltip = $"#{p.Color.R:x2}{p.Color.G:x2}{p.Color.B:x2} — {p.PixelCount:N0} px",
-                };
+                Brush = VectorRendering.ToSwatchBrush(p),
+                Tooltip = (p.Gradient is { } g ? $"Gradient {Hex(g.Stops[0].Color)} → {Hex(g.Stops[^1].Color)}" : Hex(p.Color)) + $" — {p.PixelCount:N0} px",
             }).ToList();
             var d = result.Diagnostics;
-            Status = $"Traced in {d.TotalMs} ms — {result.Document.Palette.Count} colors, {d.RegionCount} regions, {d.NodeCount} nodes" + HintText(hint) + _sourceNote;
+            Status = $"Traced in {d.TotalMs} ms — {result.Document.Palette.Count} colors, {d.RegionCount} regions, {d.NodeCount} nodes" + HintText(hint, d.GradientCount > 0, options.PaletteMode == PaletteMode.Auto) + _sourceNote;
             StatsText = $"style {d.Params.Style}   detail {(DetailLevel)_detailIndex}\n" +
                         $"regions {d.RegionCount}   chains {d.ChainCount}   nodes {d.NodeCount}\n" +
                         $"palette {d.PaletteMs} ms   segment {d.SegmentMs} ms\n" +
@@ -288,10 +283,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    static string HintText(ImageHints.Result h) => h.Hint switch
+    static string Hex(Rgba32 c) => $"#{c.R:x2}{c.G:x2}{c.B:x2}";
+
+    static string HintText(ImageHints.Result h, bool hasGradients, bool autoColors) => h.Hint switch
     {
         ImageHint.SmallPicture => $"\nTip: this picture is small ({h.ContentWidth} × {h.ContentHeight}). A bigger version gives a cleaner result.",
-        ImageHint.SmoothGradients => "\nTip: smooth colour fades come out as bands of colour. Flat colours trace best.",
+        ImageHint.SmoothGradients when hasGradients => "",
+        ImageHint.SmoothGradients when !autoColors => "\nTip: with a fixed number of colours, smooth fades come out as bands. Automatic colors turns them into gradients.",
+        ImageHint.SmoothGradients => "\nTip: the colour fades here are too irregular for a gradient and come out as bands of colour.",
         _ => "",
     };
 

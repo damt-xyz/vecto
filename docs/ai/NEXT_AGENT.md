@@ -6,7 +6,7 @@ Paste this to start a new lead session:
 >
 > Show me something visible early. My priorities, in order:
 > 1. Better small text in JPEGs (done 2026-12-27).
-> 2. Real gradient fills instead of colour bands.
+> 2. Real gradient fills instead of colour bands (done 2026-12-27).
 >
 > Show before and after pictures on real images. **CAD work is on the back burner** — it used a lot of resources for
 > a long time with no clear result. Do not spend on it unless I ask.

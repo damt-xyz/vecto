@@ -37,6 +37,7 @@ vecto samples out/                                # write test images
 | `--max-colors <n>` | Cap for the automatic palette (default 16) |
 | `--detail <level>` | `low`, `medium` or `high` (default `medium`) |
 | `--style <style>` | `auto`, `crisp`, `blended`, `photo` or `lineart` (default `auto`) |
+| `--flat` | Flat colors only: smooth fades become bands instead of gradients. A fixed `--colors` number does the same |
 | `--polygons` | Skip curve fitting and write simplified polygons |
 | `--epsilon <px>` | Polygon simplification tolerance (0 = exact pixel lattice) |
 | `--seed <n>` | Random seed for palette clustering (default 1) |

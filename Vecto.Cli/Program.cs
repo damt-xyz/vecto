@@ -98,6 +98,9 @@ internal static class Program
                 case "--style":
                     opt.Style = Enum.Parse<ImageStyle>(Next(args, ref i), true);
                     break;
+                case "--flat":
+                    opt.Gradients = false;
+                    break;
                 case "--polygons":
                     opt.CurveFitting = false;
                     break;
@@ -375,7 +378,7 @@ internal static class Program
         Console.WriteLine(FormattableString.Invariant(
             $"  fitTol={Math.Sqrt(p.FitToleranceSq):0.##}px corner={p.CornerThresholdDeg}deg clamp={p.SmoothClamp}px noise={p.NoiseShare:F4} noisy={(p.Noisy ? "true" : "false")} textured={(p.Textured ? "true" : "false")}"));
         Console.WriteLine(FormattableString.Invariant(
-            $"  chains={d.ChainCount} regions={d.RegionCount} strokes={d.StrokeCount} textRows={d.TextRows} nodes={d.NodeCount} palette={res.Document.Palette.Count}"));
+            $"  chains={d.ChainCount} regions={d.RegionCount} strokes={d.StrokeCount} textRows={d.TextRows} gradients={d.GradientCount} nodes={d.NodeCount} palette={res.Document.Palette.Count}"));
         Console.WriteLine(FormattableString.Invariant(
             $"  timings: palette {d.PaletteMs} ms, segment {d.SegmentMs} ms, boundaries {d.BoundaryMs} ms, curves {d.FitMs} ms, total {d.TotalMs} ms"));
     }
@@ -412,6 +415,8 @@ internal static class Program
               --max-colors <n>      cap for automatic palette (default 16)
               --detail <level>      low | medium | high (default medium)
               --style <style>       auto | crisp | blended | photo | lineart (default auto)
+              --flat                flat colors only: smooth fades become bands, not gradients
+                                    (a fixed --colors number does the same)
               --polygons            skip curve fitting, emit simplified polygons
               --epsilon <px>        polygon simplification tolerance (0 = exact lattice)
               --seed <n>            random seed for palette clustering (default 1)

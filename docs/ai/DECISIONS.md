@@ -214,3 +214,23 @@ limit, not a JPEG one — clean PNGs lost 14 px text too.
   nodes are letters that were missing, about ten curves each. It still applies to everything else.
 - **Wrong positives are worse than misses.** A swatch or icon taken for a letter loses its colour, so solid blocks
   and marks with a second colour are refused; a refused mark simply traces as before.
+
+## Gradients are subtracted first, painted on last (2026-12-27)
+
+A fade is found before the palette, replaced by one flat stand-in colour, and painted onto the finished region. The
+stages in between see an ordinary flat background, so edges, small text and JPEG handling work on a fade without
+knowing about it, and the planar partition is untouched.
+
+- **Rejected: merging finished bands afterwards.** Their ragged borders have already cost palette colours and cut
+  through text and shapes by then.
+- **Only what a single linear or radial gradient explains** (median error 1.8 levels, 90 % within 5.5). Shadows, conic
+  fades, meshes and photo skies stay bands: an invented gradient looks worse than an honest band. In photos the
+  patches found are dropped, a patchwork of gradients in a posterised photo looks wrong.
+- **A fixed number of colours means flat colours.** Cutting, printing and embroidery need them, so gradients belong
+  to the automatic palette; `--flat` / `TraceOptions.Gradients` turns them off there too.
+- **Soft shadows on a fade are absorbed by it** near the shape that casts them. A ragged dark rim was the alternative.
+- **The flattened picture keeps noise only in 8×8 blocks with an edge.** A compressed fade is noisy everywhere; copied
+  over, that read as the texture of a photo and switched the edge clean-up off.
+- **The stand-in is the average colour** unless a shape on the fade has nearly that colour. A darker one, chosen for
+  contrast, magnified JPEG noise until text rows broke.
+- **Same bytes when there is no fade**, checked on the text bench, the trap pictures and the other styles.

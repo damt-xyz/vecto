@@ -13,8 +13,9 @@
 ## Priorities (owner, 2026-12-07)
 
 1. ~~**Better small text in JPEGs**~~ — **done 2026-12-27** (unreleased): small text rows are traced on their own
-   4× lattice. Still open: text under about 12 px, text on gradients or photos, slanted lines of text.
-2. **Real gradient fills** — emit SVG gradients instead of colour bands.
+   4× lattice. Still open: text under about 12 px, text on photos, slanted lines of text.
+2. ~~**Real gradient fills**~~ — **done 2026-12-27** (unreleased): linear, radial and elliptical fades become real
+   gradients in SVG and PDF. Still open: soft shadows, conic and layered gradients, gradient letters in JPEGs.
 
 **CAD / line-art work is on the back burner**: it has used a lot of effort for a long time without a clear
 result for users. Do not schedule further CAD engine or CAD tooling work unless the owner asks. What is already
@@ -73,7 +74,7 @@ Vecto stays in beta: every release is 0.4.x.
   "Detail: Maximum" level using these values, for users who want the closest match and accept bigger files.
 
 ### M3 — In-app tips
-- [x] Gentle tip when an image has smooth gradients (they trace as bands of colour).
+- [x] Gentle tip when an image has smooth gradients that trace as bands of colour (no tip when they became gradients).
 - [x] Tip when an image is small (around 128 px or less): suggest the largest version available.
   (VEC-46: status-bar tip; gradient check fires on the gradient logos and on none of the flat bench images)
 
@@ -106,7 +107,7 @@ Vecto stays in beta: every release is 0.4.x.
 - ~~**Small text in JPEGs**~~ — done on `dev`, see Priorities above.
 - **JPEG tile patterns** (pattern-tiles-style JPEGs): noisy smoothing per chain (fewer passes on curved chains) to
   recover the last realistic regression vs 0.4.2.
-- **Gradient fills** — detect smooth gradients and emit SVG gradients instead of colour bands.
+- ~~**Gradient fills**~~ — done on `dev`, see Priorities above.
 
 ## Phase 4 — VM-fashion UX
 - Wizard flow: fully-automatic vs basic (image type → detail → colors) vs advanced

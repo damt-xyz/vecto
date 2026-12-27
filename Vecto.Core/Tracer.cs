@@ -6,6 +6,8 @@ public sealed class PaletteEntry
 {
     public Rgba32 Color { get; init; }
     public int PixelCount { get; init; }
+    /// <summary>When set, regions of this entry are painted with it; <see cref="Color"/> is then its average.</summary>
+    public Gradient? Gradient { get; init; }
 }
 
 public sealed class RegionPath
@@ -35,6 +37,8 @@ public sealed class TraceDiagnostics
     public int StrokeCount { get; init; }
     /// <summary>Small-text rows traced on their own finer lattice (<see cref="SmallText"/>).</summary>
     public int TextRows { get; init; }
+    /// <summary>Areas painted with a real gradient (<see cref="GradientFinder"/>).</summary>
+    public int GradientCount { get; init; }
     public int ChainCount { get; init; }
     public int NodeCount { get; init; }
     public long PaletteMs { get; init; }
@@ -72,18 +76,33 @@ public static class Tracer
 
         progress?.Invoke("palette", 0.0);
         var sw = Stopwatch.StartNew();
-        var centers = PaletteBuilder.Build(img, p, ct, out var tints);
+        // smooth fades: from here on the picture has one flat colour in their place, and the
+        // gradients themselves are painted onto the finished regions at the end
+        var fades = options.Gradients && options.PaletteMode == PaletteMode.Auto && !p.ExactPalette
+            && p.Style is ImageStyle.Blended or ImageStyle.Crisp ? GradientFinder.Find(img, ct) : null;
+        var source = img;
+        if (fades != null) img = fades.Flat;
+        var centers = PaletteBuilder.Build(fades?.WithoutFades() ?? img, p, ct, out var tints);
         long paletteMs = sw.ElapsedMilliseconds;
 
         progress?.Invoke("segmentation", 0.25);
         sw.Restart();
         var labels = Segmenter.Label(img, centers, ct);
+        int flatColors = centers.Length;
+        if (fades != null)
+        {
+            centers = centers.Concat(fades.Fades.Select(f => Oklab.FromRgb(f.Target.R, f.Target.G, f.Target.B))).ToArray();
+            fades.Claim(labels, centers, flatColors);
+        }
         // Texture guard: on continuous-tone inputs (photos, textured art, old scans) the thin
         // in-between colour bands are real shading, not anti-aliasing fringes, and a high
         // interior noise share is texture, not JPEG ringing — skip both treatments there.
         bool rampLines = false;
         double preShare = NoiseEstimate.InteriorNoiseShare(img, labels, w, h, ct);
         p.Textured = preShare >= NoiseEstimate.TexturedShare;
+        // a photo with a few smooth patches stays a photo: gradients there would be patchwork
+        if (p.Textured && fades != null && fades.Share < 0.5)
+            return Trace(image, options.WithoutGradients(), ct, progress);
         if (!p.ExactPalette && !p.Textured)
         {
             var pre = preShare < NoiseEstimate.NoisyShare ? (int[])labels.Clone() : null;
@@ -94,10 +113,11 @@ public static class Tracer
         for (int i = 0; i < labels.Length; i++)
             if (labels[i] >= 0) opaque++;
         int minArea = Math.Min(p.MinRegionArea, Math.Max(1, opaque / 4));
+        fades?.AbsorbNear(labels, flatColors, p.MergeThreshold, ct);
         Segmenter.AbsorbSmallRegions(labels, w, h, minArea, ct);
-        var palette = CompactPalette(img, labels, centers.Length);
+        var palette = CompactPalette(source, labels, centers.Length, c => c < flatColors ? null : StandIn(fades!.Fades[c - flatColors]));
         if (!p.ExactPalette)
-            palette = MergeSimilarDisplays(img, labels, palette, tints, w, h, minArea, ct);
+            palette = MergeSimilarDisplays(source, labels, palette, tints, w, h, minArea, ct);
         p.NoiseShare = NoiseEstimate.InteriorNoiseShare(img, labels, w, h, ct);
         // The share alone also fires on downscaled text, blurred shadows and dithered gradients;
         // only JPEG ringing fills the 8x8 blocks around edges, so that confirms it
@@ -113,7 +133,7 @@ public static class Tracer
             if (noisyMin > minArea)
             {
                 Segmenter.AbsorbSmallRegions(labels, w, h, noisyMin, ct);
-                palette = CompactPalette(img, labels, palette.Count);
+                palette = CompactPalette(source, labels, palette);
                 p.MinRegionArea = noisyMin;
             }
         }
@@ -171,6 +191,11 @@ public static class Tracer
             nodes += SetText(text, textTraces, seg, regionOrder, regions, labels, w);
             palette = DropUnused(labels, palette, regions);
         }
+        if (fades != null)
+            palette = palette.Select(e => e.Gradient == null ? e : new PaletteEntry
+            {
+                Color = fades.Fades.First(f => f.Gradient == e.Gradient).Mean, PixelCount = e.PixelCount, Gradient = e.Gradient,
+            }).ToList();
         var doc = new VectorDocument { Width = w, Height = h, Palette = palette, Regions = regions, Strokes = strokes };
         var diag = new TraceDiagnostics
         {
@@ -179,6 +204,7 @@ public static class Tracer
             StrokeCount = strokes.Count,
             ChainCount = graph.Chains.Count + textTraces.Sum(t => t.Graph.Chains.Count),
             TextRows = text.Count,
+            GradientCount = palette.Count(e => e.Gradient != null),
             NodeCount = nodes,
             PaletteMs = paletteMs,
             SegmentMs = segmentMs,
@@ -317,7 +343,7 @@ public static class Tracer
         for (int c = 0; c < palette.Count; c++)
         {
             map[c] = kept.Count;
-            if (used[c] || count[c] > 0) kept.Add(new PaletteEntry { Color = palette[c].Color, PixelCount = count[c] });
+            if (used[c] || count[c] > 0) kept.Add(new PaletteEntry { Color = palette[c].Color, PixelCount = count[c], Gradient = palette[c].Gradient });
         }
         for (int i = 0; i < labels.Length; i++)
             if (labels[i] >= 0) labels[i] = map[labels[i]];
@@ -437,7 +463,7 @@ public static class Tracer
         var apart = new bool[n];
         for (int i = 0; i < n; i++)
             for (int j = i + 1; j < n; j++)
-                if (Oklab.DistSq(lab[i], lab[j]) <= t2)
+                if (Oklab.DistSq(lab[i], lab[j]) <= t2 && palette[i].Gradient == null && palette[j].Gradient == null)
                 {
                     int ri = Root(i), rj = Root(j);
                     if (ri == rj) continue;
@@ -459,7 +485,7 @@ public static class Tracer
             if (labels[i] >= 0) labels[i] = Root(labels[i]);
         if (anyKept) AbsorbTintSpecks(labels, kept, w, h, ct);
         Segmenter.AbsorbSmallRegions(labels, w, h, minArea, ct);
-        return CompactPalette(img, labels, n);
+        return CompactPalette(img, labels, palette);
     }
 
     /// <summary>
@@ -512,7 +538,13 @@ public static class Tracer
     /// flat (non-edge) pixels when a cluster has enough of them, so anti-aliasing fringes
     /// can't tint the fill — a pure white area stays #ffffff, like Vector Magic's output.
     /// </summary>
-    static List<PaletteEntry> CompactPalette(RasterImage img, int[] labels, int centerCount)
+    static List<PaletteEntry> CompactPalette(RasterImage img, int[] labels, List<PaletteEntry> palette) =>
+        CompactPalette(img, labels, palette.Count, c => palette[c].Gradient == null ? null : palette[c]);
+
+    /// <summary>What a gradient looks like to the stages that trace the flattened picture.</summary>
+    static PaletteEntry StandIn(Fade fade) => new() { Color = fade.Target, Gradient = fade.Gradient };
+
+    static List<PaletteEntry> CompactPalette(RasterImage img, int[] labels, int centerCount, Func<int, PaletteEntry?> standIn)
     {
         if (centerCount == 0) return new List<PaletteEntry>();
         int w = img.Width;
@@ -545,6 +577,12 @@ public static class Tracer
             if (count[c] == 0)
             {
                 map[c] = -1;
+                continue;
+            }
+            if (standIn(c) is { } fixedEntry)
+            {
+                map[c] = entries.Count;
+                entries.Add(new PaletteEntry { Color = fixedEntry.Color, PixelCount = count[c], Gradient = fixedEntry.Gradient });
                 continue;
             }
             bool useFlat = flatCount[c] >= Math.Max(1, count[c] / 50);

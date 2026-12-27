@@ -10,6 +10,13 @@
   because the letters are now really there (about ten curves per letter), and take 0.1-0.8 s longer. Pictures
   without small text, and the Crisp, Photo and Line art styles, give exactly the same output as before. Very
   small text (under about 12 px) is legible but not perfect.
+- **Smooth colour fades become real gradients.** They used to come out as bands of flat colour with ragged borders.
+  Vecto now recognises linear, round and oval fades, also in JPEGs, and writes them as real gradients in SVG and
+  PDF, one shape each; the preview and PNG export show them too. Small text and edges on a fade come out cleaner
+  as well. This works with automatic colours; a fixed number of colours, or `--flat` on the command line, still
+  gives flat colours only. Pictures without such a fade, and the Photo and Line art styles, give exactly the same
+  output as before. Traces with a gradient take about 0.1-0.3 s longer (2 s on a 12-megapixel picture). Soft
+  shadows, cone-shaped fades and photos still come out as bands.
 - **A measuring tool for the CAD mode (developers).** `tools/cad_reference/diagnostics.py`
   explains, line by line, why a reference drawing's lines miss the strict single-line
   check. Tracing output is unchanged.
