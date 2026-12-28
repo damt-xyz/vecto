@@ -522,4 +522,30 @@ public sealed class CliBatchOutputTests : IDisposable
         sb.Append($"trailer\n<< /Size {objs.Length + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
         return Encoding.ASCII.GetBytes(sb.ToString());
     }
+
+    [Fact]
+    public void RenderAndBenchRefuseToOverwriteTheirInput()
+    {
+        File.WriteAllText(P("v.svg"), Vecto.Core.SvgWriter.Write(Vecto.Core.Tracer.Trace(SampleGen.Crisp(), new()).Document));
+        File.Copy(P("v.svg"), P("v-x1.out.svg"));
+        var before = Snapshot();
+        foreach (var args in new[] { new[] { "render", P("v.svg"), "-o", P("v.svg") }, ["bench", P("v.svg"), P("v-x1.out.svg")] })
+        {
+            var (exit, _, stderr) = Run(args);
+            Assert.Equal(1, exit);
+            Assert.StartsWith("error: ", stderr);
+            Assert.Equal(before, Snapshot());
+        }
+        Assert.Equal(0, Run("render", P("v.svg")).Exit);
+        Assert.True(File.Exists(P("v.png")));
+        Assert.Equal(0, Run("bench", P("v.svg"), "--out-dir", P("bench")).Exit);
+        Assert.True(File.Exists(P("bench", "v-x1.out.svg")));
+    }
+
+    [Fact]
+    public void ClashWithTheSegmentationNamesTheOptionToChange()
+    {
+        var msg = AssertRefused(P("a.png"), "--seg-png", P("a.svg"));
+        Assert.EndsWith("choose another --seg-png file name", msg);
+    }
 }

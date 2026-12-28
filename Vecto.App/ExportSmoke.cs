@@ -49,6 +49,19 @@ internal static class ExportSmoke
         vm.DetailIndex = 2;
         vm.Retrace(immediate: true);
         Require(vm.HasResult && Shows(vm, Blue), "a retrace of the same image keeps its drawing");
+
+        // a PDF page takes longer to open than a picture: the picture opened after it stays
+        var pdf = Path.Combine(folder, "slow.pdf");
+        File.WriteAllBytes(pdf, PdfWriter.Write(vm.Document!));
+        var opening = vm.LoadPdf(pdf);
+        vm.LoadFile(first);
+        PumpUntil(() => opening.IsCompleted, "the PDF was read");
+        WaitForResult(vm);
+        Require(vm.SuggestedName == "first.svg" && Shows(vm, Red), "a late PDF does not replace the newer picture");
+        opening = vm.LoadPdf(pdf);
+        PumpUntil(() => opening.IsCompleted, "the PDF was read again");
+        WaitForResult(vm);
+        Require(vm.SuggestedName == "slow.svg" && Shows(vm, Blue), "a PDF opened last is shown");
     }
 
     static bool Shows(MainViewModel vm, Rgba32 color) => vm.Document!.Palette.Any(p =>
@@ -74,12 +87,15 @@ internal static class ExportSmoke
     }
 
     /// <summary>Runs the dispatcher, as the app does, until the trace has landed in the view model.</summary>
-    static void WaitForResult(MainViewModel vm)
+    static void WaitForResult(MainViewModel vm) =>
+        PumpUntil(() => vm.HasResult && vm.Status != "Tracing…", "the trace finished", () => vm.Status);
+
+    static void PumpUntil(Func<bool> done, string what, Func<string>? status = null)
     {
         var clock = Stopwatch.StartNew();
-        while (!vm.HasResult || vm.Status == "Tracing…")
+        while (!done())
         {
-            Require(clock.Elapsed.TotalSeconds < 30, "trace finished in time, status: " + vm.Status);
+            Require(clock.Elapsed.TotalSeconds < 30, $"{what} in time {status?.Invoke()}");
             var frame = new DispatcherFrame();
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(10) };
             timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };

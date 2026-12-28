@@ -61,7 +61,7 @@ public partial class MainWindow : Window
     {
         if (PdfImport.IsPdf(path))
         {
-            ViewModel.LoadPdf(path);   // reports its own failures in the status line
+            _ = ViewModel.LoadPdf(path);   // reports its own failures in the status line
             return;
         }
         try

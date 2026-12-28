@@ -188,12 +188,15 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// background thread and traces it like any image. Failures (unreadable, no pages, over the
     /// pixel cap) land in the status line and leave the previously loaded image untouched.
     /// </summary>
-    public async void LoadPdf(string path)
+    public async Task LoadPdf(string path)
     {
         Status = "Rendering PDF…";
+        int load = ++_loads;
         try
         {
             var page = await Task.Run(() => PdfImport.LoadFirstPage(path));
+            // a page takes a while to render: whatever was opened in the meantime wins
+            if (load != _loads) return;
             // display-only conversion: the pipeline consumes the rasterized page
             // directly, never round-tripped through WPF pixel formats
             AdoptLoaded(page.Image, ImageInterop.ToBitmapSource(page.Image), path);
@@ -203,9 +206,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            Status = "Could not open PDF: " + ex.Message;
+            if (load == _loads) Status = "Could not open PDF: " + ex.Message;
         }
     }
+
+    /// <summary>Counts what the user opened, to tell a late arrival from the latest.</summary>
+    int _loads;
 
     public void LoadBitmap(BitmapSource bmp, string? path = null)
     {
@@ -218,6 +224,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// <summary>Shared adopt path; the pipeline always consumes the raster directly.</summary>
     void AdoptLoaded(RasterImage raster, BitmapSource display, string? path)
     {
+        _loads++;
         _sourcePath = path;
         _sourceNote = null;
         _raster = raster;

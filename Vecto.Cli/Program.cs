@@ -209,6 +209,8 @@ internal static class Program
         }
         if (input == null) throw new ArgumentException("no input SVG given");
         output ??= Path.ChangeExtension(input, ".png");
+        if (PathIdentity.ForHost().Same(input, output))
+            throw new ArgumentException($"'{output}' is the input itself; choose another -o file name");
         var doc = SvgReader.ReadFile(input);
         var img = Rasterizer.Render(doc, scale);
         ImageIo.SavePng(img, output);
@@ -261,15 +263,21 @@ internal static class Program
             }
         }
         if (files.Count == 0) throw new ArgumentException("no ground-truth SVG files given");
+        string BasePath(string f) => Path.Combine(outDir ?? Path.GetDirectoryName(Path.GetFullPath(f)) ?? ".",
+            FormattableString.Invariant($"{Path.GetFileNameWithoutExtension(f)}-x{scale:0.##}"));
+        var paths = PathIdentity.ForHost();
+        foreach (var f in files)
+            foreach (var input in files)
+                if (paths.Same(BasePath(f) + ".out.svg", input))
+                    throw new ArgumentException($"the result for '{f}' would overwrite the input '{input}'; use --out-dir");
         if (outDir != null) Directory.CreateDirectory(outDir);
         Console.WriteLine("name                              size      meanDE  rmsDE   >JND    >0.1    nodes(gt)  regions  ms");
         foreach (var f in files)
         {
             var ground = SvgReader.ReadFile(f);
             var raster = Rasterizer.Render(ground, scale);
-            var dir = outDir ?? (Path.GetDirectoryName(Path.GetFullPath(f)) ?? ".");
-            var tag = FormattableString.Invariant($"{Path.GetFileNameWithoutExtension(f)}-x{scale:0.##}");
-            var basePath = Path.Combine(dir, tag);
+            var basePath = BasePath(f);
+            var tag = Path.GetFileName(basePath);
             ImageIo.SavePng(raster, basePath + ".in.png");
 
             var res = Tracer.Trace(raster, opt);
