@@ -221,10 +221,25 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _sourcePath = path;
         _sourceNote = null;
         _raster = raster;
+        ClearResult();
         SourceBitmap = display;
         Raise(nameof(WindowTitle));
         FitRequested?.Invoke();
         Retrace(immediate: true);
+    }
+
+    /// <summary>
+    /// A drawing belongs to the image it was traced from. Dropping it as soon as another image is
+    /// adopted keeps it from being exported under the new name, also when the new trace fails.
+    /// </summary>
+    void ClearResult()
+    {
+        _result = null;
+        _wireframeImage = null;
+        VectorImage = null;
+        SegmentationBitmap = null;
+        Swatches = new();
+        StatsText = "";
     }
 
     public void Retrace(bool immediate = false)
@@ -279,6 +294,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
+            if (cts.IsCancellationRequested) return;   // a newer trace owns the status line
             Status = "Error: " + ex.Message;
         }
     }

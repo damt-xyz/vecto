@@ -145,12 +145,13 @@ public partial class MainWindow : Window
 
     void OnExport(object sender, RoutedEventArgs e)
     {
-        if (!ViewModel.HasResult) return;
+        // taken before the dialog, like the other formats: a load can finish while it is open
+        if (ViewModel.Document is not { } doc) return;
         var dlg = new SaveFileDialog { Filter = "SVG|*.svg", FileName = ViewModel.SuggestedName };
         if (dlg.ShowDialog(this) != true) return;
         try
         {
-            File.WriteAllText(dlg.FileName, ViewModel.BuildSvg());
+            File.WriteAllText(dlg.FileName, SvgWriter.Write(doc));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
