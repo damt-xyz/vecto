@@ -23,14 +23,15 @@ struct Path {
 }
 
 /// Polygon vertex indices (ascending, into the lattice chain). Open chains always include both
-/// ends; closed chains (first == last point) list each vertex once.
-pub fn optimal_polygon(pts: &[Vec2], closed: bool) -> Vec<i32> {
+/// ends; closed chains (first == last point) list each vertex once. `None` when no straight runs
+/// connect them, which cannot happen on a lattice staircase but does on centre lines.
+pub fn optimal_polygon(pts: &[Vec2], closed: bool) -> Option<Vec<i32>> {
     let n = if closed { pts.len() - 1 } else { pts.len() };
     if n < 2 {
-        return Vec::new();
+        return Some(Vec::new());
     }
     if closed && n < 4 {
-        return (0..n as i32).collect();
+        return Some((0..n as i32).collect());
     }
     let origin = pts[0];
     // closed: unrolled, so every start offset sees a full turn
@@ -90,8 +91,7 @@ pub fn optimal_polygon(pts: &[Vec2], closed: bool) -> Vec<i32> {
     };
 
     if !closed {
-        let path = shortest(0, n - 1).expect("an open chain always has a polygon");
-        return path.vertices.into_iter().map(|v| v as i32).collect();
+        return Some(shortest(0, n - 1)?.vertices.into_iter().map(|v| v as i32).collect());
     }
     // every polygon has a vertex within one clipped run of any index: start from the tightest
     // spot (usually a sharp corner) and try the offsets inside its run
@@ -111,9 +111,9 @@ pub fn optimal_polygon(pts: &[Vec2], closed: bool) -> Vec<i32> {
             best = Some(p);
         }
     }
-    let mut result: Vec<i32> = best.expect("a closed chain always has a polygon").vertices.into_iter().map(|v| (v % n) as i32).collect();
+    let mut result: Vec<i32> = best?.vertices.into_iter().map(|v| (v % n) as i32).collect();
     result.sort_unstable();
-    result
+    Some(result)
 }
 
 /// Corner candidates: polygon vertices (never open-chain ends) whose turn between the two adjacent

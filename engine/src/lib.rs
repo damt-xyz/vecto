@@ -2,6 +2,7 @@
 
 mod bezier;
 mod boundary;
+mod centerline;
 mod chain;
 pub mod color;
 mod corner;
@@ -18,6 +19,7 @@ pub mod options;
 mod palette;
 pub mod par;
 mod preprocess;
+mod scan;
 mod segmentation;
 mod smalltext;
 pub mod svg;

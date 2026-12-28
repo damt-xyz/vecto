@@ -69,6 +69,8 @@ fn options(text: &str) -> Options {
             }
             "flat" => o.gradients = false,
             "polygon" => o.curve_fitting = false,
+            "epsilon" => o.polygon_epsilon = v.parse().unwrap(),
+            "seed" => o.seed = v.parse().unwrap(),
             _ => panic!("unknown option {k}"),
         }
     }

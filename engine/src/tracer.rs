@@ -3,11 +3,12 @@
 //! deterministic for a given input and options.
 
 use crate::bezier;
+use crate::centerline;
 use crate::boundary::{self, ChainUse, Graph};
 use crate::chain;
 use crate::color::Lab;
 use crate::corner;
-use crate::document::{Diagnostics, Document, PaletteEntry, RegionPath, StrokePath, Trace};
+use crate::document::{Diagnostics, Document, PaletteEntry, RegionPath, Trace};
 use crate::fades;
 use crate::geometry::{Cubic, Vec2, v2};
 use crate::image::{Image, Rgba};
@@ -17,6 +18,7 @@ use crate::options::{Detail, Options, PaletteMode, Params, Style};
 use crate::palette::{self, is_edge};
 use crate::par::{self, Cancel, Cancelled};
 use crate::preprocess;
+use crate::scan;
 use crate::segmentation::{self, OPAQUE, Regions};
 use crate::smalltext::{self, TextPatch};
 use std::borrow::Cow;
@@ -36,7 +38,11 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
         }
     };
     let mut p = resolve(options, image);
-    let source: Cow<Image> = if p.median_prefilter { Cow::Owned(preprocess::median3x3(image, ct)?) } else { Cow::Borrowed(image) };
+    let source: Cow<Image> = match p.style {
+        Style::LineArt => Cow::Owned(scan::to_ink_paper(image, ct)?),
+        _ if p.median_prefilter => Cow::Owned(preprocess::median3x3(image, ct)?),
+        _ => Cow::Borrowed(image),
+    };
     let source = &*source;
     let (w, h) = (source.width, source.height);
 
@@ -116,7 +122,9 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
         text = smalltext::extract(img, &mut labels, &mut palette, max_colors, ct)?;
     }
     report("centerline", 0.4);
-    let strokes: Vec<StrokePath> = Vec::new();
+    // thin line-work becomes strokes; their pixels relabel to paper first, so the partition still
+    // tiles the canvas exactly
+    let strokes = if p.style == Style::LineArt { centerline::extract(&mut labels, &palette, &p, w, h, ct)? } else { Vec::new() };
     let seg = segmentation::components(&labels, w, h);
     let segment_ms = clock.elapsed().as_millis() as u64;
 
@@ -194,7 +202,7 @@ fn fit(c: &boundary::Chain, img: &Image, color_of: &(dyn Fn(i32) -> Option<Rgba>
     };
     // structural corners: optimal polygon of the lattice chain, then a per-vertex turn test on its
     // own two edges
-    let mut poly = corner::optimal_polygon(&c.points, c.closed);
+    let mut poly = corner::optimal_polygon(&c.points, c.closed).expect("a lattice staircase always has a polygon");
     let mut corners = corner::corners(&c.points, c.closed, &mut poly, p.corner_threshold_deg);
     let mut pts = process(&corners);
     if !corners.is_empty() {
