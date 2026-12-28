@@ -50,4 +50,12 @@ impl Lab {
         let (dl, da, db) = (self.l - o.l, self.a - o.a, self.b - o.b);
         dl * dl + da * da + db * db
     }
+
+    /// Squared distance from the line segment between two colours.
+    pub fn off_line(&self, a: &Lab, b: &Lab) -> f32 {
+        let (u, v) = ([b.l - a.l, b.a - a.a, b.b - a.b], [self.l - a.l, self.a - a.a, self.b - a.b]);
+        let uu = u[0] * u[0] + u[1] * u[1] + u[2] * u[2];
+        let t = if uu < 1e-9 { 0.0 } else { ((v[0] * u[0] + v[1] * u[1] + v[2] * u[2]) / uu).clamp(0.0, 1.0) };
+        self.dist_sq(&Lab { l: a.l + t * u[0], a: a.a + t * u[1], b: a.b + t * u[2] })
+    }
 }

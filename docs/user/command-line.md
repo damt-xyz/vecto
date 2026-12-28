@@ -23,8 +23,8 @@ vecto samples out/                                # write test images
 |---|---|
 | `vecto trace <images...> [options]` | Vectorize images (also `vecto <image>`). Wildcards work. PDF input is rasterized in memory (PDFium) and traced page by page. |
 | `vecto samples [dir]` | Write procedural test images. |
-| `vecto render <svg> [-o png] [--scale s]` | Rasterize an SVG made of M/L/H/V/C/Z paths. |
-| `vecto bench <svg...> [--scale s] [--out-dir d] [trace options]` | Ground-truth round trip: rasterize the original vector, trace it and compare the result. |
+| `vecto render <svg> [-o png] [--scale s]` | Rasterize an SVG made of M/L/H/V/C/Z paths. Refuses to write over its input. |
+| `vecto bench <svg...> [--scale s] [--out-dir d] [trace options]` | Ground-truth round trip: rasterize the original vector, trace it and compare the result. Writes next to each input or into `--out-dir`, never over an input. |
 | `vecto --version` | Print the version. |
 
 ## Trace options

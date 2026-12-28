@@ -110,7 +110,84 @@ pub fn build(img: &Image, edges: &[bool], p: &Params, taken: &[Lab], ct: Cancel)
     } else {
         centers.extend(groups.into_iter().map(Center::from));
     }
+    if p.exclude_edge_samples && !busy {
+        add_thin_colors(img, edges, &mut centers, taken, cap, ct)?;
+    }
     Ok(Palette { centers, to_solid })
+}
+
+/// Oklab distance from every known colour at which the colour of thin lines counts as one of its own.
+const THIN_DIST: f32 = 0.12;
+/// Mixtures of two known colours lie this close to the line between them.
+const THIN_MIXTURE: f32 = 0.05;
+/// Fewest pixels of it, and one per this many of the picture.
+const THIN_MIN: usize = 12;
+const THIN_PER_PIXELS: usize = 20_000;
+
+/// Every pixel of a line up to about three pixels wide lies at an edge, so its colour is missing
+/// from the flat samples, and the line would vanish. This looks at the edge pixels that are no
+/// mixture of their neighbours, but the crest of something thin, and adds the colours found there
+/// that no known colour explains. Thin lines rarely reach their full colour, so the strongest tenth
+/// of the pixels stands for it.
+fn add_thin_colors(img: &Image, edges: &[bool], centers: &mut Vec<Center>, taken: &[Lab], cap: usize, ct: Cancel) -> Result<(), Cancelled> {
+    let (w, h) = (img.width, img.height);
+    let px = &img.pixels;
+    let known: Vec<Lab> = centers.iter().map(|c| c.lab).chain(taken.iter().copied()).collect();
+    if known.is_empty() || centers.len() >= cap {
+        return Ok(());
+    }
+    let distance = |c: &Lab, known: &[Lab]| nearest(c, known).1;
+    let color = |i: usize| Lab::from_rgb(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
+    // an edge pixel shows a mixture of two of its neighbours; the crest of a thin line stands out
+    // from all of them, or is like some and unlike the others
+    let is_mixture = |i: usize, c: &Lab| {
+        let (x, y) = (i % w, i / w);
+        let mut around = [Lab::default(); 9];
+        let mut n = 0;
+        for yy in y.saturating_sub(1)..=(y + 1).min(h - 1) {
+            for xx in x.saturating_sub(1)..=(x + 1).min(w - 1) {
+                around[n] = color(yy * w + xx);
+                n += 1;
+            }
+        }
+        let unlike = |o: &Lab| o.dist_sq(c) > square(THIN_MIXTURE);
+        (0..n).any(|p| unlike(&around[p]) && (p + 1..n).any(|q| unlike(&around[q]) && c.off_line(&around[p], &around[q]) < square(THIN_MIXTURE / 2.0)))
+    };
+    let crests = par::map(h, ct, |y| {
+        (y * w..(y + 1) * w)
+            .filter(|&i| edges[i] && px[i * 4 + 3] >= OPAQUE)
+            .map(|i| (i, color(i)))
+            .filter(|(i, c)| distance(c, &known) >= square(THIN_DIST) && !is_mixture(*i, c))
+            .collect::<Vec<_>>()
+    })?;
+    let mut crests: Vec<(usize, Lab)> = crests.concat();
+    let least = THIN_MIN.max(w * h / THIN_PER_PIXELS);
+    let mut known = known;
+    while crests.len() >= least && centers.len() < cap {
+        let mut by_distance: Vec<(f32, usize)> = crests.iter().map(|(i, c)| (distance(c, &known), *i)).collect();
+        by_distance.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        let strongest = color(by_distance[crests.len() / 20].1);
+        // of the strongest ones, those of one colour
+        let mut rgb = [0f64; 3];
+        let mut n = 0f64;
+        for &(_, i) in &by_distance[..crests.len().div_ceil(10)] {
+            if color(i).dist_sq(&strongest) <= square(THIN_DIST / 2.0) {
+                for (c, sum) in rgb.iter_mut().enumerate() {
+                    *sum += px[i * 4 + c] as f64;
+                }
+                n += 1.0;
+            }
+        }
+        let found = rounded(rgb.map(|v| v / n));
+        let lab = Lab::of(found);
+        let before = crests.len();
+        crests.retain(|(_, c)| c.dist_sq(&lab) >= square(THIN_DIST) && !known.iter().any(|k| c.off_line(k, &lab) < square(THIN_MIXTURE)));
+        if before - crests.len() >= least {
+            centers.push(Center { lab, solid: Some(found) });
+        }
+        known.push(lab);
+    }
+    Ok(())
 }
 
 fn square(v: f32) -> f32 {

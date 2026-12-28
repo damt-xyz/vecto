@@ -245,8 +245,7 @@ fn solid_colours_come_out_exactly() {
 #[test]
 fn noise_does_not_multiply_colours() {
     let mut next = noise(5);
-    let clean = discs(Rgba::opaque(240, 236, 226), &[Rgba::opaque(190, 40, 40), Rgba::opaque(36, 72, 160)]);
-    let mut img = clean.clone();
+    let mut img = discs(Rgba::opaque(240, 236, 226), &[Rgba::opaque(190, 40, 40), Rgba::opaque(36, 72, 160)]);
     for p in img.pixels.chunks_exact_mut(4) {
         let shift = next() as i32 - 2;
         for v in &mut p[..3] {
@@ -254,7 +253,7 @@ fn noise_does_not_multiply_colours() {
         }
     }
     let t = run(&img);
-    assert_eq!(t.document.palette.len(), run(&clean).document.palette.len());
+    assert_eq!(t.document.palette.len(), 3, "{:?}", t.document.palette);
     let near = |c: Rgba, d: Rgba| [(c.r, d.r), (c.g, d.g), (c.b, d.b)].iter().all(|(a, b)| a.abs_diff(*b) <= 1);
     for c in [Rgba::opaque(240, 236, 226), Rgba::opaque(190, 40, 40), Rgba::opaque(36, 72, 160)] {
         assert!(t.document.palette.iter().any(|e| near(e.color, c)), "{c:?}");
@@ -270,6 +269,24 @@ fn the_rings_of_a_shadow_are_no_colours_of_their_own() {
     });
     let t = run(&img);
     assert!(t.document.palette.len() <= 8, "{} colours", t.document.palette.len());
+}
+
+#[test]
+fn thin_smooth_lines_do_not_vanish() {
+    // two pixels wide at 45 degrees, softened over 4x4 samples: every pixel lies at an edge
+    let ink = Rgba::opaque(192, 32, 64);
+    let img = picture(128, 128, |x, y| {
+        let hit = (0..16).filter(|k| {
+            let (u, v) = (x as f64 + (k % 4) as f64 / 4.0 + 0.125 - 64.3, y as f64 + (k / 4) as f64 / 4.0 + 0.125 - 64.1);
+            (u + v).abs() <= 56.0 && (u - v).abs() <= 2f64.sqrt()
+        });
+        let t = hit.count() as i32;
+        let mix = |a: u8, b: u8| (a as i32 + (b as i32 - a as i32) * t / 16) as u8;
+        Rgba::opaque(mix(255, ink.r), mix(255, ink.g), mix(255, ink.b))
+    });
+    let t = run(&img);
+    let line = t.document.palette.iter().find(|e| e.color.g < 90).expect("the line's colour");
+    assert!((120..240).contains(&line.pixel_count), "{} pixels", line.pixel_count);
 }
 
 // -------------------------------------------------------------------------------- whole traces

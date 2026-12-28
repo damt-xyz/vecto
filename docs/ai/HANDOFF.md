@@ -1,19 +1,29 @@
-# Handoff — 2026-12-07
+# Handoff — 2026-12-28
 
-Current state for the next person or AI agent. Newer than the status claims in `START_HERE.md` and `STATUS.md`, which are stale and due for a refresh.
+Current state for the next person or AI agent.
 
 ## State
 
-- `dev` at `32ba8da` before this note. `main` and releases untouched; the last release is v0.4.4.
-- Merged since the CAD baseline `698096f`: licence/docs/website sync (#2), command-line output safety (#3), CAD diagnostic tool (#4).
-- Gate on `32ba8da`: Release build 0 warnings / 0 errors, 429 .NET tests, 75 Python tests (one skips without local evidence files). Not run: packaging, the CAD quality matrix, performance.
+- **The tracing engine is Rust now.** Branch `feat/rust-engine`, not merged. It lives in `engine/`; C# keeps the app, the
+  command line, the picture and drawing types, the SVG/PDF/DXF writers and `NativeEngine.cs`, the door to the engine.
+  The C# engine is deleted.
+- `dev` is at `f34de47`. Pull requests #7 (licence), #8 (small text), #9 (export fix) and #10 (gradients) are open;
+  `feat/rust-engine` contains all four. `main` and releases untouched; the last release is v0.4.4.
+- Checks on the branch: Release build 0 warnings / 0 errors, 412 .NET tests, 26 Rust tests, the
+  app's self-test. 227 of 227 drawings were identical on Windows and Linux after the speed work. Not run: macOS,
+  packaging, the CAD quality matrix, the Python CAD tools' tests, the site build.
 
-## What changed for users
+## What changed for users (all unreleased, see CHANGELOG)
 
-`vecto trace` now refuses, before writing anything, to overwrite an input or to let two results land on one file. Nothing in the app's screen or in tracing quality has changed yet.
+Colours come out as they are in the picture, up to 32 of them on automatic; thin lines no longer vanish; logos with
+smoothed edges get fewer shapes; tracing is roughly four to six times faster; small text and gradients from the open pull
+requests. A slow PDF no longer replaces a newer picture, and `vecto render` / `vecto bench` refuse to write over their
+input.
 
 ## Decisions
 
+- **The engine moves to Rust**, chosen by the maintainer on 2026-12-28; improvements go into the Rust engine. See
+  DECISIONS.
 - The free trial is **15 days**. How the app enforces it is not designed yet.
 - Work goes through pull requests into `dev`, merged with a merge commit once CI passes. `main` and releases only on the maintainer's explicit request.
 
@@ -21,9 +31,19 @@ Current state for the next person or AI agent. Newer than the status claims in `
 
 **First: the main tracer's quality.**
 
-1. **Better small text in JPEGs** — done 2026-12-27 (`SmallText.cs`, see ALGORITHM_INDEX 5a and DECISIONS).
-2. **Real gradient fills** — done 2026-12-27 (`GradientFinder.cs`, see ALGORITHM_INDEX 2c and DECISIONS). The store
+1. **Better small text in JPEGs** — done 2026-12-27 (`smalltext.rs`, see ALGORITHM_INDEX 5a and DECISIONS).
+2. **Real gradient fills** — done 2026-12-27 (`fades.rs`, see ALGORITHM_INDEX 2c and DECISIONS). The store
    listing, website and README still say gradients become bands: update them with the release that ships this.
+3. **Truer colours** — done 2026-12-28 (`palette.rs`, see ALGORITHM_INDEX 3 and DECISIONS).
+
+Known weak spots, none scheduled:
+
+- lines 1 px wide at 45 degrees disappear;
+- soft shadows, cone-shaped and layered fades, gradient lettering in JPEGs come out as bands;
+- text under about 12 px, tilted text and text on photos; a word can still break in strongly compressed JPEGs;
+- viewers and browsers show a hair-thin light line where two shapes meet, because both edges are softened over the
+  page behind them. The shapes do touch. Painting larger shapes under smaller ones would hide it, at the price of
+  overlapping shapes; that is a decision for the maintainer.
 
 **CAD / line-art work is on the back burner.** It has taken a lot of resources for a long time without a clear
 result for users. Do not start the arc-end trim, the CAD drawing corpus, vector-PDF import or further CAD tooling
@@ -31,11 +51,11 @@ unless the maintainer asks. What is already on `dev` stays.
 
 Measure tracing changes on real JPEG inputs before and after, and show the pictures side by side.
 
-## Other work (after the two above, or when the maintainer asks)
+## Other work (when the maintainer asks)
 
-- Small docs refresh: `STATUS.md` and the command-line guide (new error messages).
 - v0.4.5 must-haves: first-run onboarding, and one running window that receives files.
 - Trial enforcement (15 days) for the Store build.
+- Release builds: the library for Linux and macOS has to be built on those systems (see GOTCHAS).
 - Before a release: input size limits, and the move to .NET 10 (.NET 8 is out of support since November 2026).
 
 Open question for the maintainer: when the next release happens, do the CAD, PDF and DXF features already on `dev`
@@ -47,10 +67,6 @@ The CAD figures (25/27 lines present, 15/27 strict two-anchor, 1/1 circle, 3/3 a
 
 ## Known issues from review (not filed yet)
 
-- App: a slow PDF that finishes loading after a newer image was opened replaces that image. Seen in the code
-  (`MainViewModel.LoadPdf`), not reproduced.
-- `vecto render x.svg -o x.svg` and `vecto bench` can overwrite their own input.
-- A `--seg-png` clash with an auto-named output suggests renaming an input instead of choosing another `--seg-png` name.
 - A folder holding only case-inverted names (`a.png`, `A.PNG`) is refused (fails safe).
 - `tools/cad_reference/diagnostics.py`: rows with no stroke count as grader disagreements; a possible Markdown formatting crash when viewport disagreement is missing; "straightness" listed for every multi-segment stroke; "best covering" may name a stroke with zero coverage.
 
@@ -58,4 +74,7 @@ The CAD figures (25/27 lines present, 15/27 strict two-anchor, 1/1 circle, 3/3 a
 
 - Run Windows tools from WSL as `timeout 900 dotnet.exe … > log 2>&1 < /dev/null`; an agent shell once stalled on `dotnet.exe`.
 - The Windows .NET runtime cannot follow Linux symlinks. To test Linux behaviour (symlinks, case-sensitive folders), publish with `-r linux-x64 --self-contained true` and run the binary natively, keeping the whole output folder (it carries the native PDF library).
-- See `GOTCHAS.md` for build, licensing and push notes.
+- To compare two versions of the engine on many pictures, use `engine/examples/parity.rs`: it runs a list of raw
+  pictures and prints counts and a fingerprint per trace. The scripts and pictures used for the figures here
+  (`vecto-bench`) are on the maintainer's computer, not in the repository.
+- See `GOTCHAS.md` for build, Rust, licensing and push notes.

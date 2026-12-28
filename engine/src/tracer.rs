@@ -563,7 +563,7 @@ fn resolve(o: &Options, img: &Image) -> Params {
     // Auto never selects line art: it is a deliberate mode for scans, and a census of colours is
     // meaningless on a noisy scan
     let unique = if o.style == Style::LineArt { 0 } else { count_unique_opaque(img, 1025) };
-    let soft = unique <= FEW_COLORS && matches!(o.style, Style::Auto | Style::Crisp) && has_soft_edges(img);
+    let soft = (o.style == Style::Crisp || (o.style == Style::Auto && unique <= FEW_COLORS)) && has_soft_edges(img);
     let style = match o.style {
         Style::Auto if unique <= FEW_COLORS && !soft => Style::Crisp,
         Style::Auto => Style::Blended,
@@ -598,9 +598,9 @@ fn resolve(o: &Options, img: &Image) -> Params {
         smooth_clamp: 0.6,
         corner_threshold_deg: 45.0,
         corner_keep_deg: 55.0,
-        // hard pixel edges: refinement should only confirm the crack position there, not chase
-        // anti-aliasing that isn't there
-        subpixel_max_shift: if matches!(style, Style::Crisp | Style::LineArt) { 0.35 } else { 0.75 },
+        // hard pixel edges, or clean ones with few shades: refinement should only confirm the crack
+        // position there, not chase anti-aliasing that isn't there
+        subpixel_max_shift: if soft || matches!(style, Style::Crisp | Style::LineArt) { 0.35 } else { 0.75 },
         corner_relocate_max_shift: 1.5,
         angle_snap_deg: 1.0,
         fit_tolerance_sq: by_detail((1.0, 0.25, 0.09)),

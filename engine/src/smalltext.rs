@@ -68,6 +68,9 @@ const MARGIN: i32 = 3;
 /// Pixels a palette colour needs outside small marks to count as one of the picture's own.
 const MIN_SOLID: i32 = 60;
 
+/// How many times further a straight stroke spreads along itself than across (as variance).
+const BAR_SPREAD: f64 = 30.0;
+
 const UNSET: i32 = -1;
 const UNUSABLE: i32 = -2;
 
@@ -91,6 +94,25 @@ impl Mark {
     }
     fn h(&self) -> i32 {
         self.y1 - self.y0 + 1
+    }
+    /// One straight stroke: a ruled line or a dash, whatever its slope, but no joined-up word.
+    fn is_bar(&self, w: usize) -> bool {
+        let at = |i: usize| ((i % w) as f64, (i / w) as f64);
+        let n = self.pixels.len() as f64;
+        let (mut mx, mut my) = (0.0, 0.0);
+        for (x, y) in self.pixels.iter().map(|&i| at(i)) {
+            mx += x / n;
+            my += y / n;
+        }
+        let (mut xx, mut xy, mut yy) = (0.0, 0.0, 0.0);
+        for (x, y) in self.pixels.iter().map(|&i| at(i)) {
+            let (dx, dy) = (x - mx, y - my);
+            xx += dx * dx;
+            xy += dx * dy;
+            yy += dy * dy;
+        }
+        let root = ((xx - yy) * (xx - yy) + 4.0 * xy * xy).sqrt();
+        xx + yy + root >= BAR_SPREAD * (xx + yy - root)
     }
     fn add(&mut self, i: usize, w: usize) {
         let (x, y) = ((i % w) as i32, (i / w) as i32);
@@ -125,7 +147,7 @@ pub fn extract(img: &Image, labels: &mut [i32], palette: &mut Vec<PaletteEntry>,
     }
     let left = solid.iter().filter(|&&n| n > 0).count() as i32;
 
-    let mut rows = find_rows(&marks);
+    let mut rows = find_rows(&marks, img.width);
     rows.sort_by_key(|r| Reverse(tallest(&marks, r)));
     let mut words: Vec<Word> = Vec::new();
     for row in rows {
@@ -342,7 +364,7 @@ fn is_block(px: &[u8], w: usize, m: &Mark, back: &Lab) -> bool {
 }
 
 /// Rows of letter-sized marks on one background, left to right, with their dots and dashes.
-fn find_rows(marks: &[Mark]) -> Vec<Vec<usize>> {
+fn find_rows(marks: &[Mark], w: usize) -> Vec<Vec<usize>> {
     let mut usable: Vec<usize> = (0..marks.len()).filter(|&m| marks[m].region >= 0 && marks[m].h() <= MAX_LETTER_HEIGHT).collect();
     usable.sort_by_key(|&m| (marks[m].x0, marks[m].y0));
     let letters: Vec<usize> =
@@ -383,7 +405,7 @@ fn find_rows(marks: &[Mark]) -> Vec<Vec<usize>> {
         });
         rows[g].push(m);
     }
-    rows.retain(|r| is_row(marks, r));
+    rows.retain(|r| is_row(marks, r) && !(r.len() == 1 && marks[r[0]].is_bar(w)));
     let mut taken: HashSet<usize> = rows.iter().flatten().copied().collect();
     for row in &mut rows {
         let height = tallest(marks, row);
