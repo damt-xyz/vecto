@@ -48,6 +48,11 @@ const MIN_BACK_AREA: i32 = 400;
 /// Oklab distance from the background: mark pixels, and the peak a real mark reaches.
 const MARK_DIST: f32 = 0.07;
 const MARK_PEAK: f32 = 0.13;
+/// Oklab distance up to which two shades around a mark are one background: noise flickers between
+/// two close greys, and a letter may cross from one onto the other.
+const SAME_BACK: f32 = 0.06;
+/// The pixels this near to a mark take its background, so the letter lies in it as a whole.
+const HALO: usize = 2;
 /// Ink coverage at which the letter edge is placed.
 const EDGE_COVERAGE: f64 = 0.45;
 /// Coverage under this is JPEG ringing, not ink.
@@ -147,6 +152,21 @@ pub fn extract(img: &Image, labels: &mut [i32], palette: &mut Vec<PaletteEntry>,
             }
         }
     }
+    // the last touch of another shade around the letters goes as well
+    let (w, h) = (img.width, img.height);
+    let colors: Vec<Lab> = palette.iter().map(|e| Lab::of(e.color)).collect();
+    for word in &words {
+        for &i in word.marks.iter().flat_map(|&m| &marks[m].pixels) {
+            let (x, y) = (i % w, i / w);
+            for yy in y.saturating_sub(HALO)..=(y + HALO).min(h - 1) {
+                for l in &mut labels[yy * w + x.saturating_sub(HALO)..=yy * w + (x + HALO).min(w - 1)] {
+                    if *l >= 0 && *l != word.back_label && colors[*l as usize].dist_sq(&colors[word.back_label as usize]) < SAME_BACK * SAME_BACK {
+                        *l = word.back_label;
+                    }
+                }
+            }
+        }
+    }
     Ok(patches)
 }
 
@@ -191,6 +211,7 @@ fn find_marks(img: &Image, labels: &[i32], palette: &[PaletteEntry], seg: &Regio
             continue;
         }
         let mut m = Mark::new(UNSET);
+        let mut beside: Vec<(i32, i32)> = Vec::new(); // the regions around it and how much they touch
         let id = marks.len() as i32 + 1;
         owner[s] = id;
         stack.push(s);
@@ -208,12 +229,20 @@ fn find_marks(img: &Image, labels: &[i32], palette: &[PaletteEntry], seg: &Regio
                     }
                 } else if labels[j] < 0 {
                     m.region = UNUSABLE;
-                } else if m.region == UNSET {
-                    m.region = seg.id[j];
-                } else if m.region != seg.id[j] {
-                    m.region = UNUSABLE;
+                } else {
+                    match beside.iter_mut().find(|b| b.0 == seg.id[j]) {
+                        Some(b) => b.1 += 1,
+                        None => beside.push((seg.id[j], 1)),
+                    }
                 }
             }
+        }
+        if m.region != UNUSABLE
+            && let Some(&(main, _)) = beside.iter().max_by_key(|b| (b.1, Reverse(b.0)))
+        {
+            let color = |r: i32| &lab[seg.palette[r as usize] as usize];
+            let one = beside.iter().all(|b| color(b.0).dist_sq(color(main)) < SAME_BACK * SAME_BACK);
+            m.region = if one { main } else { UNUSABLE };
         }
         marks.push(m);
     }
@@ -521,7 +550,7 @@ fn ink_label(palette: &mut Vec<PaletteEntry>, solid: &[i32], back_label: i32, in
         return best;
     }
     if palette.len() as i32 - (solid.len() as i32) < max_new {
-        palette.push(PaletteEntry { color: ink, pixel_count: 0, gradient: None });
+        palette.push(PaletteEntry { color: ink, pixel_count: 0, gradient: None, solid: false });
         return palette.len() as i32 - 1;
     }
     // no colour slot left: nearest existing colour, hue before lightness (grey text must not turn teal)
@@ -607,7 +636,7 @@ fn build(img: &Image, owner: &[i32], all: &[Mark], word: &Word, back: Rgba) -> T
             coverage.set(x, y, Rgba::opaque(v, v, v));
         }
     }
-    segmentation::absorb_small(&mut labels, fw, fh, (SCALE * SCALE) as i32, Cancel::never()).expect("never cancelled");
+    segmentation::absorb_small(&mut labels, fw, fh, (SCALE * SCALE) as i32, None, Cancel::never()).expect("never cancelled");
     TextPatch {
         anchor: all[word.marks[0]].pixels[0],
         x: x0,

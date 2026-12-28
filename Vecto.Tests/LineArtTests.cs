@@ -228,7 +228,7 @@ public class LineArtTests
         AssertCounts(ImageStyle.Auto, blended, 4, 58);
         AssertCounts(ImageStyle.Auto, transparent, 3, 41);
         AssertCounts(ImageStyle.Crisp, crisp, 4, 50);
-        AssertCounts(ImageStyle.Crisp, blended, 8, 82);
+        AssertCounts(ImageStyle.Crisp, blended, 8, 80);
         AssertCounts(ImageStyle.Crisp, transparent, 3, 41);
         AssertCounts(ImageStyle.Blended, crisp, 4, 50);
         AssertCounts(ImageStyle.Blended, blended, 4, 58);

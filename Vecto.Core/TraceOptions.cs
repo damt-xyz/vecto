@@ -22,7 +22,7 @@ public sealed class TraceOptions
 {
     public PaletteMode PaletteMode { get; set; } = PaletteMode.Auto;
     /// <summary>Upper bound on inferred colors when <see cref="PaletteMode.Auto"/>.</summary>
-    public int MaxColors { get; set; } = 16;
+    public int MaxColors { get; set; } = 32;
     /// <summary>Exact color count when <see cref="PaletteMode.FixedCount"/>.</summary>
     public int ColorCount { get; set; } = 12;
     public ImageStyle Style { get; set; } = ImageStyle.Auto;

@@ -34,7 +34,7 @@ vecto samples out/                                # write test images
 | `-o, --out <file>` | Output path, single input only: `.pdf` writes a vector PDF, `.dxf` an ASCII DXF R12 (CAD linework), anything else SVG (default: the input name with `.svg`) |
 | `--out-dir <dir>` | Output folder for batches (default: next to each input) |
 | `--colors <n\|auto>` | Fixed palette size, or automatic (default `auto`) |
-| `--max-colors <n>` | Cap for the automatic palette (default 16) |
+| `--max-colors <n>` | Cap for the automatic palette (default 32) |
 | `--detail <level>` | `low`, `medium` or `high` (default `medium`) |
 | `--style <style>` | `auto`, `crisp`, `blended`, `photo` or `lineart` (default `auto`) |
 | `--flat` | Flat colors only: smooth fades become bands instead of gradients. A fixed `--colors` number does the same |

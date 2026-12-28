@@ -412,7 +412,7 @@ internal static class Program
                                     input with .svg), single input only
               --out-dir <dir>       output directory for batches (default: next to each input)
               --colors <n|auto>     fixed palette size, or automatic (default auto)
-              --max-colors <n>      cap for automatic palette (default 16)
+              --max-colors <n>      cap for automatic palette (default 32)
               --detail <level>      low | medium | high (default medium)
               --style <style>       auto | crisp | blended | photo | lineart (default auto)
               --flat                flat colors only: smooth fades become bands, not gradients

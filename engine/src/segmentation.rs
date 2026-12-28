@@ -48,6 +48,57 @@ pub fn label(img: &Image, centers: &[Lab], ct: Cancel) -> Result<Vec<i32>, Cance
     Ok(labels)
 }
 
+/// Colours closer than this (Oklab) are told apart by their surroundings, not pixel by pixel.
+const CLOSE: f32 = 0.06;
+/// Such a pixel is certain on its own only this near to its colour.
+const CERTAIN: f32 = 0.005;
+/// Half the side of the window that decides about the others.
+const SETTLE_RADIUS: usize = 2;
+
+/// Two solid colours can be so close that noise on one of them reaches the other: JPEG ringing
+/// around letters on a dark panel flickers between two dark greys. Pixels that don't clearly show
+/// their colour take the one nearest to the mean of the pixels of all those close colours around
+/// them, which averages the noise away and leaves real edges where they are.
+pub fn settle_close(img: &Image, labels: &mut [i32], centers: &[Lab], ct: Cancel) -> Result<(), Cancelled> {
+    let near: Vec<Vec<usize>> =
+        centers.iter().map(|a| (0..centers.len()).filter(|&b| a.dist_sq(&centers[b]) < CLOSE * CLOSE).collect()).collect();
+    if near.iter().all(|n| n.len() < 2) {
+        return Ok(());
+    }
+    let (w, h) = (img.width, img.height);
+    let color = |i: usize| Lab::from_rgb(img.pixels[i * 4], img.pixels[i * 4 + 1], img.pixels[i * 4 + 2]);
+    let src = labels.to_vec();
+    par::rows(labels, w, ct, |y, row| {
+        for (x, l) in row.iter_mut().enumerate() {
+            let i = y * w + x;
+            if *l < 0 || near[*l as usize].len() < 2 || color(i).dist_sq(&centers[*l as usize]) < CERTAIN * CERTAIN {
+                continue;
+            }
+            let group = &near[*l as usize];
+            let (mut sum, mut n) = ([0f32; 3], 0f32);
+            for yy in y.saturating_sub(SETTLE_RADIUS)..=(y + SETTLE_RADIUS).min(h - 1) {
+                for xx in x.saturating_sub(SETTLE_RADIUS)..=(x + SETTLE_RADIUS).min(w - 1) {
+                    let j = yy * w + xx;
+                    if src[j] >= 0 && (src[j] == *l || group.contains(&(src[j] as usize))) {
+                        let c = color(j);
+                        sum = [sum[0] + c.l, sum[1] + c.a, sum[2] + c.b];
+                        n += 1.0;
+                    }
+                }
+            }
+            let mean = Lab { l: sum[0] / n, a: sum[1] / n, b: sum[2] / n };
+            let mut best = f32::MAX;
+            for &c in group {
+                let d = mean.dist_sq(&centers[c]);
+                if d < best {
+                    best = d;
+                    *l = c as i32;
+                }
+            }
+        }
+    })
+}
+
 /// Neighbourhood radius for spotting the two colours a fringe pixel blends.
 const FRINGE_RADIUS: i32 = 1;
 /// Largest Oklab distance from the A-B segment for a pixel to count as a blend.
@@ -254,12 +305,20 @@ fn linear_to_srgb(v: f32) -> f32 {
     1.055 * (r * r * r * r * r) as f32 - 0.055
 }
 
-/// Repeatedly relabels regions smaller than `min_area` to the neighbour they share the longest
-/// border with; this eats anti-aliasing fringes and dust. The target can be transparency (-1),
+/// Colour distance (Oklab) at which a neighbour of a speck counts half as much as an identical one.
+const LIKENESS: f32 = 0.03;
+/// Transparency next to a speck counts like a colour this far away.
+const VOID_DISTANCE: f32 = 0.15;
+
+/// Repeatedly relabels regions smaller than `min_area` to a neighbour; this eats anti-aliasing
+/// fringes and dust. The longest shared border wins, weighted by how alike the colours are: a
+/// near-white crumb of JPEG noise between white and blue belongs to the white, while a fringe
+/// halfway between two colours goes to the longer side. Without `colors` only the border counts.
+/// The target can be transparency (-1),
 /// which deletes the speck, but only when the region really borders transparent pixels: the image
 /// edge is never mistaken for transparency. A region with no border inside the image falls back
 /// to -1.
-pub fn absorb_small(labels: &mut [i32], w: usize, h: usize, min_area: i32, ct: Cancel) -> Result<(), Cancelled> {
+pub fn absorb_small(labels: &mut [i32], w: usize, h: usize, min_area: i32, colors: Option<&[Lab]>, ct: Cancel) -> Result<(), Cancelled> {
     const PASSES: i32 = 10;
     if min_area <= 1 {
         return Ok(());
@@ -330,10 +389,17 @@ pub fn absorb_small(labels: &mut [i32], w: usize, h: usize, min_area: i32, ct: C
                     tally(seg.id[i + w]);
                 }
             }
-            let (mut target, mut best) = (-1, -1);
+            let (mut target, mut best) = (-1, -1.0);
             for (id, len) in nb.drain(..) {
-                if len > best {
-                    best = len;
+                let score = match colors {
+                    None => len as f32,
+                    Some(c) => {
+                        let d = if id < 0 { VOID_DISTANCE } else { c[seg.palette[id as usize] as usize].dist_sq(&c[seg.palette[r] as usize]).sqrt() };
+                        len as f32 / (d + LIKENESS)
+                    }
+                };
+                if score > best {
+                    best = score;
                     target = id;
                 }
                 at[(id + 1) as usize] = -1;

@@ -50,7 +50,7 @@ impl Default for Options {
     fn default() -> Self {
         Options {
             palette_mode: PaletteMode::Auto,
-            max_colors: 16,
+            max_colors: 32,
             color_count: 12,
             style: Style::Auto,
             detail: Detail::Medium,
@@ -68,7 +68,8 @@ pub struct Params {
     pub style: Style,
     pub exact_palette: bool,
     pub exclude_edge_samples: bool,
-    pub kmeans_k: i32,
+    /// Upper bound on the palette (automatic), or its size.
+    pub max_colors: i32,
     pub merge_clusters: bool,
     /// Oklab distance (black to white is about 1.0).
     pub merge_threshold: f64,

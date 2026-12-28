@@ -214,7 +214,7 @@ fn encode(t: &Trace) -> Vec<u8> {
         w.int(v as usize);
     }
     w.int(p.style as usize);
-    w.int(p.kmeans_k as usize);
+    w.int(p.max_colors as usize);
     w.int(p.min_region_area as usize);
     w.int(p.smooth_iterations as usize);
     w.int(p.seed as usize);

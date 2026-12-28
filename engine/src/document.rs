@@ -12,6 +12,8 @@ pub struct PaletteEntry {
     pub pixel_count: i32,
     /// When set, regions of this entry are painted with it; `color` is then its average.
     pub gradient: Option<Arc<Gradient>>,
+    /// A colour that fills whole areas of the picture, exactly as it is there.
+    pub solid: bool,
 }
 
 #[derive(Clone, Debug)]

@@ -11,11 +11,12 @@ use crate::corner;
 use crate::document::{Diagnostics, Document, PaletteEntry, RegionPath, Trace};
 use crate::fades;
 use crate::geometry::{Cubic, Vec2, v2};
+use crate::gradient::Gradient;
 use crate::image::{Image, Rgba};
 use crate::math;
 use crate::noise;
 use crate::options::{Detail, Options, PaletteMode, Params, Style};
-use crate::palette::{self, is_edge};
+use crate::palette::{self, Palette, is_edge};
 use crate::par::{self, Cancel, Cancelled};
 use crate::preprocess;
 use crate::scan;
@@ -56,18 +57,23 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     let wanted = options.gradients && options.palette_mode == PaletteMode::Auto && !p.exact_palette;
     let fades = if wanted && matches!(p.style, Style::Blended | Style::Crisp) { fades::find(source, ct)? } else { None };
     let img = fades.as_ref().map_or(source, |f| &f.flat);
-    let (mut centers, tints) = match &fades {
-        Some(f) => palette::build(&f.without_fades(), &p, ct)?,
-        None => palette::build(img, &p, ct)?,
+    let stand_ins: Vec<Lab> = fades.iter().flat_map(|f| &f.list).map(|f| Lab::of(f.target)).collect();
+    let Palette { centers: colors, to_solid } = match &fades {
+        Some(f) => palette::build(&f.without_fades(), &p, &stand_ins, ct)?,
+        None => palette::build(img, &p, &[], ct)?,
     };
+    let mut centers: Vec<Lab> = colors.iter().map(|c| c.lab).collect();
     let palette_ms = clock.elapsed().as_millis() as u64;
 
     report("segmentation", 0.25);
     let clock = Instant::now();
     let mut labels = segmentation::label(img, &centers, ct)?;
+    if !p.exact_palette {
+        segmentation::settle_close(img, &mut labels, &centers, ct)?;
+    }
     let flat_colors = centers.len();
     if let Some(f) = &fades {
-        centers.extend(f.list.iter().map(|f| Lab::of(f.target)));
+        centers.extend(&stand_ins);
         f.claim(&mut labels, &centers, flat_colors as i32);
     }
     // Texture guard: on continuous-tone inputs (photos, textured art, old scans) the thin
@@ -93,15 +99,20 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     if let Some(f) = &fades {
         f.absorb_near(source, &mut labels, flat_colors as i32, p.merge_threshold, ct)?;
     }
-    segmentation::absorb_small(&mut labels, w, h, min_area, ct)?;
-    // a gradient keeps its stand-in colour while the flattened picture is traced
-    let mut fixed = vec![None; flat_colors];
+    // in a photo neighbouring shades are alike by nature: specks joining their likes would grow
+    // into webs instead of disappearing
+    let like = (!p.textured).then_some(&centers[..]);
+    segmentation::absorb_small(&mut labels, w, h, min_area, like, ct)?;
+    // a solid colour is drawn as it is; a gradient keeps its stand-in colour while the flattened
+    // picture is traced
+    let entry = |color: Rgba, gradient: Option<Arc<Gradient>>| PaletteEntry { color, pixel_count: 0, solid: gradient.is_none(), gradient };
+    let mut fixed: Vec<Option<PaletteEntry>> = colors.iter().map(|c| c.solid.map(|s| entry(s, None))).collect();
     if let Some(f) = &fades {
-        fixed.extend(f.list.iter().map(|f| Some(PaletteEntry { color: f.target, pixel_count: 0, gradient: Some(f.gradient.clone()) })));
+        fixed.extend(f.list.iter().map(|f| Some(entry(f.target, Some(f.gradient.clone())))));
     }
     let mut palette = compact_palette(source, &mut labels, &fixed);
     if !p.exact_palette {
-        palette = merge_similar_displays(source, &mut labels, palette, &tints, min_area, ct)?;
+        palette = merge_similar_displays(source, &mut labels, palette, to_solid, min_area, p.textured, ct)?;
     }
     p.noise_share = noise::interior_noise_share(img, &labels, ct)?;
     // The share alone also fires on downscaled text, blurred shadows and dithered gradients; only
@@ -113,7 +124,8 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
         // JPEG ringing leaves 6-13 px blobs along edges: clean them up like low detail does
         let noisy_min = p.min_region_area.max(noise::NOISY_MIN_REGION_AREA).min(speck_cap);
         if noisy_min > min_area {
-            segmentation::absorb_small(&mut labels, w, h, noisy_min, ct)?;
+            let colors: Vec<Lab> = palette.iter().map(|e| Lab::of(e.color)).collect();
+            segmentation::absorb_small(&mut labels, w, h, noisy_min, Some(&colors), ct)?;
             palette = recount(source, &mut labels, &palette);
             p.min_region_area = noisy_min;
         }
@@ -121,7 +133,7 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     // small text falls apart on the pixel lattice: lift it out here, trace it on a finer one below
     let mut text = Vec::new();
     if options.curve_fitting && p.style == Style::Blended && !p.textured {
-        let max_colors = if options.palette_mode == PaletteMode::Auto { p.kmeans_k } else { 0 };
+        let max_colors = if options.palette_mode == PaletteMode::Auto { p.max_colors } else { 0 };
         text = smalltext::extract(img, &mut labels, &mut palette, max_colors, ct)?;
     }
     report("centerline", 0.4);
@@ -367,16 +379,15 @@ const DISPLAY_MERGE_THRESHOLD: f64 = 0.05;
 
 /// JPEG ringing can split one source colour into two palette entries whose display colours are
 /// near-identical (#020202 and #040404): the ringing cluster sits farther than the merge threshold
-/// from black, so k-means keeps it, and the display average moves both back to the source colour.
-/// Such entries are united here (smaller into larger), leftover specks absorbed and the palette
-/// recomputed. Entries anchored by two distinct large flat light tints stay apart.
-fn merge_similar_displays(img: &Image, labels: &mut [i32], palette: Vec<PaletteEntry>, tints: &[Lab], min_area: i32, ct: Cancel) -> Result<Vec<PaletteEntry>, Cancelled> {
+/// from black, so grouping keeps it, and the display average moves both back to the source colour.
+/// Such entries are united here (smaller into larger, anything into a solid colour), leftover
+/// specks absorbed and the palette recomputed. Two solid colours stay apart.
+fn merge_similar_displays(img: &Image, labels: &mut [i32], palette: Vec<PaletteEntry>, to_solid: f64, min_area: i32, textured: bool, ct: Cancel) -> Result<Vec<PaletteEntry>, Cancelled> {
     let n = palette.len();
     if n < 2 {
         return Ok(palette);
     }
     let lab: Vec<Lab> = palette.iter().map(|e| Lab::of(e.color)).collect();
-    let mut anchor = palette::anchor_tints(&lab, tints);
     let mut parent: Vec<usize> = (0..n).collect();
     let mut size: Vec<i64> = palette.iter().map(|e| e.pixel_count as i64).collect();
     fn root(parent: &[usize], mut x: usize) -> usize {
@@ -389,7 +400,8 @@ fn merge_similar_displays(img: &Image, labels: &mut [i32], palette: Vec<PaletteE
     let mut apart = vec![false; n];
     for i in 0..n {
         for j in i + 1..n {
-            if lab[i].dist_sq(&lab[j]) as f64 > DISPLAY_MERGE_THRESHOLD * DISPLAY_MERGE_THRESHOLD
+            let reach = DISPLAY_MERGE_THRESHOLD * if palette[i].solid != palette[j].solid { to_solid } else { 1.0 };
+            if lab[i].dist_sq(&lab[j]) as f64 > reach * reach
                 || palette[i].gradient.is_some()
                 || palette[j].gradient.is_some()
             {
@@ -399,44 +411,36 @@ fn merge_similar_displays(img: &Image, labels: &mut [i32], palette: Vec<PaletteE
             if ri == rj {
                 continue;
             }
-            if palette::tints_apart(anchor[ri], anchor[rj], tints) {
+            // a set's root is its solid colour, so no chain of near neighbours unites two of them
+            if palette[ri].solid && palette[rj].solid {
                 apart[ri] = true;
                 apart[rj] = true;
                 continue;
             }
-            // a set keeps its heaviest (lowest-index) tint, so no chain of near neighbours can
-            // unite two distinct tints
-            let keep = if anchor[ri] < 0 { anchor[rj] } else if anchor[rj] < 0 { anchor[ri] } else { anchor[ri].min(anchor[rj]) };
-            let (big, small) = if size[ri] >= size[rj] { (ri, rj) } else { (rj, ri) };
+            let (big, small) = if (palette[ri].solid, size[ri]) >= (palette[rj].solid, size[rj]) { (ri, rj) } else { (rj, ri) };
             parent[small] = big;
             size[big] += size[small];
-            anchor[big] = keep;
             merged = true;
         }
     }
-    // sets an anchor kept apart from a near colour they would otherwise have merged with
-    let mut kept = vec![false; n];
-    for c in (0..n).filter(|&c| apart[c]) {
-        kept[root(&parent, c)] = true;
-    }
-    let any_kept = apart.contains(&true);
-    if !merged && !any_kept {
+    let any_apart = apart.contains(&true);
+    if !merged && !any_apart {
         return Ok(palette);
     }
     for l in labels.iter_mut().filter(|l| **l >= 0) {
         *l = root(&parent, *l as usize) as i32;
     }
-    if any_kept {
-        absorb_tint_specks(labels, &kept, img.width, img.height, ct)?;
+    if any_apart {
+        absorb_solid_specks(labels, &apart, img.width, img.height, ct)?;
     }
-    segmentation::absorb_small(labels, img.width, img.height, min_area, ct)?;
+    segmentation::absorb_small(labels, img.width, img.height, min_area, (!textured).then_some(&lab[..]), ct)?;
     Ok(recount(img, labels, &palette))
 }
 
-/// The anchor keeps a large flat tint apart, but anti-aliasing pixels along other edges that land
-/// on the tint colour (pale blue beside an ink outline on white) would keep it too, as specks.
-/// Small components of a kept set go to the neighbour they share the longest border with.
-fn absorb_tint_specks(labels: &mut [i32], kept: &[bool], w: usize, h: usize, ct: Cancel) -> Result<(), Cancelled> {
+/// Anti-aliasing pixels along other edges can land on a solid colour that has a near neighbour
+/// (pale blue beside an ink outline on white) and would show as specks of it. Small components of
+/// such colours go to the neighbour they share the longest border with.
+fn absorb_solid_specks(labels: &mut [i32], kept: &[bool], w: usize, h: usize, ct: Cancel) -> Result<(), Cancelled> {
     ct.check()?;
     let seg = segmentation::components(labels, w, h);
     let speck: Vec<bool> = (0..seg.count()).map(|r| seg.area[r] < noise::NOISY_MIN_REGION_AREA && kept[seg.palette[r] as usize]).collect();
@@ -470,9 +474,9 @@ fn absorb_tint_specks(labels: &mut [i32], kept: &[bool], w: usize, h: usize, ct:
     Ok(())
 }
 
-/// Compacts an existing palette; gradient entries keep their colour.
+/// Compacts an existing palette; solid colours and gradients keep their colour.
 fn recount(img: &Image, labels: &mut [i32], palette: &[PaletteEntry]) -> Vec<PaletteEntry> {
-    let fixed: Vec<_> = palette.iter().map(|e| e.gradient.is_some().then(|| e.clone())).collect();
+    let fixed: Vec<_> = palette.iter().map(|e| (e.solid || e.gradient.is_some()).then(|| e.clone())).collect();
     compact_palette(img, labels, &fixed)
 }
 
@@ -518,7 +522,7 @@ fn compact_palette(img: &Image, labels: &mut [i32], fixed: &[Option<PaletteEntry
             None => {
                 let s = if flat[c].n >= (all[c].n / 50).max(1) { flat[c] } else { all[c] };
                 let mean = s.rgb.map(|v| (v / s.n as i64) as u8);
-                PaletteEntry { color: Rgba::opaque(mean[0], mean[1], mean[2]), pixel_count: all[c].n, gradient: None }
+                PaletteEntry { color: Rgba::opaque(mean[0], mean[1], mean[2]), pixel_count: all[c].n, gradient: None, solid: false }
             }
         });
     }
@@ -556,7 +560,7 @@ fn resolve(o: &Options, img: &Image) -> Params {
         style,
         exact_palette: exact,
         exclude_edge_samples: matches!(style, Style::Blended | Style::Photo),
-        kmeans_k: cap,
+        max_colors: cap,
         merge_clusters: o.palette_mode == PaletteMode::Auto && !exact,
         merge_threshold: if style == Style::Photo { 0.03 } else { 0.055 },
         min_region_area: by_detail((min_area.0 as f64, min_area.1 as f64, min_area.2 as f64)) as i32,
