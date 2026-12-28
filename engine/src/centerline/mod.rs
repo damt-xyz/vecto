@@ -32,7 +32,7 @@ use crate::math::{self, wrap};
 use crate::netsort::sort_f64;
 use crate::options::Params;
 use crate::par::{Cancel, Cancelled};
-use crate::segmentation;
+use crate::regions;
 use skeleton::Sheet;
 use std::f64::consts::PI;
 use walk::{Run, Walker};
@@ -86,7 +86,7 @@ pub fn extract(labels: &mut [i32], palette: &[PaletteEntry], p: &Params, w: usiz
         }
     }
     let mask: Vec<i32> = labels.iter().map(|&l| if l == ink as i32 { 0 } else { -1 }).collect();
-    let seg = segmentation::components(&mask, w, h);
+    let seg = regions::components(&mask, w, h, ct)?;
     if seg.count() == 0 {
         return Ok(Vec::new());
     }

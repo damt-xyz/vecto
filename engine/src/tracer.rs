@@ -16,11 +16,12 @@ use crate::image::{Image, Rgba};
 use crate::math;
 use crate::noise;
 use crate::options::{Detail, Options, PaletteMode, Params, Style};
-use crate::palette::{self, Palette, is_edge};
+use crate::palette::{self, Palette};
 use crate::par::{self, Cancel, Cancelled};
 use crate::preprocess;
 use crate::scan;
-use crate::segmentation::{self, OPAQUE, Regions};
+use crate::regions::{self, Regions};
+use crate::segmentation::{self, OPAQUE};
 use crate::smalltext::{self, TextPatch};
 use std::borrow::Cow;
 use std::cmp::Reverse;
@@ -57,10 +58,11 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     let wanted = options.gradients && options.palette_mode == PaletteMode::Auto && !p.exact_palette;
     let fades = if wanted && matches!(p.style, Style::Blended | Style::Crisp) { fades::find(source, ct)? } else { None };
     let img = fades.as_ref().map_or(source, |f| &f.flat);
+    let edges = palette::edge_mask(img, ct)?;
     let stand_ins: Vec<Lab> = fades.iter().flat_map(|f| &f.list).map(|f| Lab::of(f.target)).collect();
     let Palette { centers: colors, to_solid } = match &fades {
-        Some(f) => palette::build(&f.without_fades(), &p, &stand_ins, ct)?,
-        None => palette::build(img, &p, &[], ct)?,
+        Some(f) => palette::build(&f.without_fades(), &edges, &p, &stand_ins, ct)?,
+        None => palette::build(img, &edges, &p, &[], ct)?,
     };
     let mut centers: Vec<Lab> = colors.iter().map(|c| c.lab).collect();
     let palette_ms = clock.elapsed().as_millis() as u64;
@@ -88,7 +90,7 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     let mut ramp_lines = false;
     if !p.exact_palette && !p.textured {
         let before = (pre_share < noise::NOISY_SHARE).then(|| labels.clone());
-        segmentation::relabel_fringe(img, &mut labels, &centers, ct)?;
+        segmentation::relabel_fringe(img, &edges, &mut labels, &centers, ct)?;
         if let Some(before) = before {
             ramp_lines = keep_ramp_lines(&mut labels, &before, &centers);
         }
@@ -102,7 +104,7 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     // in a photo neighbouring shades are alike by nature: specks joining their likes would grow
     // into webs instead of disappearing
     let like = (!p.textured).then_some(&centers[..]);
-    segmentation::absorb_small(&mut labels, w, h, min_area, like, ct)?;
+    regions::absorb_small(&mut labels, w, h, min_area, like, ct)?;
     // a solid colour is drawn as it is; a gradient keeps its stand-in colour while the flattened
     // picture is traced
     let entry = |color: Rgba, gradient: Option<Arc<Gradient>>| PaletteEntry { color, pixel_count: 0, solid: gradient.is_none(), gradient };
@@ -110,9 +112,11 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     if let Some(f) = &fades {
         fixed.extend(f.list.iter().map(|f| Some(entry(f.target, Some(f.gradient.clone())))));
     }
-    let mut palette = compact_palette(source, &mut labels, &fixed);
+    let edges = if fades.is_some() { palette::edge_mask(source, ct)? } else { edges };
+    let canvas = Canvas { img: source, edges };
+    let mut palette = compact_palette(&canvas, &mut labels, &fixed, ct)?;
     if !p.exact_palette {
-        palette = merge_similar_displays(source, &mut labels, palette, to_solid, min_area, p.textured, ct)?;
+        palette = merge_similar_displays(&canvas, &mut labels, palette, to_solid, min_area, p.textured, ct)?;
     }
     p.noise_share = noise::interior_noise_share(img, &labels, ct)?;
     // The share alone also fires on downscaled text, blurred shadows and dithered gradients; only
@@ -125,8 +129,8 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
         let noisy_min = p.min_region_area.max(noise::NOISY_MIN_REGION_AREA).min(speck_cap);
         if noisy_min > min_area {
             let colors: Vec<Lab> = palette.iter().map(|e| Lab::of(e.color)).collect();
-            segmentation::absorb_small(&mut labels, w, h, noisy_min, Some(&colors), ct)?;
-            palette = recount(source, &mut labels, &palette);
+            regions::absorb_small(&mut labels, w, h, noisy_min, Some(&colors), ct)?;
+            palette = recount(&canvas, &mut labels, &palette, ct)?;
             p.min_region_area = noisy_min;
         }
     }
@@ -140,7 +144,7 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     // thin line-work becomes strokes; their pixels relabel to paper first, so the partition still
     // tiles the canvas exactly
     let strokes = if p.style == Style::LineArt { centerline::extract(&mut labels, &palette, &p, w, h, ct)? } else { Vec::new() };
-    let seg = segmentation::components(&labels, w, h);
+    let seg = regions::components(&labels, w, h, ct)?;
     let segment_ms = clock.elapsed().as_millis() as u64;
 
     report("boundaries", 0.45);
@@ -247,7 +251,7 @@ struct Letters {
 
 /// The curve stages on a text patch's own lattice; tolerances are in its finer pixels.
 fn trace_text(patch: &TextPatch, p: &Params) -> Letters {
-    let seg = segmentation::components(&patch.labels, patch.width, patch.height);
+    let seg = regions::components(&patch.labels, patch.width, patch.height, Cancel::never()).expect("never cancelled");
     let mut graph = boundary::trace(&seg.id, patch.width, patch.height, seg.count(), Cancel::never()).expect("never cancelled");
     let tol = smalltext::FIT_TOLERANCE_SHARE * smalltext::SCALE as f64;
     let fine = Params {
@@ -382,7 +386,7 @@ const DISPLAY_MERGE_THRESHOLD: f64 = 0.05;
 /// from black, so grouping keeps it, and the display average moves both back to the source colour.
 /// Such entries are united here (smaller into larger, anything into a solid colour), leftover
 /// specks absorbed and the palette recomputed. Two solid colours stay apart.
-fn merge_similar_displays(img: &Image, labels: &mut [i32], palette: Vec<PaletteEntry>, to_solid: f64, min_area: i32, textured: bool, ct: Cancel) -> Result<Vec<PaletteEntry>, Cancelled> {
+fn merge_similar_displays(canvas: &Canvas, labels: &mut [i32], palette: Vec<PaletteEntry>, to_solid: f64, min_area: i32, textured: bool, ct: Cancel) -> Result<Vec<PaletteEntry>, Cancelled> {
     let n = palette.len();
     if n < 2 {
         return Ok(palette);
@@ -423,6 +427,7 @@ fn merge_similar_displays(img: &Image, labels: &mut [i32], palette: Vec<PaletteE
             merged = true;
         }
     }
+    let (w, h) = (canvas.img.width, canvas.img.height);
     let any_apart = apart.contains(&true);
     if !merged && !any_apart {
         return Ok(palette);
@@ -431,10 +436,10 @@ fn merge_similar_displays(img: &Image, labels: &mut [i32], palette: Vec<PaletteE
         *l = root(&parent, *l as usize) as i32;
     }
     if any_apart {
-        absorb_solid_specks(labels, &apart, img.width, img.height, ct)?;
+        absorb_solid_specks(labels, &apart, w, h, ct)?;
     }
-    segmentation::absorb_small(labels, img.width, img.height, min_area, (!textured).then_some(&lab[..]), ct)?;
-    Ok(recount(img, labels, &palette))
+    regions::absorb_small(labels, w, h, min_area, (!textured).then_some(&lab[..]), ct)?;
+    recount(canvas, labels, &palette, ct)
 }
 
 /// Anti-aliasing pixels along other edges can land on a solid colour that has a near neighbour
@@ -442,7 +447,7 @@ fn merge_similar_displays(img: &Image, labels: &mut [i32], palette: Vec<PaletteE
 /// such colours go to the neighbour they share the longest border with.
 fn absorb_solid_specks(labels: &mut [i32], kept: &[bool], w: usize, h: usize, ct: Cancel) -> Result<(), Cancelled> {
     ct.check()?;
-    let seg = segmentation::components(labels, w, h);
+    let seg = regions::components(labels, w, h, ct)?;
     let speck: Vec<bool> = (0..seg.count()).map(|r| seg.area[r] < noise::NOISY_MIN_REGION_AREA && kept[seg.palette[r] as usize]).collect();
     let mut border: HashMap<(usize, i32), i32> = HashMap::new();
     for i in 0..labels.len() {
@@ -474,41 +479,56 @@ fn absorb_solid_specks(labels: &mut [i32], kept: &[bool], w: usize, h: usize, ct
     Ok(())
 }
 
+/// The picture display colours are measured on, and where its edges are.
+struct Canvas<'a> {
+    img: &'a Image,
+    edges: Vec<bool>,
+}
+
 /// Compacts an existing palette; solid colours and gradients keep their colour.
-fn recount(img: &Image, labels: &mut [i32], palette: &[PaletteEntry]) -> Vec<PaletteEntry> {
+fn recount(canvas: &Canvas, labels: &mut [i32], palette: &[PaletteEntry], ct: Cancel) -> Result<Vec<PaletteEntry>, Cancelled> {
     let fixed: Vec<_> = palette.iter().map(|e| (e.solid || e.gradient.is_some()).then(|| e.clone())).collect();
-    compact_palette(img, labels, &fixed)
+    compact_palette(canvas, labels, &fixed, ct)
 }
 
 /// Drops empty palette entries and computes display colours. They average only flat (non-edge)
 /// pixels when a cluster has enough of them, so anti-aliasing can't tint the fill: a pure white
 /// area stays #ffffff.
-fn compact_palette(img: &Image, labels: &mut [i32], fixed: &[Option<PaletteEntry>]) -> Vec<PaletteEntry> {
+fn compact_palette(canvas: &Canvas, labels: &mut [i32], fixed: &[Option<PaletteEntry>], ct: Cancel) -> Result<Vec<PaletteEntry>, Cancelled> {
     #[derive(Clone, Copy, Default)]
     struct Sum {
         rgb: [i64; 3],
         n: i32,
     }
     impl Sum {
-        fn add(&mut self, p: &[u8]) {
+        fn add(&mut self, o: &Sum) {
             for c in 0..3 {
-                self.rgb[c] += p[c] as i64;
+                self.rgb[c] += o.rgb[c];
             }
-            self.n += 1;
+            self.n += o.n;
         }
     }
-    let w = img.width;
+    let (w, h) = (canvas.img.width, canvas.img.height);
+    let src = &*labels;
+    // per label: all its pixels, and the flat ones
+    let rows = par::map(h, ct, |y| {
+        let mut sums = vec![[Sum::default(); 2]; fixed.len()];
+        for i in (y * w..(y + 1) * w).filter(|&i| src[i] >= 0) {
+            let p = &canvas.img.pixels[i * 4..i * 4 + 3];
+            let one = Sum { rgb: [p[0] as i64, p[1] as i64, p[2] as i64], n: 1 };
+            let s = &mut sums[src[i] as usize];
+            s[0].add(&one);
+            if !canvas.edges[i] {
+                s[1].add(&one);
+            }
+        }
+        sums
+    })?;
     let mut all = vec![Sum::default(); fixed.len()];
-    let mut flat = vec![Sum::default(); fixed.len()];
-    for (i, &l) in labels.iter().enumerate() {
-        if l < 0 {
-            continue;
-        }
-        let p = &img.pixels[i * 4..i * 4 + 3];
-        all[l as usize].add(p);
-        if !is_edge(img, i % w, i / w) {
-            flat[l as usize].add(p);
-        }
+    let mut flat = all.clone();
+    for (l, s) in rows.iter().flat_map(|r| r.iter().enumerate()) {
+        all[l].add(&s[0]);
+        flat[l].add(&s[1]);
     }
     let mut map = vec![-1i32; fixed.len()];
     let mut entries = Vec::new();
@@ -529,7 +549,7 @@ fn compact_palette(img: &Image, labels: &mut [i32], fixed: &[Option<PaletteEntry
     for l in labels.iter_mut().filter(|l| **l >= 0) {
         *l = map[*l as usize];
     }
-    entries
+    Ok(entries)
 }
 
 fn resolve(o: &Options, img: &Image) -> Params {

@@ -28,14 +28,20 @@ pub fn root(x: f64, n: i32) -> f64 {
     y
 }
 
-#[inline]
-pub fn cbrt(x: f64) -> f64 {
-    if x < 0.0 { -root(-x, 3) } else { root(x, 3) }
-}
-
+/// Cube root for colours, `x >= 0`: two Halley steps, each of which triples the correct digits of
+/// the seed, are exact to the last bit of an `f32`.
 #[inline]
 pub fn cbrt_f32(x: f32) -> f32 {
-    cbrt(x as f64) as f32
+    if x <= 0.0 {
+        return 0.0;
+    }
+    let x = x as f64;
+    let mut y = f64::from_bits(((x.to_bits() as i64 - ONE_BITS) / 3 + ONE_BITS) as u64);
+    for _ in 0..2 {
+        let y3 = y * y * y;
+        y = y * (y3 + 2.0 * x) / (2.0 * y3 + x);
+    }
+    y as f32
 }
 
 const PI_O2_HI: f64 = 1.57079632679489655800e+00; // pi/2 split for Cody-Waite reduction

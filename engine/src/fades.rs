@@ -12,7 +12,8 @@ use crate::image::{Image, Rgba};
 use crate::math;
 use crate::netsort::{cmp_f64, sort_f64};
 use crate::par::{self, Cancel, Cancelled};
-use crate::segmentation::{self, OPAQUE};
+use crate::regions;
+use crate::segmentation::OPAQUE;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -161,7 +162,7 @@ impl Fades {
         const MAX_ERROR: f64 = 24.0;
         let (w, h) = (source.width, source.height);
         let px = &source.pixels;
-        let seg = segmentation::components(labels, w, h);
+        let seg = regions::components(labels, w, h, ct)?;
         #[derive(Clone, Default)]
         struct Part {
             border: i32,

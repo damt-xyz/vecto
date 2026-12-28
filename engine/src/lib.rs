@@ -20,6 +20,7 @@ pub mod options;
 mod palette;
 pub mod par;
 mod preprocess;
+mod regions;
 mod scan;
 mod segmentation;
 mod smalltext;

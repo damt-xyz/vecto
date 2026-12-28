@@ -5,12 +5,12 @@
 use crate::color::Lab;
 use crate::image::{Image, Rgba};
 use crate::options::Params;
-use crate::par::{Cancel, Cancelled};
+use crate::par::{self, Cancel, Cancelled};
 use crate::segmentation::OPAQUE;
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 
-const TARGET_SAMPLES: i32 = 120_000;
+const TARGET_SAMPLES: usize = 120_000;
 const EDGE_CHANNEL_DELTA: i32 = 24;
 /// Largest difference (levels) between the two neighbours on opposite sides of a pixel in a level
 /// area. Noise mostly stays below it; the flank of a soft shadow, however even its rings, does not.
@@ -74,14 +74,14 @@ impl From<Lab> for Center {
 }
 
 /// `taken`: colours that are spoken for (they stand in for gradients) and need no entry.
-pub fn build(img: &Image, p: &Params, taken: &[Lab], ct: Cancel) -> Result<Palette, Cancelled> {
+pub fn build(img: &Image, edges: &[bool], p: &Params, taken: &[Lab], ct: Cancel) -> Result<Palette, Cancelled> {
     let cap = p.max_colors as usize;
     if p.exact_palette
         && let Some(exact) = try_exact(img, cap)
     {
         return Ok(Palette { centers: exact.into_iter().map(Center::from).collect(), to_solid: 1.0 });
     }
-    let (samples, flat) = collect_samples(img, p.exclude_edge_samples, ct)?;
+    let (samples, flat) = collect_samples(img, p.exclude_edge_samples.then_some(edges), ct)?;
     if samples.is_empty() {
         return Ok(Palette { centers: Vec::new(), to_solid: 1.0 });
     }
@@ -139,15 +139,17 @@ pub fn same_solid(a: &Center, b: &Center) -> bool {
 fn solid_colors(samples: &[Sample], ct: Cancel) -> Result<(Vec<Center>, bool), Cancelled> {
     let total: i64 = samples.iter().map(|s| s.weight).sum();
     let least = SOLID_MIN_SAMPLES.max((total as f64 * SOLID_SHARE) as i64);
+    // sorted by lightness, so only a narrow slice can be near a colour
+    let mut by_light: Vec<Sample> = samples.iter().filter(|s| s.level > 0).copied().collect();
+    by_light.sort_by(|a, b| a.color.l.total_cmp(&b.color.l).then(a.rgb.cmp(&b.rgb)));
+    let samples = &by_light;
+    let slice = |mid: &Lab, r: f32| samples.partition_point(|s| s.color.l < mid.l - r)..samples.partition_point(|s| s.color.l <= mid.l + r);
     let mut order: Vec<usize> = (0..samples.len()).collect();
-    order.sort_by_key(|&i| Reverse(samples[i].level));
+    order.sort_by_key(|&i| (Reverse(samples[i].level), samples[i].rgb));
     let mut taken = vec![false; samples.len()];
     let mut found: Vec<Solid> = Vec::new();
     let mut tried = 0;
     for &i in &order {
-        if samples[i].level == 0 {
-            break;
-        }
         if taken[i] {
             continue;
         }
@@ -161,9 +163,9 @@ fn solid_colors(samples: &[Sample], ct: Cancel) -> Result<(Vec<Center>, bool), C
         let mut core = Vec::new();
         let mut rgb = [0f64; 3];
         for _ in 0..2 {
-            let r2 = square(radius(mid));
+            let r = radius(mid);
             core.clear();
-            core.extend((0..samples.len()).filter(|&j| !taken[j] && samples[j].color.dist_sq(&mid) <= r2));
+            core.extend(slice(&mid, r).filter(|&j| !taken[j] && samples[j].color.dist_sq(&mid) <= square(r)));
             let mut n = 0f64;
             rgb = [0.0; 3];
             for s in core.iter().map(|&j| &samples[j]) {
@@ -181,14 +183,12 @@ fn solid_colors(samples: &[Sample], ct: Cancel) -> Result<(Vec<Center>, bool), C
         }
         let mass: i64 = core.iter().map(|&j| samples[j].level).sum();
         let (inner, outer) = (square(radius(mid)), square(SHELL * radius(mid)));
-        let shell: i64 = samples
-            .iter()
-            .enumerate()
-            .filter(|(j, s)| {
-                let d = s.color.dist_sq(&mid);
-                !taken[*j] && d > inner && d <= outer
+        let shell: i64 = slice(&mid, SHELL * radius(mid))
+            .filter(|&j| {
+                let d = samples[j].color.dist_sq(&mid);
+                !taken[j] && d > inner && d <= outer
             })
-            .map(|(_, s)| s.level)
+            .map(|j| samples[j].level)
             .sum();
         // tried once, whatever comes of it
         taken[i] = true;
@@ -256,52 +256,49 @@ fn try_exact(img: &Image, cap: usize) -> Option<Vec<Lab>> {
 
 /// Unique colours with how often they occur: collapses flat artwork to a handful of points. Also
 /// returns whether only flat pixels were counted.
-fn collect_samples(img: &Image, exclude_edges: bool, ct: Cancel) -> Result<(Vec<Sample>, bool), Cancelled> {
-    let (w, h) = (img.width, img.height);
+fn collect_samples(img: &Image, edges: Option<&[bool]>, ct: Cancel) -> Result<(Vec<Sample>, bool), Cancelled> {
+    let w = img.width;
     let px = &img.pixels;
-    let (mut opaque, mut flat) = (0i32, 0i32);
-    for y in 0..h {
-        ct.check()?;
-        for x in 0..w {
-            if px[(y * w + x) * 4 + 3] >= OPAQUE {
-                opaque += 1;
-                if exclude_edges && !is_edge(img, x, y) {
-                    flat += 1;
-                }
-            }
-        }
-    }
+    let opaque = |i: &usize| px[i * 4 + 3] >= OPAQUE;
+    let counts = par::map(img.height, ct, |y| {
+        let row = || (y * w..(y + 1) * w).filter(opaque);
+        (row().count(), edges.map_or(0, |e| row().filter(|&i| !e[i]).count()))
+    })?;
+    let (all, flat) = counts.iter().fold((0, 0), |a, c| (a.0 + c.0, a.1 + c.1));
     // if almost everything is gradient (photos), edge exclusion would starve the sampler
-    let flat_only = exclude_edges && flat >= opaque / 4;
-    let eligible = if flat_only { flat } else { opaque };
+    let edges = edges.filter(|_| flat >= all / 4);
+    let eligible = if edges.is_some() { flat } else { all };
     if eligible == 0 {
         return Ok((Vec::new(), false));
     }
     let stride = (eligible / TARGET_SAMPLES).max(1);
+    // every stride-th eligible pixel in reading order; each row knows how many came before it
+    let mut before = Vec::with_capacity(counts.len());
+    let mut n = 0;
+    for c in &counts {
+        before.push(n);
+        n += if edges.is_some() { c.1 } else { c.0 };
+    }
+    let picks = par::map(img.height, ct, |y| {
+        (y * w..(y + 1) * w)
+            .filter(opaque)
+            .filter(|&i| edges.is_none_or(|e| !e[i]))
+            .enumerate()
+            .filter(|(k, _)| (before[y] + k) % stride == 0)
+            .map(|(_, i)| (key(px, i * 4), is_level(img, i % w, y)))
+            .collect::<Vec<_>>()
+    })?;
     let mut at: HashMap<u32, usize> = HashMap::new();
     let mut histogram: Vec<Sample> = Vec::new(); // in first-seen order
-    let mut n = 0;
-    for y in 0..h {
-        ct.check()?;
-        for x in 0..w {
-            let i = (y * w + x) * 4;
-            if px[i + 3] < OPAQUE || (flat_only && is_edge(img, x, y)) {
-                continue;
-            }
-            n += 1;
-            if (n - 1) % stride != 0 {
-                continue;
-            }
-            let k = key(px, i);
-            let slot = *at.entry(k).or_insert_with(|| {
-                histogram.push(Sample { rgb: k, color: lab_of(k), weight: 0, level: 0 });
-                histogram.len() - 1
-            });
-            histogram[slot].weight += 1;
-            histogram[slot].level += is_level(img, x, y) as i64;
-        }
+    for (rgb, level) in picks.into_iter().flatten() {
+        let slot = *at.entry(rgb).or_insert_with(|| {
+            histogram.push(Sample { rgb, color: lab_of(rgb), weight: 0, level: 0 });
+            histogram.len() - 1
+        });
+        histogram[slot].weight += 1;
+        histogram[slot].level += level as i64;
     }
-    Ok((histogram, flat_only))
+    Ok((histogram, edges.is_some()))
 }
 
 /// Is the picture level here: no slope across the pixel, left to right or top to bottom?
@@ -313,15 +310,23 @@ fn is_level(img: &Image, x: usize, y: usize) -> bool {
     (x == 0 || x + 1 == w || even(i - 4, i + 4)) && (y == 0 || y + 1 == h || even(i - w * 4, i + w * 4))
 }
 
-/// Does the pixel differ clearly from one of its four neighbours?
-#[inline]
-pub fn is_edge(img: &Image, x: usize, y: usize) -> bool {
+/// Per pixel: does it differ clearly from one of its four neighbours?
+pub fn edge_mask(img: &Image, ct: Cancel) -> Result<Vec<bool>, Cancelled> {
     let (w, h) = (img.width, img.height);
     let px = &img.pixels;
-    let i = (y * w + x) * 4;
-    let differs = |j: usize| (0..3).any(|c| (px[j + c] as i32 - px[i + c] as i32).abs() > EDGE_CHANNEL_DELTA);
-    (x > 0 && differs(i - 4)) || (x + 1 < w && differs(i + 4)) || (y > 0 && differs(i - w * 4)) || (y + 1 < h && differs(i + w * 4))
+    let mut mask = vec![false; w * h];
+    par::rows(&mut mask, w, ct, |y, row| {
+        for (x, m) in row.iter_mut().enumerate() {
+            let i = (y * w + x) * 4;
+            let differs = |j: usize| (0..3).any(|c| (px[j + c] as i32 - px[i + c] as i32).abs() > EDGE_CHANNEL_DELTA);
+            *m = (x > 0 && differs(i - 4)) || (x + 1 < w && differs(i + 4)) || (y > 0 && differs(i - w * 4)) || (y + 1 < h && differs(i + w * 4));
+        }
+    })?;
+    Ok(mask)
 }
+
+/// Points one thread assigns at a time.
+const BLOCK: usize = 4096;
 
 fn kmeans(pts: &[Sample], k: usize, seed: i32, ct: Cancel) -> Result<(Vec<Lab>, Vec<i64>), Cancelled> {
     let mut rng = XorShift::new(seed);
@@ -362,20 +367,35 @@ fn kmeans(pts: &[Sample], k: usize, seed: i32, ct: Cancel) -> Result<(Vec<Lab>, 
         sums.fill([0.0; 3]);
         let mut far_idx = 0;
         let mut far_dist = -1f32;
-        for (i, p) in pts.iter().enumerate() {
-            let (best, bd) = nearest(&p.color, &centers);
-            if assign[i] != best {
-                assign[i] = best;
-                changed = true;
+        let blocks = par::map(pts.len().div_ceil(BLOCK), ct, |b| {
+            let part = b * BLOCK..pts.len().min((b + 1) * BLOCK);
+            let mut near = Vec::with_capacity(BLOCK);
+            let mut sum = vec![(0i64, [0f64; 3]); k];
+            for p in &pts[part] {
+                let (best, bd) = nearest(&p.color, &centers);
+                near.push((best, bd));
+                let wf = p.weight as f32;
+                let s = &mut sum[best];
+                s.0 += p.weight;
+                s.1 = [s.1[0] + (p.color.l * wf) as f64, s.1[1] + (p.color.a * wf) as f64, s.1[2] + (p.color.b * wf) as f64];
             }
-            let wf = p.weight as f32;
-            weights[best] += p.weight;
-            sums[best][0] += (p.color.l * wf) as f64;
-            sums[best][1] += (p.color.a * wf) as f64;
-            sums[best][2] += (p.color.b * wf) as f64;
-            if bd > far_dist {
-                far_dist = bd;
-                far_idx = i;
+            (near, sum)
+        })?;
+        for (b, (near, sum)) in blocks.into_iter().enumerate() {
+            for (j, (best, bd)) in near.into_iter().enumerate() {
+                let i = b * BLOCK + j;
+                changed |= assign[i] != best;
+                assign[i] = best;
+                if bd > far_dist {
+                    far_dist = bd;
+                    far_idx = i;
+                }
+            }
+            for (c, (n, s)) in sum.into_iter().enumerate() {
+                weights[c] += n;
+                for j in 0..3 {
+                    sums[c][j] += s[j];
+                }
             }
         }
         for c in 0..k {

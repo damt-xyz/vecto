@@ -10,7 +10,7 @@ use crate::color::Lab;
 use crate::document::PaletteEntry;
 use crate::image::{Image, Rgba};
 use crate::par::{self, Cancel, Cancelled};
-use crate::segmentation::{self, Regions};
+use crate::regions::{self, Regions};
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -112,7 +112,7 @@ struct Word {
 /// Finds the text rows, erases them from `labels` and appends their ink colours to `palette` (at
 /// most `max_colors` entries; beyond that the nearest existing colour is used).
 pub fn extract(img: &Image, labels: &mut [i32], palette: &mut Vec<PaletteEntry>, max_colors: i32, ct: Cancel) -> Result<Vec<TextPatch>, Cancelled> {
-    let seg = segmentation::components(labels, img.width, img.height);
+    let seg = regions::components(labels, img.width, img.height, ct)?;
     let mut owner = vec![0i32; labels.len()]; // mark id + 1
     let marks = find_marks(img, labels, palette, &seg, &mut owner, ct)?;
     // a palette colour only the letters' own fringes made up is a guess at their ink, not a colour
@@ -636,7 +636,7 @@ fn build(img: &Image, owner: &[i32], all: &[Mark], word: &Word, back: Rgba) -> T
             coverage.set(x, y, Rgba::opaque(v, v, v));
         }
     }
-    segmentation::absorb_small(&mut labels, fw, fh, (SCALE * SCALE) as i32, None, Cancel::never()).expect("never cancelled");
+    regions::absorb_small(&mut labels, fw, fh, (SCALE * SCALE) as i32, None, Cancel::never()).expect("never cancelled");
     TextPatch {
         anchor: all[word.marks[0]].pixels[0],
         x: x0,
