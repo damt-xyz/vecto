@@ -27,15 +27,18 @@ const SPAN_TOL: f64 = 0.3;
 /// More straight candidates than this keep their fill (bounded work).
 const MAX_MEMBERS: usize = 256;
 
-struct Line {
-    center: Vec2,
-    dir: Vec2,
-    lo: f64,
-    hi: f64,
-    width: f64,
-    admitted: bool,
-    a: Vec2,
-    b: Vec2,
+pub struct Line {
+    pub center: Vec2,
+    pub dir: Vec2,
+    /// Where the ink starts and ends along `dir`.
+    pub lo: f64,
+    pub hi: f64,
+    pub width: f64,
+    /// Long enough to become a stroke on its own.
+    pub admitted: bool,
+    /// Its ends, grown into the ink.
+    pub a: Vec2,
+    pub b: Vec2,
 }
 
 impl Line {
@@ -48,13 +51,13 @@ impl Line {
     }
 
     /// Two fragments of one drawn line.
-    fn same(&self, o: &Line) -> bool {
+    pub fn same(&self, o: &Line) -> bool {
         self.parallel(o)
             && (o.center - self.center).cross(self.dir).abs() <= math::max(self.width, o.width) / 2.0
             && self.overlap(o) >= 0.5 * math::min(self.span(), o.span())
     }
 
-    fn overlap(&self, o: &Line) -> f64 {
+    pub fn overlap(&self, o: &Line) -> f64 {
         let along = (o.center - self.center).dot(self.dir);
         // fitted directions can straddle +/-90 degrees
         let (lo, hi) = if self.dir.dot(o.dir) < 0.0 { (-o.hi, -o.lo) } else { (o.lo, o.hi) };

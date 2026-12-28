@@ -81,12 +81,17 @@ pub fn build(img: &Image, edges: &[bool], p: &Params, taken: &[Lab], ct: Cancel)
     {
         return Ok(Palette { centers: exact.into_iter().map(Center::from).collect(), to_solid: 1.0 });
     }
-    let (samples, flat) = collect_samples(img, p.exclude_edge_samples.then_some(edges), ct)?;
+    let (samples, busy) = collect_samples(img, p.exclude_edge_samples.then_some(edges), ct)?;
     if samples.is_empty() {
         return Ok(Palette { centers: Vec::new(), to_solid: 1.0 });
     }
-    let (mut solids, clean) = if flat { solid_colors(&samples, ct)? } else { (Vec::new(), false) };
-    let to_solid = if clean { TO_SOLID } else { TO_NOISY_SOLID };
+    let (mut solids, clean) = if busy { (Vec::new(), false) } else { solid_colors(&samples, ct)? };
+    let to_solid = match (p.exclude_edge_samples, clean) {
+        // the shades of soft edges are among the groups: they belong to the colours beside them
+        (false, _) => 1.0,
+        (_, true) => TO_SOLID,
+        (_, false) => TO_NOISY_SOLID,
+    };
     if !p.merge_clusters && solids.len() >= cap {
         // a fixed number of colours that is smaller than the picture's own: the best compromise
         solids.clear();
@@ -254,8 +259,9 @@ fn try_exact(img: &Image, cap: usize) -> Option<Vec<Lab>> {
     Some(order.into_iter().map(lab_of).collect())
 }
 
-/// Unique colours with how often they occur: collapses flat artwork to a handful of points. Also
-/// returns whether only flat pixels were counted.
+/// Unique colours with how often they occur: collapses flat artwork to a handful of points. With
+/// `edges`, pixels at edges are left out, unless the picture is busy, almost all edges: that is
+/// the second result.
 fn collect_samples(img: &Image, edges: Option<&[bool]>, ct: Cancel) -> Result<(Vec<Sample>, bool), Cancelled> {
     let w = img.width;
     let px = &img.pixels;
@@ -265,11 +271,12 @@ fn collect_samples(img: &Image, edges: Option<&[bool]>, ct: Cancel) -> Result<(V
         (row().count(), edges.map_or(0, |e| row().filter(|&i| !e[i]).count()))
     })?;
     let (all, flat) = counts.iter().fold((0, 0), |a, c| (a.0 + c.0, a.1 + c.1));
-    // if almost everything is gradient (photos), edge exclusion would starve the sampler
-    let edges = edges.filter(|_| flat >= all / 4);
+    // a photo would starve the sampler
+    let busy = edges.is_some() && flat < all / 4;
+    let edges = edges.filter(|_| !busy);
     let eligible = if edges.is_some() { flat } else { all };
     if eligible == 0 {
-        return Ok((Vec::new(), false));
+        return Ok((Vec::new(), busy));
     }
     let stride = (eligible / TARGET_SAMPLES).max(1);
     // every stride-th eligible pixel in reading order; each row knows how many came before it
@@ -298,7 +305,7 @@ fn collect_samples(img: &Image, edges: Option<&[bool]>, ct: Cancel) -> Result<(V
         histogram[slot].weight += 1;
         histogram[slot].level += level as i64;
     }
-    Ok((histogram, edges.is_some()))
+    Ok((histogram, busy))
 }
 
 /// Is the picture level here: no slope across the pixel, left to right or top to bottom?

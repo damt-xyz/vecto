@@ -46,78 +46,6 @@ public class LineArtTests
     }
 
     [Fact]
-    public void Sauvola_GradientLitPage_SeparatesInkFromPaper()
-    {
-        // Faint ink (90) under a strong 1.0 -> 0.45 illumination gradient: Sauvola classifies
-        // ink vs paper correctly across the page with a locally adapted threshold.
-        const int w = 160, h = 120;
-        var img = Make(w, h, (x, y) =>
-        {
-            double grad = 1.0 - 0.55 * x / (w - 1.0);
-            bool stroke = y is >= 30 and <= 32 && x is >= 20 and < 140;
-            byte v = (byte)Math.Round((stroke ? 90.0 : 250.0) * grad);
-            return new Rgba32(v, v, v, 255);
-        });
-        var ink = ScanPreprocess.InkMask(img);
-        Assert.True(ink[31 * w + 70], "stroke centre must be ink");
-        Assert.True(ink[30 * w + 70] && ink[32 * w + 70], "the whole 3-px stroke must be ink");
-        Assert.False(ink[100 * w + 10], "dark-corner paper must stay paper");
-        Assert.False(ink[100 * w + 150], "bright-corner paper must stay paper");
-        // no ink anywhere outside the stroke
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-                if (y is < 30 or > 32 || x is < 20 or >= 140)
-                    Assert.False(ink[y * w + x], $"stray ink at {x},{y}");
-    }
-
-    [Fact]
-    public void InkMask_BroadSolidBlackSquare_CenterAndEdgeStayInk()
-    {
-        // VEC-89: a solid black mark wider than the Sauvola window used to erase its own
-        // interior — every window fully inside the mark is uniformly black, so
-        // T = m·(1 + k·(δ/R − 1)) collapses to 0 and "0 < 0" is false. The interior must
-        // stay ink; the edge (mixed window) always was.
-        const int w = 96, h = 96;
-        var img = Make(w, h, (x, y) => x is >= 16 and < 80 && y is >= 16 and < 80 ? Black : White);
-        var ink = ScanPreprocess.InkMask(img);
-        Assert.True(ink[48 * w + 48], "solid centre must be ink");
-        Assert.True(ink[16 * w + 48] && ink[79 * w + 48], "left and right edges must be ink");
-        Assert.True(ink[48 * w + 16] && ink[48 * w + 79], "top and bottom edges must be ink");
-        int inkCount = 0;
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-            {
-                bool inside = x is >= 16 and < 80 && y is >= 16 and < 80;
-                if (inside) Assert.True(ink[y * w + x], $"solid pixel {x},{y} must be ink");
-                else Assert.False(ink[y * w + x], $"stray ink at {x},{y}");
-                if (ink[y * w + x]) inkCount++;
-            }
-        Assert.Equal(64 * 64, inkCount);
-    }
-
-    [Fact]
-    public void InkMask_AllBlackImage_IsAllInk()
-    {
-        // the degenerate boundary of VEC-89: with no paper anywhere Sauvola has no contrast
-        // to work with, and the whole canvas used to binarize to paper
-        var img = Make(40, 40, (_, _) => Black);
-        var ink = ScanPreprocess.InkMask(img);
-        for (int i = 0; i < ink.Length; i++)
-            Assert.True(ink[i], $"pixel {i % 40},{i / 40} must be ink");
-    }
-
-    [Fact]
-    public void InkMask_TransparentBlack_StaysPaper()
-    {
-        // control for VEC-89: transparent black is the void of a transparent input, not
-        // ink — the solid-ink preservation must not override the alpha rule
-        var img = Make(64, 64, (x, _) => x < 32 ? new Rgba32(0, 0, 0, 0) : White);
-        var ink = ScanPreprocess.InkMask(img);
-        for (int i = 0; i < ink.Length; i++)
-            Assert.False(ink[i], $"transparent black and white paper must both stay paper, got ink at {i % 64},{i / 64}");
-    }
-
-    [Fact]
     public void LineArt_SolidBlackSquare_RendersSolidBlackCentre()
     {
         // end-to-end VEC-89: through the real LineArt pipeline and rasterizer the solid
@@ -160,17 +88,6 @@ public class LineArtTests
                 int i = (y * w + x) * 4;
                 Assert.False(px[i + 3] >= 128 && px[i] < 128, $"ink rendered at {x},{y}");
             }
-    }
-
-    [Fact]
-    public void BridgeDiagonalContacts_45DegreeLine_BecomesOneComponent()
-    {
-        const int w = 64, h = 64;
-        var ink = new bool[w * h];
-        for (int i = 0; i <= 47; i++) ink[(8 + i) * w + (8 + i)] = true;
-        Assert.Equal(48, Components4(ink, w, h));   // 4-connectivity sees 48 isolated pixels
-        ScanPreprocess.BridgeDiagonalContacts(ink, w, h);
-        Assert.Equal(1, Components4(ink, w, h));
     }
 
     [Fact]

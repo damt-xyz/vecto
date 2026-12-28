@@ -163,7 +163,7 @@ internal static class NativeEngine
         int paletteMs = r.Int(), segmentMs = r.Int(), boundaryMs = r.Int(), fitMs = r.Int(), totalMs = r.Int();
         var p = new EffectiveParams
         {
-            Style = (ImageStyle)r.Int(), KMeansK = r.Int(), MinRegionArea = r.Int(), SmoothIterations = r.Int(), Seed = r.Int(),
+            Style = (ImageStyle)r.Int(), MaxColors = r.Int(), MinRegionArea = r.Int(), SmoothIterations = r.Int(), Seed = r.Int(),
             ExactPalette = r.Flag(), ExcludeEdgeSamples = r.Flag(), MergeClusters = r.Flag(), MedianPrefilter = r.Flag(),
             Noisy = r.Flag(), Textured = r.Flag(), CurveFitting = r.Flag(),
             MergeThreshold = r.Num(), NoiseShare = r.Num(), SmoothLambda = r.Num(), SmoothClamp = r.Num(),

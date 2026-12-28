@@ -19,6 +19,8 @@ mod junctions;
 mod local;
 mod sides;
 mod skeleton;
+#[cfg(test)]
+mod tests;
 mod text;
 mod walk;
 

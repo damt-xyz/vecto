@@ -130,7 +130,10 @@ public static class SampleGen
             byte v = (byte)Math.Clamp(Math.Round(lum[i] + NextGaussian() * 3.0), 0, 255);
             scan.SetPixel(i % w, i / w, new Rgba32(v, v, v, 255));
         }
-        return (scan, ScanPreprocess.MaskToImage(ink, w, h));
+        var mask = new RasterImage(w, h);
+        for (int i = 0; i < ink.Length; i++)
+            mask.SetPixel(i % w, i / w, ink[i] ? new Rgba32(0, 0, 0, 255) : new Rgba32(255, 255, 255, 255));
+        return (scan, mask);
     }
 
     /// <summary>

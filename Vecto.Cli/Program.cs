@@ -382,7 +382,7 @@ internal static class Program
         var d = res.Diagnostics;
         var p = d.Params;
         Console.WriteLine(FormattableString.Invariant(
-            $"  style={p.Style} exactPalette={p.ExactPalette} k={p.KMeansK} merge={(p.MergeClusters ? p.MergeThreshold : 0):0.###} minArea={p.MinRegionArea}"));
+            $"  style={p.Style} exactPalette={p.ExactPalette} k={p.MaxColors} merge={(p.MergeClusters ? p.MergeThreshold : 0):0.###} minArea={p.MinRegionArea}"));
         Console.WriteLine(FormattableString.Invariant(
             $"  fitTol={Math.Sqrt(p.FitToleranceSq):0.##}px corner={p.CornerThresholdDeg}deg clamp={p.SmoothClamp}px noise={p.NoiseShare:F4} noisy={(p.Noisy ? "true" : "false")} textured={(p.Textured ? "true" : "false")}"));
         Console.WriteLine(FormattableString.Invariant(

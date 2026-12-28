@@ -37,13 +37,6 @@ public sealed class TraceOptions
     /// <summary>Polygon-mode simplification tolerance; negative → derive from Detail, 0 → exact lattice polygons.</summary>
     public double PolygonEpsilon { get; set; } = -1;
     public int Seed { get; set; } = 1;
-
-    internal TraceOptions WithoutGradients()
-    {
-        var copy = (TraceOptions)MemberwiseClone();
-        copy.Gradients = false;
-        return copy;
-    }
 }
 
 /// <summary>Every tuning constant the pipeline actually runs with, resolved from options + image stats.</summary>
@@ -52,7 +45,7 @@ public sealed class EffectiveParams
     public ImageStyle Style;
     public bool ExactPalette;
     public bool ExcludeEdgeSamples;
-    public int KMeansK;
+    public int MaxColors;             // upper bound on the palette (automatic), or its size
     public bool MergeClusters;
     public double MergeThreshold;     // Oklab distance (black↔white ≈ 1.0)
     public int MinRegionArea;         // px; smaller regions are absorbed into a neighbor

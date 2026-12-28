@@ -552,18 +552,26 @@ fn compact_palette(canvas: &Canvas, labels: &mut [i32], fixed: &[Option<PaletteE
     Ok(entries)
 }
 
+/// With no more colours than this a picture has hard edges, unless they turn out to be soft.
+const FEW_COLORS: usize = 64;
+
+/// Most colours a picture may have to be taken as it is, colour by colour. With more, some of them
+/// are soft edges or noise.
+const EXACT_COLORS: i32 = 16;
+
 fn resolve(o: &Options, img: &Image) -> Params {
     // Auto never selects line art: it is a deliberate mode for scans, and a census of colours is
     // meaningless on a noisy scan
     let unique = if o.style == Style::LineArt { 0 } else { count_unique_opaque(img, 1025) };
+    let soft = unique <= FEW_COLORS && matches!(o.style, Style::Auto | Style::Crisp) && has_soft_edges(img);
     let style = match o.style {
-        Style::Auto if unique <= 64 => Style::Crisp,
+        Style::Auto if unique <= FEW_COLORS && !soft => Style::Crisp,
         Style::Auto => Style::Blended,
         s => s,
     };
     let cap = (if o.palette_mode == PaletteMode::FixedCount { o.color_count } else { o.max_colors }).clamp(1, 64);
     // line art traces a two-colour raster, so its palette is exact by construction
-    let exact = style == Style::LineArt || (style == Style::Crisp && unique as i32 <= cap);
+    let exact = style == Style::LineArt || (style == Style::Crisp && !soft && unique as i32 <= cap.min(EXACT_COLORS));
     let min_area = match style {
         Style::Photo => (24, 12, 6),
         Style::Crisp => (10, 5, 2),
@@ -579,7 +587,7 @@ fn resolve(o: &Options, img: &Image) -> Params {
     Params {
         style,
         exact_palette: exact,
-        exclude_edge_samples: matches!(style, Style::Blended | Style::Photo),
+        exclude_edge_samples: soft || matches!(style, Style::Blended | Style::Photo),
         max_colors: cap,
         merge_clusters: o.palette_mode == PaletteMode::Auto && !exact,
         merge_threshold: if style == Style::Photo { 0.03 } else { 0.055 },
@@ -603,6 +611,52 @@ fn resolve(o: &Options, img: &Image) -> Params {
         textured: false,
         noise_share: 0.0,
     }
+}
+
+/// Does the picture have anti-aliased edges? Its shades there are mixtures of the two colours on
+/// either side, so they lie exactly on the line between them, and there are several per pair of
+/// colours. The in-between tones of pixel art are chosen by hand and miss that line.
+fn has_soft_edges(img: &Image) -> bool {
+    /// Largest distance (levels) of a mixture from the line: rounding.
+    const OFF_LINE: f32 = 1.5;
+    /// Smallest step (levels) between the two colours that can show several mixtures.
+    const MIN_STEP: i32 = 24;
+    const MIN_SHADES: usize = 3;
+    let (w, h) = (img.width as i32, img.height as i32);
+    let at = |x: i32, y: i32| {
+        let p = &img.pixels[(y * w + x) as usize * 4..];
+        [p[0] as i32, p[1] as i32, p[2] as i32, p[3] as i32]
+    };
+    let is_mixture = |c: [i32; 4], a: [i32; 4], b: [i32; 4]| {
+        let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        if u.iter().all(|v| v.abs() < MIN_STEP) || c == a || c == b || [a, b, c].iter().any(|p| p[3] < 255) {
+            return false;
+        }
+        let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let dot = |p: [i32; 3], q: [i32; 3]| (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) as f32;
+        let t = dot(v, u) / dot(u, u);
+        t > 0.02 && t < 0.98 && (0..3).all(|k| (v[k] as f32 - t * u[k] as f32).abs() <= OFF_LINE)
+    };
+    let mut shades: HashMap<([i32; 4], [i32; 4]), HashSet<[i32; 4]>> = HashMap::new();
+    for y in 1..h - 1 {
+        for x in 1..w - 1 {
+            let c = at(x, y);
+            if c == at(x - 1, y) && c == at(x, y - 1) {
+                continue; // inside a flat area
+            }
+            for (dx, dy) in [(1, 0), (0, 1), (1, 1), (1, -1)] {
+                let (a, b) = (at(x - dx, y - dy), at(x + dx, y + dy));
+                if is_mixture(c, a, b) {
+                    let found = shades.entry((a.min(b), a.max(b))).or_default();
+                    found.insert(c);
+                    if found.len() >= MIN_SHADES {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
 }
 
 fn count_unique_opaque(img: &Image, cap: usize) -> usize {

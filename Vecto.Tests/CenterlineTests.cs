@@ -792,25 +792,10 @@ public class CenterlineTests
     }
 
     [Fact]
-    public void AutoStyle_ByteIdentical_RegardlessOfCenterlineStage()
+    public void AutoStyleNeverEmitsStrokes()
     {
-        // VEC-52 may only touch the LineArt centerline path: Auto output must be
-        // byte-identical with the stage on or off, and contain no stroked path
         var img = Make(64, 64, (x, y) => y is >= 30 and <= 32 && x is >= 8 and <= 55);
-        string withStage;
-        try
-        {
-            Centerline.Enabled = false;
-            string withoutStage = SvgWriter.Write(Tracer.Trace(img, new TraceOptions { Style = ImageStyle.Auto }).Document);
-            Centerline.Enabled = true;
-            withStage = SvgWriter.Write(Tracer.Trace(img, new TraceOptions { Style = ImageStyle.Auto }).Document);
-            Assert.Equal(withoutStage, withStage);
-        }
-        finally
-        {
-            Centerline.Enabled = true;
-        }
-        Assert.DoesNotContain("fill=\"none\"", withStage);
+        Assert.DoesNotContain("fill=\"none\"", SvgWriter.Write(Tracer.Trace(img, new TraceOptions()).Document));
     }
 
     // ---- VEC-52d: angle rationalization (round-angle grid + parallel relationships) ----

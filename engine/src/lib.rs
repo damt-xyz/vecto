@@ -31,4 +31,7 @@ pub use document::{Document, Trace};
 pub use image::{Image, Rgba};
 pub use options::Options;
 pub use par::{Cancel, Cancelled};
-pub use tracer::trace;
+pub use tracer::{STAGES, trace};
+
+#[cfg(test)]
+mod tests;

@@ -46,7 +46,7 @@ fn luminance(src: &Image) -> Vec<u8> {
 /// Sauvola thresholding via integral images: a pixel is ink when its luminance is below
 /// `m * (1 + k * (d / R - 1))` with the mean and deviation over the local window. Local statistics
 /// make it immune to the uneven lighting that defeats any global threshold.
-fn ink_mask(src: &Image, ct: Cancel) -> Result<Vec<bool>, Cancelled> {
+pub fn ink_mask(src: &Image, ct: Cancel) -> Result<Vec<bool>, Cancelled> {
     let (w, h) = (src.width, src.height);
     let lum = luminance(src);
     // integral images of the values and their squares, with a zero row and column in front
@@ -83,7 +83,7 @@ fn ink_mask(src: &Image, ct: Cancel) -> Result<Vec<bool>, Cancelled> {
 /// becomes ink (the one with more ink neighbours, the first on a tie). Without this, 4-connected
 /// labelling splits a 1-px diagonal stroke into runs that small-region absorption then deletes.
 /// Bridges are collected from a snapshot, so the pass does not depend on order.
-fn bridge_diagonal_contacts(ink: &mut [bool], w: usize, h: usize) {
+pub fn bridge_diagonal_contacts(ink: &mut [bool], w: usize, h: usize) {
     let neighbours = |p: usize| {
         let (x, y) = (p % w, p / w);
         (x > 0 && ink[p - 1]) as u8 + (x < w - 1 && ink[p + 1]) as u8 + (y > 0 && ink[p - w]) as u8 + (y < h - 1 && ink[p + w]) as u8
