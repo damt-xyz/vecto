@@ -1,9 +1,40 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+
+  <!-- The tracing engine is a Rust library (engine/). Building this project builds it with cargo and
+       puts it next to the program. To use a library built elsewhere (another platform), pass
+       -p:EnginePath=<file>; nothing is compiled then. -->
+  <PropertyGroup>
+    <EngineDir>$(MSBuildThisFileDirectory)..\engine\</EngineDir>
+    <EngineFile>libvecto_engine.so</EngineFile>
+    <EngineFile Condition="$([MSBuild]::IsOSPlatform('OSX'))">libvecto_engine.dylib</EngineFile>
+    <EngineFile Condition="$([MSBuild]::IsOSPlatform('Windows'))">vecto_engine.dll</EngineFile>
+    <BuildEngine Condition="'$(EnginePath)' == ''">true</BuildEngine>
+    <EnginePath Condition="'$(EnginePath)' == ''">$(EngineDir)target\release\$(EngineFile)</EnginePath>
+    <CargoHome>$(CARGO_HOME)</CargoHome>
+    <CargoHome Condition="'$(CargoHome)' == ''">$([System.Environment]::GetFolderPath(SpecialFolder.UserProfile))\.cargo</CargoHome>
+    <Cargo>cargo</Cargo>
+    <Cargo Condition="Exists('$(CargoHome)\bin\cargo.exe')">"$(CargoHome)\bin\cargo.exe"</Cargo>
+    <Cargo Condition="Exists('$(CargoHome)/bin/cargo')">"$(CargoHome)/bin/cargo"</Cargo>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EngineSource Include="$(EngineDir)src\**\*.rs;$(EngineDir)Cargo.toml;$(EngineDir)Cargo.lock" />
+    <None Include="$(EnginePath)" Link="$([System.IO.Path]::GetFileName('$(EnginePath)'))" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <Target Name="BuildEngine" Condition="'$(BuildEngine)' == 'true'" BeforeTargets="BeforeBuild;GetCopyToOutputDirectoryItems" Inputs="@(EngineSource)" Outputs="$(EnginePath)">
+    <Exec Command="$(Cargo) build --release --locked --lib" WorkingDirectory="$(EngineDir)" StandardOutputImportance="low" ContinueOnError="true">
+      <Output TaskParameter="ExitCode" PropertyName="CargoExitCode" />
+    </Exec>
+    <Error Condition="'$(CargoExitCode)' != '0'" Text="The tracing engine did not build. It needs Rust 1.88 or newer: https://rustup.rs" />
+    <!-- cargo leaves the file alone when nothing changed -->
+    <Touch Files="$(EnginePath)" />
+  </Target>
 
 </Project>

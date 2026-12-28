@@ -65,7 +65,10 @@ public sealed class TraceResult
 /// </summary>
 public static class Tracer
 {
-    public static TraceResult Trace(RasterImage image, TraceOptions options, CancellationToken ct = default, Action<string, double>? progress = null)
+    public static TraceResult Trace(RasterImage image, TraceOptions options, CancellationToken ct = default, Action<string, double>? progress = null) =>
+        Centerline.Enabled ? NativeEngine.Trace(image, options, ct, progress) : TraceManaged(image, options, ct, progress);
+
+    internal static TraceResult TraceManaged(RasterImage image, TraceOptions options, CancellationToken ct = default, Action<string, double>? progress = null)
     {
         var total = Stopwatch.StartNew();
         var p = Resolve(options, image);
@@ -102,7 +105,7 @@ public static class Tracer
         p.Textured = preShare >= NoiseEstimate.TexturedShare;
         // a photo with a few smooth patches stays a photo: gradients there would be patchwork
         if (p.Textured && fades != null && fades.Share < 0.5)
-            return Trace(image, options.WithoutGradients(), ct, progress);
+            return TraceManaged(image, options.WithoutGradients(), ct, progress);
         if (!p.ExactPalette && !p.Textured)
         {
             var pre = preShare < NoiseEstimate.NoisyShare ? (int[])labels.Clone() : null;

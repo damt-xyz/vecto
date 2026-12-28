@@ -27,6 +27,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Instant;
 
+/// The stages, in order.
+pub const STAGES: [&str; 6] = ["palette", "segmentation", "centerline", "boundaries", "curves", "emit"];
+
 /// Called with the name of the stage that starts and the share of the work done.
 pub type Progress<'a> = &'a (dyn Fn(&str, f64) + Sync);
 

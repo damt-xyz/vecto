@@ -8,6 +8,7 @@ pub mod color;
 mod corner;
 pub mod document;
 mod fades;
+pub mod ffi;
 pub mod geometry;
 pub mod gradient;
 pub mod image;
