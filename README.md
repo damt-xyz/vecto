@@ -101,9 +101,9 @@ Throughout, a real person steers the work and decides what is released.
 
 ## License
 
-Licensed under the [Apache License, Version 2.0](LICENSE); see [NOTICE](NOTICE). Versions up to and including v0.4.3 were
+Licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`); see [NOTICE](NOTICE). Versions up to and including v0.4.3 were
 released under the MIT License and stay MIT. The tracing engine (`Vecto.Core`) has no dependencies; the command-line
 tool uses SixLabors.ImageSharp to read images (see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
 
 Copyright © 2026 [damt.xyz](https://damt.xyz) and contributors. The license covers the code. It doesn't cover the Vecto and damt.xyz
-names and logos (Apache-2.0, section 6), so forks should use their own.
+names and logos, so forks should use their own.

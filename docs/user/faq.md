@@ -4,7 +4,7 @@
 
 The Microsoft Store version is a one-time purchase after a 15-day free trial, with no subscription and no ads. It is
 signed, updates itself and supports development. The GitHub downloads and source builds are free and open source
-under Apache-2.0.
+under AGPL-3.0.
 
 ## Is my artwork uploaded anywhere?
 

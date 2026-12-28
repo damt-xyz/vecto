@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Licence: AGPL-3.0.** The development branch now carries the same licence as `main` (it still said
+  Apache 2.0). Versions up to 0.4.3 stay MIT.
 - **Handoff notes for developers** added in `docs/ai/`. No change to the app.
 - **Small text comes out readable.** Letters up to about 28 px high used to break into fragments, and pale
   captions could vanish, in JPEGs and in clean PNGs. Vecto now finds rows of small text on a flat background and
@@ -133,8 +135,8 @@
 ## v0.4.4 — 2026-10-15
 
 New app icon, friendlier tips, pastel colours kept, and a new licence: Vecto is AGPL-3.0 from this version
-(0.4.3 and earlier stay MIT), with commercial licences available. (Update, December 2026: Vecto is now licensed under
-Apache 2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE).)
+(0.4.3 and earlier stay MIT), with commercial licences available. (Update, December 2026: the source was under
+Apache 2.0 from 2 to 13 December and is AGPL-3.0 again; see [LICENSE](LICENSE) and [NOTICE](NOTICE).)
 
 - **Licence: AGPL-3.0 from this version.** Vecto stays open source; anyone who ships it, or runs it as a
   service, must share their source code. Companies that want Vecto in a closed product can buy a commercial
