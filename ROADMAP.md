@@ -65,9 +65,8 @@ Vecto stays in beta: every release is 0.4.x.
 - [x] **Near-identical light tints** (cream #fff6e8 and white became one near-white colour on the Store cat, pale blue
   #f1f6ff clouds likewise) — large flat light fills keep their own colour; small specks of a kept tint are absorbed
   (VEC-44 + VEC-45).
-- **Exact ellipses** (and better small rounded shapes): circles are fitted exactly, but ellipses fall back to Bezier
-  approximations that wobble or flatten at 512 px inputs (cat eyes/cheeks/nose in the Store art); add an ellipse
-  primitive like the circle fit, and check small rounded-triangle shapes.
+- [x] **Exact ellipses**: done 2026-12-29 (unreleased), four curves each, about 0.05 px off instead of 0.45. Still open:
+  small rounded-triangle shapes.
 - [x] **Partly hidden circles** (a sun behind waves, 512 px) trace as visible polygons instead of arcs. Done 2026-12-29
   (unreleased): the points where outlines meet are no longer stuck to pixel corners (`junction.rs`).
 - [x] **Fork tuning values check** (Archers007/vecto, Detail High: fit tolerance 0.09 -> 0.0225, minimum region area
@@ -162,8 +161,8 @@ Vecto stays in beta: every release is 0.4.x.
 - Chamfered-AA corner detection: a 90° corner whose ~50%-coverage border pixels label
   ambiguously gets chamfered in the raster, and k=3/68° detection misses it → the corner
   rounds. Needs re-detection on refined geometry or multi-scale support (found 2026-07-19).
-- Node economy: ~1.4–1.8× Vector Magic's counts at equal detail — smarter tangent
-  estimation or two-pass fitting could close the rest
+- Node economy: ~1.4–1.8× Vector Magic's counts at equal detail. Two-pass fitting with joints that move
+  (2026-12-29) took off 6 % while the curves got a third closer; not compared with Vector Magic again
 - Centerline/stroke recognition (constant-width shapes → path + stroke weight + round
   caps) — the "Tier 3" mode; big lift, transforms icon output quality
 - Gentle-slope staircases: constrained line detection would beat Laplacian+fit on

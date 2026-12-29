@@ -2,6 +2,7 @@
 //! same public door the app uses.
 
 use crate::color::Lab;
+use crate::geometry::Cubic;
 use crate::image::{Image, Rgba};
 use crate::math;
 use crate::options::Options;
@@ -435,6 +436,55 @@ fn outlines_run_on_to_where_they_meet() {
             assert!(miss < 0.6, "the outlines meet {miss:.2} px off at {x:.1}, {y:.1}");
         }
     }
+}
+
+/// A soft-edged shape on a light page; `inside` answers for a point.
+fn shape(w: usize, h: usize, inside: impl Fn(f64, f64) -> bool) -> Image {
+    let (ink, page) = ([40.0, 60.0, 120.0], [250.0, 246.0, 238.0]);
+    picture(w, h, |x, y| {
+        let hit = (0..64).filter(|k| inside(x as f64 + (k % 8) as f64 / 8.0 + 0.0625, y as f64 + (k / 8) as f64 / 8.0 + 0.0625));
+        let t = hit.count() as f64 / 64.0;
+        let mix = |c: usize| (page[c] + (ink[c] - page[c]) * t).round() as u8;
+        Rgba::opaque(mix(0), mix(1), mix(2))
+    })
+}
+
+fn outline_of_the_shape(img: &Image) -> Vec<Cubic> {
+    let t = run(img);
+    let dark = t.document.regions.iter().find(|r| t.document.palette[r.palette_index].color.r < 100).expect("the shape");
+    dark.loops[0].clone()
+}
+
+#[test]
+fn an_ellipse_is_four_curves() {
+    for (a, b, turn) in [(48.0, 30.0, 0.5), (20.0, 14.0, 0.0), (35.0, 33.0, 2.0)] {
+        let (cx, cy) = (71.3, 68.6);
+        let at = |x: f64, y: f64| {
+            let (s, c) = (math::sin(turn), math::cos(turn));
+            let (u, v) = ((x - cx) * c + (y - cy) * s, (y - cy) * c - (x - cx) * s);
+            ((u / a) * (u / a) + (v / b) * (v / b)).sqrt()
+        };
+        let curves = outline_of_the_shape(&shape(140, 140, |x, y| at(x, y) < 1.0));
+        assert_eq!(curves.len(), 4);
+        for c in &curves {
+            for i in 0..=8 {
+                let p = c.eval(i as f64 / 8.0);
+                assert!((at(p.x, p.y) - 1.0).abs() * b < 0.2, "{p:?} is off");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_flat_curve_is_no_straight_line_and_a_straight_side_no_curve() {
+    // the upper side sinks by 1.5 px in the middle over 120 px, the others are straight, one of them sloping
+    let curves = outline_of_the_shape(&shape(160, 100, |x, y| {
+        let t = (x - 20.0) / 120.0;
+        t > 0.0 && t < 1.0 && y > 20.3 + 6.0 * t * (1.0 - t) && y < 80.0 - 7.0 * t
+    }));
+    let straight: Vec<f64> = curves.iter().filter(|c| c.is_line()).map(|c| (c.p3 - c.p0).length()).collect();
+    assert!(curves.len() <= 5, "{} segments", curves.len());
+    assert_eq!(straight.iter().filter(|&&l| l > 40.0).count(), 3, "{straight:?}");
 }
 
 // -------------------------------------------------------------------------------- whole traces

@@ -303,7 +303,7 @@ fn fit_primitives(mut pts: Vec<Vec2>, closed: bool, corners: &[i32], width: f64,
     pins.dedup();
     // no corner, or a ring with one: a single hypothesis for the whole chain
     if pins.len() < 2 {
-        return bezier::fit_chain(&pts, closed, &[], tol_sq);
+        return bezier::fit_stroke(&pts, closed, tol_sq);
     }
     let at = |i: i32| pts[(if closed { wrap(i, n) } else { i }) as usize];
     let mut segs = Vec::new();
@@ -316,7 +316,7 @@ fn fit_primitives(mut pts: Vec<Vec2>, closed: bool, corners: &[i32], width: f64,
         } else if let Some((from, to)) = straight_line(&run, tol) {
             segs.push(Cubic::line(from, to));
         } else {
-            segs.extend(bezier::fit_chain(&run, false, &[], tol_sq));
+            segs.extend(bezier::fit_stroke(&run, false, tol_sq));
         }
     }
     segs

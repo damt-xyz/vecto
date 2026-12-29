@@ -639,7 +639,8 @@ fn resolve(o: &Options, img: &Image) -> Params {
         subpixel_max_shift: if soft || matches!(style, Style::Crisp | Style::LineArt) { HARD_EDGE_SHIFT } else { 0.75 },
         corner_relocate_max_shift: 1.5,
         angle_snap_deg: 1.0,
-        fit_tolerance_sq: by_detail((1.0, 0.25, 0.09)),
+        // strokes are measured in whole pixels of ink, not by soft edges: no use in being stricter there
+        fit_tolerance_sq: by_detail(if style == Style::LineArt { (1.0, 0.25, 0.09) } else { (1.0, 0.16, 0.05) }),
         polygon_epsilon: if o.polygon_epsilon >= 0.0 { o.polygon_epsilon } else { by_detail((1.6, 0.8, 0.4)) },
         curve_fitting: o.curve_fitting,
         seed: o.seed,

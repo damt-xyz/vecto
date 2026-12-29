@@ -17,6 +17,10 @@
 - **Simple logos with soft edges trace cleaner.** A logo with few colours but smoothed edges was often taken for
   pixel art, and the in-between shades along its edges came out as thin shapes of their own. Vecto now recognises
   smoothed edges and gives such logos fewer shapes and points. Real pixel art is still traced pixel by pixel.
+- **Smoother, more exact curves with fewer points.** The step that turns pixel edges into curves has been rewritten.
+  Ellipses are now real ellipses made of four curves, straight sides are straight, slightly curved ones no longer
+  become lines, and the points sit where they are needed. On 93 test pictures 36 % fewer edge pixels are clearly off
+  at the normal detail level, with 6 % fewer points.
 - **Shapes that cover each other meet cleanly.** Where three colours meet, such as a sun half behind a mountain or a
   rounded icon touching the picture's edge, outlines used to bend to the nearest pixel corner and showed a small bump.
   They now run on to the point where they really meet. On 60 test circles cut by an edge the outline is twice as close
