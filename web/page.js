@@ -1,6 +1,6 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
-const STAGES = ['Finding the colours', 'Finding the shapes', 'Finding the shapes', 'Drawing the outlines', 'Smoothing the curves', 'Finishing'];
+const STAGES = ['Finding the colors', 'Finding the shapes', 'Finding the shapes', 'Drawing the outlines', 'Smoothing the curves', 'Finishing'];
 const MAX_PIXELS = 40e6;
 
 // ------------------------------------------------------------------------------------- engine
