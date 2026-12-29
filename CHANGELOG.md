@@ -17,10 +17,11 @@
 - **Simple logos with soft edges trace cleaner.** A logo with few colours but smoothed edges was often taken for
   pixel art, and the in-between shades along its edges came out as thin shapes of their own. Vecto now recognises
   smoothed edges and gives such logos fewer shapes and points. Real pixel art is still traced pixel by pixel.
-- **A new, much faster engine.** The part of Vecto that turns pixels into shapes has been rewritten in Rust. Before
-  anything was improved, it gave exactly the same drawing as the old engine in all 473 test traces. On a 16-core PC
-  a 1600 x 900 banner now traces in about 0.4 instead of 1.2 seconds, and a 12-megapixel picture in 1.7 instead of
-  7.7 seconds. The app and the command line look and work as before.
+- **A new engine, faster with large pictures.** The part of Vecto that turns pixels into shapes has been rewritten in Rust. Before
+  anything was improved, it gave exactly the same drawing as the old engine in all 473 test traces. Compared with
+  0.4.4 on a 16-core PC, a 12-megapixel picture takes about 1.7 instead of 4.1 seconds. Small pictures take about as
+  long as before, some a few hundredths of a second longer, because Vecto now also looks for gradients, small text and
+  thin lines. The app and the command line look and work as before.
 - **Too little memory is a message now, not a crash.** When the computer runs out of memory while a picture is being
   traced, the trace stops and Vecto tells you so. The app and everything open in it stay as they are. Pictures
   larger than Vecto can hold (about 23,000 x 23,000 pixels) are refused with a clear message too.

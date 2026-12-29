@@ -18,7 +18,9 @@
    gradients in SVG and PDF. Still open: soft shadows, conic and layered gradients, gradient letters in JPEGs.
 
 3. ~~**Truer colours**~~ — **done 2026-12-28** (unreleased): colours that fill an area come out exactly.
-4. ~~**A Rust engine**~~ — **done 2026-12-28** (unreleased, owner decision): `engine/`, four to six times faster.
+4. ~~**A Rust engine**~~ — **done 2026-12-28** (unreleased, owner decision): `engine/`. Four to six times
+   faster than the C# engine with the same features; against 0.4.4, which had fewer, about 1.2 times on a typical
+   test picture and 2.5 times at 12 megapixels.
 
 **CAD / line-art work is on the back burner**: it has used a lot of effort for a long time without a clear
 result for users. Do not schedule further CAD engine or CAD tooling work unless the owner asks. What is already

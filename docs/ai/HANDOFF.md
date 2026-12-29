@@ -18,7 +18,9 @@ Current state for the next person or AI agent.
 ## What changed for users (all unreleased, see CHANGELOG)
 
 Colours come out as they are in the picture, up to 32 of them on automatic; thin lines no longer vanish; logos with
-smoothed edges get fewer shapes; tracing is roughly four to six times faster; small text and gradients from the open pull
+smoothed edges get fewer shapes; large pictures trace two to three times faster than in
+0.4.4, small ones about as fast (the often quoted 7.7 s for 12 megapixels was the C# engine of `feat/gradient-fills`,
+not a release); small text and gradients from the open pull
 requests. A slow PDF no longer replaces a newer picture, and `vecto render` / `vecto bench` refuse to write over their
 input.
 
