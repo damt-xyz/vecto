@@ -17,6 +17,12 @@
 - **Simple logos with soft edges trace cleaner.** A logo with few colours but smoothed edges was often taken for
   pixel art, and the in-between shades along its edges came out as thin shapes of their own. Vecto now recognises
   smoothed edges and gives such logos fewer shapes and points. Real pixel art is still traced pixel by pixel.
+- **Shapes that cover each other meet cleanly.** Where three colours meet, such as a sun half behind a mountain or a
+  rounded icon touching the picture's edge, outlines used to bend to the nearest pixel corner and showed a small bump.
+  They now run on to the point where they really meet. On 60 test circles cut by an edge the outline is twice as close
+  to the true circle, with fewer points.
+- **Holes in letters on a gradient** show the gradient instead of a flat patch, so the inside of an "o" keeps a smooth
+  outline.
 - **A new, much faster engine.** The part of Vecto that turns pixels into shapes has been rewritten in Rust. Before
   anything was improved, it gave exactly the same drawing as the old engine in all 473 test traces. On a 16-core PC
   a 1600 x 900 banner now traces in about 0.4 instead of 1.2 seconds, and a 12-megapixel picture in 1.7 instead of

@@ -407,6 +407,36 @@ fn the_holes_of_letters_on_a_gradient_show_the_gradient() {
     assert_eq!(t.document.palette.len(), 2, "{:?}", t.document.palette);
 }
 
+#[test]
+fn outlines_run_on_to_where_they_meet() {
+    // discs partly behind a slope: three regions meet off the pixel corners
+    let (sky, sun, hill) = (Rgba::opaque(255, 184, 107), Rgba::opaque(255, 243, 214), Rgba::opaque(75, 42, 110));
+    for (cx, cy, r, turn, off) in [(100.3, 92.7, 41.0, 1.9, 12.0), (91.6, 104.2, 27.5, 5.0, -7.0), (104.8, 99.1, 55.0, 0.4, 20.0)] {
+        let (nx, ny) = (math::cos(turn), math::sin(turn));
+        let img = picture(200, 200, |x, y| {
+            let mut sum = [0u32; 3];
+            for k in 0..64 {
+                let (u, v) = (x as f64 + (k % 8) as f64 / 8.0 + 0.0625 - cx, y as f64 + (k / 8) as f64 / 8.0 + 0.0625 - cy);
+                let c = if u * nx + v * ny > off { hill } else if u * u + v * v < r * r { sun } else { sky };
+                for (s, c) in sum.iter_mut().zip([c.r, c.g, c.b]) {
+                    *s += c as u32;
+                }
+            }
+            Rgba::opaque(((sum[0] + 32) / 64) as u8, ((sum[1] + 32) / 64) as u8, ((sum[2] + 32) / 64) as u8)
+        });
+        let t = run(&img);
+        let disc = t.document.regions.iter().find(|p| t.document.palette[p.palette_index].color == sun).expect("the disc");
+        let outline = &disc.loops[0];
+        assert!(outline.len() <= 6, "{} segments", outline.len());
+        let half = (r * r - off * off).sqrt();
+        for side in [half, -half] {
+            let (x, y) = (cx + nx * off - ny * side, cy + ny * off + nx * side);
+            let miss = outline.iter().map(|c| math::min((c.p0.x - x).abs() + (c.p0.y - y).abs(), 99.0)).fold(99.0, math::min);
+            assert!(miss < 0.6, "the outlines meet {miss:.2} px off at {x:.1}, {y:.1}");
+        }
+    }
+}
+
 // -------------------------------------------------------------------------------- whole traces
 
 #[test]

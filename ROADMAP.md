@@ -68,8 +68,8 @@ Vecto stays in beta: every release is 0.4.x.
 - **Exact ellipses** (and better small rounded shapes): circles are fitted exactly, but ellipses fall back to Bezier
   approximations that wobble or flatten at 512 px inputs (cat eyes/cheeks/nose in the Store art); add an ellipse
   primitive like the circle fit, and check small rounded-triangle shapes.
-- **Partly hidden circles** (a sun behind waves, 512 px) trace as visible polygons instead of arcs — the circle fit
-  must also cover open arcs between junctions.
+- [x] **Partly hidden circles** (a sun behind waves, 512 px) trace as visible polygons instead of arcs. Done 2026-12-29
+  (unreleased): the points where outlines meet are no longer stuck to pixel corners (`junction.rs`).
 - [x] **Fork tuning values check** (Archers007/vecto, Detail High: fit tolerance 0.09 -> 0.0225, minimum region area
   3 -> 2). Measured 2026-10-15 at Detail High: wrong pixels drop (main clean 0.38% -> 0.20%, realistic 1.41% -> 1.23%)
   but nodes grow +22% to +83% (main jpeg 240 -> 384, realistic 1482 -> 2203, Mona Lisa 84k -> 154k) and
@@ -158,8 +158,7 @@ Vecto stays in beta: every release is 0.4.x.
   fitter: straight edges → single lines, circles/caps → exact arcs; band test enforces it)
 - ~~Sub-pixel **corner** relocation + angle snapping~~ **done 2026-07-19** (flank-line
   intersection with exact 45°-multiple snap; bench meanΔE −1…−7%, >0.1 tail −4…−10%).
-  **Junction relocation remains** — chain endpoints still pin to the lattice; needs a
-  consistent multi-chain solve (all chains meeting at the junction must agree).
+  ~~Junction relocation remains~~ **done 2026-12-29** (`junction.rs`, all chains of a junction solved together).
 - Chamfered-AA corner detection: a 90° corner whose ~50%-coverage border pixels label
   ambiguously gets chamfered in the raster, and k=3/68° detection misses it → the corner
   rounds. Needs re-detection on refined geometry or multi-scale support (found 2026-07-19).
