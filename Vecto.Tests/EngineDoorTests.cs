@@ -9,7 +9,7 @@ public class EngineDoorTests
     [Fact]
     public void AMissingOrForeignEngine_IsExplained()
     {
-        Assert.Null(NativeEngine.ProblemWith(() => 1));
+        Assert.Null(NativeEngine.ProblemWith(() => 2));
         Assert.Contains("missing", NativeEngine.ProblemWith(() => throw new DllNotFoundException("x")));
         Assert.Contains("does not belong to this version", NativeEngine.ProblemWith(() => 99));
         foreach (Exception e in new Exception[] { new BadImageFormatException(), new EntryPointNotFoundException() })

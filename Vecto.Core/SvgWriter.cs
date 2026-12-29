@@ -41,7 +41,11 @@ public static class SvgWriter
               .Append(c.G.ToString("x2", CultureInfo.InvariantCulture))
               .Append(c.B.ToString("x2", CultureInfo.InvariantCulture))
               .Append("\" stroke-width=\"").Append(F(stroke.Width))
-              .Append("\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"1.00\" d=\"");
+              .Append("\" stroke-linecap=\"round\" stroke-linejoin=\"round\"");
+            if (stroke.Dash.Length > 0)
+                sb.Append(" stroke-dasharray=\"").AppendJoin(' ', stroke.Dash.Select(F))
+                  .Append("\" stroke-dashoffset=\"").Append(F(stroke.DashOffset)).Append('"');
+            sb.Append(" opacity=\"1.00\" d=\"");
             AppendStroke(sb, stroke);
             sb.Append("\" />\n");
         }

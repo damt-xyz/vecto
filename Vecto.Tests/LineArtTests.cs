@@ -142,16 +142,16 @@ public class LineArtTests
         var blended = SampleGen.Blended();
         var transparent = SampleGen.Transparent();
         AssertCounts(ImageStyle.Auto, crisp, 4, 50);
-        AssertCounts(ImageStyle.Auto, blended, 4, 58);
+        AssertCounts(ImageStyle.Auto, blended, 4, 50);
         AssertCounts(ImageStyle.Auto, transparent, 3, 33);
         AssertCounts(ImageStyle.Crisp, crisp, 4, 50);
-        AssertCounts(ImageStyle.Crisp, blended, 4, 58);
+        AssertCounts(ImageStyle.Crisp, blended, 4, 50);
         AssertCounts(ImageStyle.Crisp, transparent, 3, 33);
         AssertCounts(ImageStyle.Blended, crisp, 4, 50);
-        AssertCounts(ImageStyle.Blended, blended, 4, 58);
+        AssertCounts(ImageStyle.Blended, blended, 4, 50);
         AssertCounts(ImageStyle.Blended, transparent, 3, 33);
-        AssertCounts(ImageStyle.Photo, crisp, 4, 66);
-        AssertCounts(ImageStyle.Photo, blended, 4, 58);
+        AssertCounts(ImageStyle.Photo, crisp, 4, 50);
+        AssertCounts(ImageStyle.Photo, blended, 4, 50);
         AssertCounts(ImageStyle.Photo, transparent, 3, 33);
 
         // Auto must keep resolving to Crisp/Blended, never to LineArt

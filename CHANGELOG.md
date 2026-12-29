@@ -9,6 +9,17 @@
   The start page has four pictures to try. Light and dark, following Windows until you choose. The view of the colour
   areas ("Segmentation") is gone; pointing at a colour shows the same.
 - **Vecto notices line drawings.** Open a plan or a technical drawing, and it offers the right setting with one click.
+- **Technical drawings come out as real lines.** In the style "Line art", Vecto now measures lines, arcs and circles
+  directly in the grey scan instead of in a black-and-white copy, where thin hatching broke into crumbs. Every line of
+  a hatched area is one line with two points, also in dense cross-hatching; a circle with a centre line through it is
+  one exact circle; ends meet exactly where the lines meet. On six test drawings with 714 known lines, arcs and
+  circles, clean and as scans, 99 % are found instead of 58 %, and 98 % instead of 29 % come out as one clean stroke.
+  Uneven light and a slightly crooked page are fine. Large pages full of text take longer than before: about 3 to 5
+  seconds for 10 megapixels.
+- **Dashed and dash-dot lines are one line with a pattern**, in SVG, PDF and DXF (as a CAD line type), instead of
+  dozens of small pieces.
+- **Lettering and arrowheads in drawings keep their shape.** Small text is outlined from the grey values, so it stays
+  readable, and it is told from the drawing more reliably.
 - **Colours are much closer to the original.** Vecto used to group similar colours and draw the average of each
   group, so cream lettering could turn peach, a grey label navy, and two different dark panels become one. A colour
   that really fills an area is now drawn exactly as it is in the picture, light or dark, in clean files and in
@@ -24,6 +35,19 @@
 - **Simple logos with soft edges trace cleaner.** A logo with few colours but smoothed edges was often taken for
   pixel art, and the in-between shades along its edges came out as thin shapes of their own. Vecto now recognises
   smoothed edges and gives such logos fewer shapes and points. Real pixel art is still traced pixel by pixel.
+- **Smoother, more exact curves with fewer points.** The step that turns pixel edges into curves has been rewritten.
+  Ellipses are now real ellipses made of four curves, straight sides are straight, slightly curved ones no longer
+  become lines, and the points sit where they are needed. On 93 test pictures 41 % fewer edge pixels are clearly off
+  at the normal detail level, and a typical picture needs 7 % fewer points.
+- **Shapes that cover each other meet cleanly.** Where three colours meet, such as a sun half behind a mountain or a
+  rounded icon touching the picture's edge, outlines used to bend to the nearest pixel corner and showed a small bump.
+  They now run on to the point where they really meet. On 60 test circles cut by an edge the outline is twice as close
+  to the true circle, with fewer points.
+- **A dark outline stays in one colour** when a gradient behind it happens to have nearly the same shade; it used to
+  switch between the two and get bumps. Colours that differ only a little from a large one, such as a grey label beside
+  dark blue, are found more reliably.
+- **Holes in letters on a gradient** show the gradient instead of a flat patch, so the inside of an "o" keeps a smooth
+  outline.
 - **A new engine, faster with large pictures.** The part of Vecto that turns pixels into shapes has been rewritten in Rust. Before
   anything was improved, it gave exactly the same drawing as the old engine in all 473 test traces. Compared with
   0.4.4 on a 16-core PC, a 12-megapixel picture takes about 1.7 instead of 4.1 seconds. Small pictures take about as

@@ -40,8 +40,12 @@ public static class PdfWriter
             content.Append(C(c.R)).Append(' ').Append(C(c.G)).Append(' ').Append(C(c.B)).Append(" RG\n");
             content.Append(stroke.Width.ToString("0.00", CultureInfo.InvariantCulture)).Append(" w\n");
             content.Append("1 J\n1 j\n");
+            bool dashed = stroke.Dash.Length > 0;
+            if (dashed)
+                content.Append('[').AppendJoin(' ', stroke.Dash.Select(D)).Append("] ").Append(D(stroke.DashOffset)).Append(" d\n");
             AppendStroke(content, stroke, doc.Height);
             content.Append("S\n");
+            if (dashed) content.Append("[] 0 d\n");
         }
 
         var stream = Compress(Encoding.Latin1.GetBytes(content.ToString()));
@@ -148,6 +152,8 @@ public static class PdfWriter
         }
         if (stroke.Closed) sb.Append("h\n");
     }
+
+    static string D(double v) => v.ToString("0.00", CultureInfo.InvariantCulture);
 
     static void P(StringBuilder sb, double x, double y)
     {

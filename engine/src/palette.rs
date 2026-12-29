@@ -97,14 +97,27 @@ pub fn build(img: &Image, edges: &[bool], p: &Params, taken: &[Lab], ct: Cancel)
         solids.clear();
     }
     solids.truncate(cap);
+    // a shade that a solid colour takes in anyway must not use up a group: the groups are few, and a
+    // colour that gets none is lost
+    let taken_in = if p.merge_clusters { (p.merge_threshold * to_solid) as f32 } else { 0.0 };
     let rest: Vec<Sample> =
-        samples.iter().filter(|s| !solids.iter().any(|c| c.lab.dist_sq(&s.color) <= square(radius(c.lab)))).copied().collect();
+        samples.iter().filter(|s| !solids.iter().any(|c| c.lab.dist_sq(&s.color) <= square(radius(c.lab).max(taken_in)))).copied().collect();
     let groups = if p.merge_clusters { (cap - solids.len()).min(MAX_GROUPS) } else { cap - solids.len() };
     let k = groups.min(rest.len());
     let (groups, weights) = if k == 0 { (Vec::new(), Vec::new()) } else { kmeans(&rest, k, p.seed, ct)? };
     let mut centers = solids;
     if p.merge_clusters {
-        merge_close(&mut centers, groups, &weights, p.merge_threshold, to_solid);
+        let mut level = vec![0i64; groups.len()];
+        for s in &rest {
+            level[nearest(&s.color, &groups).0] += s.level;
+        }
+        // a few pixels that fill no area of their own are the noise and the soft edges of the solid
+        // colours; in a grainy picture nothing is level, but there are many of each shade
+        let few = GROUP_SHARE * samples.iter().map(|s| s.weight).sum::<i64>() as f64;
+        let fringe = |level: i64, weight: i64| (level as f64) < LEVEL_GROUP * weight as f64 && (weight as f64) < few;
+        let reach = |(&level, &weight): (&i64, &i64)| if fringe(level, weight) { 1.0 } else { to_solid };
+        let reach: Vec<f64> = level.iter().zip(&weights).map(reach).collect();
+        merge_close(&mut centers, groups, &weights, &reach, p.merge_threshold);
     } else {
         centers.extend(groups.into_iter().map(Center::from));
     }
@@ -619,20 +632,26 @@ pub fn nearest(lab: &Lab, centers: &[Lab]) -> (usize, f32) {
 /// a compressed one the shades around a solid colour are its own noise.
 const TO_SOLID: f64 = 0.65;
 const TO_NOISY_SOLID: f64 = 0.8;
+/// Share of level pixels from which a group counts as a colour that fills areas.
+const LEVEL_GROUP: f64 = 0.15;
+/// Share of all flat pixels from which it counts as one whether they are level or not.
+const GROUP_SHARE: f64 = 0.004;
 
 /// Unites the closest colours until all are at least `threshold` apart (Oklab), and appends what is
 /// left of the groups to the solid colours. A solid colour never moves and never disappears.
-fn merge_close(centers: &mut Vec<Center>, groups: Vec<Lab>, counts: &[i64], threshold: f64, to_solid: f64) {
+/// `reach`: how much of the threshold counts between each group and a solid colour.
+fn merge_close(centers: &mut Vec<Center>, groups: Vec<Lab>, counts: &[i64], reach: &[f64], threshold: f64) {
     let solids = centers.len();
     let mut weights: Vec<f64> = vec![0.0; solids];
     weights.extend(counts.iter().map(|&c| c.max(1) as f64));
+    let mut reach = [vec![1.0; solids], reach.to_vec()].concat();
     centers.extend(groups.into_iter().map(Center::from));
     loop {
         let mut best = f64::MAX;
         let (mut bi, mut bj) = (0, 0);
         for i in 0..centers.len() {
             for j in solids.max(i + 1)..centers.len() {
-                let reach = if i < solids { to_solid } else { 1.0 };
+                let reach = if i < solids { reach[j] } else { 1.0 };
                 let d = centers[i].lab.dist_sq(&centers[j].lab) as f64 / (reach * reach);
                 if d < best {
                     (best, bi, bj) = (d, i, j);
@@ -652,6 +671,7 @@ fn merge_close(centers: &mut Vec<Center>, groups: Vec<Lab>, counts: &[i64], thre
         }
         centers.remove(bj);
         weights.remove(bj);
+        reach.remove(bj);
     }
 }
 

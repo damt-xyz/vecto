@@ -1,5 +1,6 @@
 //! What a trace returns.
 
+use crate::centerline::dashes::Dash;
 use crate::geometry::Cubic;
 use crate::gradient::Gradient;
 use crate::image::Rgba;
@@ -32,6 +33,8 @@ pub struct StrokePath {
     pub width: f64,
     pub closed: bool,
     pub segments: Vec<Cubic>,
+    /// Dashed: the pattern for a pen with round ends.
+    pub dash: Option<Dash>,
 }
 
 #[derive(Clone, Debug)]

@@ -103,6 +103,7 @@ pub fn recover(arc: &Arc, chains: &[Run], owned: &mut [bool], id: i32, s: &Sheet
                     let Some(side) = f.measure(&far, origin) else { continue };
                     if !conflicting(&side, &accepted, arc, chains, owned, s) {
                         strokes.push(StrokePath {
+                            dash: None,
                             palette_index: ink,
                             width: side.width,
                             closed: false,
