@@ -384,6 +384,29 @@ fn a_fade_to_black_or_white_stays_one_gradient() {
     }
 }
 
+#[test]
+fn the_holes_of_letters_on_a_gradient_show_the_gradient() {
+    // thick rings: their holes touch nothing of the gradient around them
+    let img = picture(500, 300, |x, y| {
+        let t = x as f64 / 500.0 * 0.4 + y as f64 / 300.0 * 0.6;
+        let back = [20.0 - 10.0 * t, 60.0 - 30.0 * t, 150.0 - 60.0 * t];
+        let ring = (0..16).filter(|k| {
+            let (u, v) = (x as f64 + (k % 4) as f64 / 4.0 + 0.125, y as f64 + (k / 4) as f64 / 4.0 + 0.125);
+            let du = (u - 25.0) % 110.0 - 55.0;
+            (25.0..465.0).contains(&u) && du * du + (v - 150.0) * (v - 150.0) < 1600.0 && du * du + (v - 150.0) * (v - 150.0) / 1.69 > 64.0
+        });
+        let c = ring.count() as f64 / 16.0;
+        let mix = |b: f64, l: f64| (b + (l - b) * c).round() as u8;
+        Rgba::opaque(mix(back[0], 244.0), mix(back[1], 246.0), mix(back[2], 251.0))
+    });
+    let t = run(&img);
+    for x in [80, 190, 300, 410] {
+        let e = &t.document.palette[t.labels[150 * 500 + x] as usize];
+        assert!(e.gradient.is_some(), "the hole at {x} is flat {:?}", e.color);
+    }
+    assert_eq!(t.document.palette.len(), 2, "{:?}", t.document.palette);
+}
+
 // -------------------------------------------------------------------------------- whole traces
 
 #[test]

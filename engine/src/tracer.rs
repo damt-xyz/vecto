@@ -105,7 +105,7 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     let speck_cap = (opaque / 4).max(1);
     let min_area = p.min_region_area.min(speck_cap);
     if let Some(f) = &fades {
-        f.absorb_near(source, &mut labels, flat_colors as i32, p.merge_threshold, ct)?;
+        f.absorb_near(source, &mut labels, &centers, flat_colors as i32, p.merge_threshold, ct)?;
     }
     // in a photo neighbouring shades are alike by nature: specks joining their likes would grow
     // into webs instead of disappearing
