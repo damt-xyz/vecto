@@ -105,8 +105,8 @@ Vecto stays in beta: every release is 0.4.x.
 
 ## Phase 4 — VM-fashion UX
 - Wizard flow: fully-automatic vs basic (image type → detail → colors) vs advanced
-- Palette editor: merge/pick/lock colors, custom palette (engine: PaletteMode.FixedColors)
-- Background removal (flood from borders + color similarity, like VM 1.13)
+- ~~Palette editor: merge/pick colors~~ **done 2026-12-29** (`Recolor.cs`, `ColorPanel`). Open: tracing with a given palette
+- ~~Background removal~~ **done 2026-12-29** (on the drawing, not the picture; `Recolor.WithoutBackground`)
 - ~~Wireframe/nodes view (third right-pane mode)~~ **done 2026-07-19**
 - ~~Batch mode in CLI (`vecto trace *.png --out-dir`)~~ **done 2026-07-19**
 

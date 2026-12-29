@@ -51,7 +51,7 @@ cross-platform app is planned.
 
 ## What is planned?
 
-A palette editor and tracing wizard, background removal, batch mode in the app, EPS export and segmentation editing
+Batch mode in the app, EPS export and segmentation editing
 tools. The next release adds PDF input and output, DXF export for CAD and a line-art mode with centerline strokes;
 see the [command line](command-line.md) and the [roadmap](../../ROADMAP.md).
 

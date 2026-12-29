@@ -30,7 +30,7 @@ public sealed class PictureView : FrameworkElement
     double _zoom = 1, _x, _y, _split = 0.5;
     bool _peek, _marking, _fitted = true;
     Point? _pan;
-    bool _splitting;
+    bool _splitting, _moved;
 
     public PictureView()
     {
@@ -48,6 +48,8 @@ public sealed class PictureView : FrameworkElement
 
     /// <summary>Zoom, position or divider changed.</summary>
     public event Action? Changed;
+    /// <summary>A click on the drawing, in picture coordinates.</summary>
+    public event Action<Point>? Picked;
 
     public double Zoom => _zoom;
     /// <summary>Where the divider is, from 0 (left) to 1.</summary>
@@ -217,11 +219,7 @@ public sealed class PictureView : FrameworkElement
         base.OnMouseDown(e);
         if (_source == null || e.ChangedButton is not (MouseButton.Left or MouseButton.Middle)) return;
         Focus();
-        if (e.ClickCount == 2 && e.ChangedButton == MouseButton.Left && !OnDivider(e.GetPosition(this)))
-        {
-            Fit();
-            return;
-        }
+        _moved = e.ChangedButton != MouseButton.Left;
         _splitting = e.ChangedButton == MouseButton.Left && OnDivider(e.GetPosition(this));
         _pan = e.GetPosition(this);
         CaptureMouse();
@@ -239,6 +237,9 @@ public sealed class PictureView : FrameworkElement
             Split = p.X / Math.Max(1, ActualWidth);
             return;
         }
+        // a hand is never quite still while it clicks
+        if (!_moved && (p - from).Length < 4) return;
+        _moved = true;
         (_x, _y) = (_x + p.X - from.X, _y + p.Y - from.Y);
         _pan = p;
         _fitted = false;
@@ -248,7 +249,9 @@ public sealed class PictureView : FrameworkElement
     protected override void OnMouseUp(MouseButtonEventArgs e)
     {
         base.OnMouseUp(e);
+        bool click = _pan != null && !_splitting && !_moved;
         ReleaseMouseCapture();
+        if (click && InDrawing(e.GetPosition(this)) is { } at) Picked?.Invoke(at);
     }
 
     protected override void OnLostMouseCapture(MouseEventArgs e)
@@ -256,6 +259,14 @@ public sealed class PictureView : FrameworkElement
         base.OnLostMouseCapture(e);
         _pan = null;
         _splitting = false;
+    }
+
+    /// <summary>The place in the picture under a point of the window, if the drawing is shown there.</summary>
+    internal Point? InDrawing(Point p)
+    {
+        if (_source == null || _picture == null || !_right.Clip.FillContains(p)) return null;
+        var at = _placeRight.Inverse.Transform(p);
+        return at.X >= 0 && at.Y >= 0 && at.X < _source.PixelWidth && at.Y < _source.PixelHeight ? at : null;
     }
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
@@ -291,7 +302,9 @@ public sealed class PictureView : FrameworkElement
             }));
         }
         (int, int) near = (130, 80), far = (270, 80), beside = (330, 80);
+        string Hits(params (int X, int Y)[] points) => string.Concat(points.Select(p => view.InDrawing(new Point(p.X, p.Y)) is { } at ? $"{at.X:0},{at.Y:0};" : "no;"));
         var seen = new List<string> { At(near, far, beside) };
+        var hits = new List<string> { Hits((130, 80), (200, 150), (330, 80)) };   // beside the divider, on the middle, off the picture
         view.Split = 0.9;
         seen.Add(At(near, far, beside));
         view.Mode = ViewMode.Result;
@@ -301,10 +314,12 @@ public sealed class PictureView : FrameworkElement
         view.Peek = false;
         view.Mode = ViewMode.SideBySide;
         seen.Add(At((100, 150), (300, 150)));
+        hits.Add(Hits((100, 150), (300, 150)));
         view.Mode = ViewMode.Compare;
         view.Split = 0.5;
         view.ZoomBy(3);
         seen.Add(At(near, far, beside));
+        if (string.Join(' ', hits) != "no;50,50;no; no;50,50;") throw new InvalidOperationException("picture view, clicks: " + string.Join(' ', hits));
         if (string.Join(' ', seen) != "rb- rr- bb- rr- rb rbb") throw new InvalidOperationException("picture view: " + string.Join(' ', seen));
     }
 }
