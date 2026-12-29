@@ -25,7 +25,7 @@ result for users. Do not schedule further CAD engine or CAD tooling work unless 
 on `dev` stays; nothing is removed.
 
 ## Next version (v0.4.5) — MUST
-- **First-launch onboarding** (owner requirement 2026-10-15, same for Laydown and Eqho). A short, skippable
+- [x] **First-launch onboarding** — done 2026-12-29, unreleased (`WelcomePanel`) (owner requirement 2026-10-15, same for Laydown and Eqho). A short, skippable
   welcome on the very first start, plain language a first-time user understands:
   1. What Vecto does: picture in, clean SVG out — best for logos, icons and flat illustrations.
   2. How to start: drop, paste (Ctrl+V) or open a picture.

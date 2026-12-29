@@ -32,6 +32,7 @@ public partial class App : Application
         var window = new MainWindow();
         window.Show();
         if (file != null) window.TryLoad(file);
+        else window.GreetIfNew();
         one.Listen(picture => Dispatcher.Invoke(() =>
         {
             if (!window.IsLoaded) return false;   // closing: the new start opens its own window
@@ -66,6 +67,7 @@ public partial class App : Application
             RenderingSmoke.Run();
             ExportSmoke.Run();
             OneWindowSmoke.Run();
+            WelcomePanel.Smoke();
             Shutdown(0);
         }
         catch (Exception ex)
