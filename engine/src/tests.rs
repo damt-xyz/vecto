@@ -438,6 +438,36 @@ fn outlines_run_on_to_where_they_meet() {
     }
 }
 
+#[test]
+fn a_sun_between_the_sky_and_a_mountain_loses_no_pixel() {
+    // near the points where all three meet, the sun was taken for sky: it is no blend of sky and mountain
+    let (sun, hill) = (Rgba::opaque(255, 243, 214), Rgba::opaque(75, 42, 110));
+    let img = picture(300, 240, |x, y| {
+        let mut sum = [0.0; 3];
+        for k in 0..16 {
+            let (u, v) = (x as f64 + (k % 4) as f64 / 4.0 + 0.125, y as f64 + (k / 4) as f64 / 4.0 + 0.125);
+            let t = v / 240.0;
+            let c = if v > 60.0 + 0.95 * u - 40.0 {
+                [75.0, 42.0, 110.0]
+            } else if (u - 170.0) * (u - 170.0) + (v - 130.0) * (v - 130.0) < 3600.0 {
+                [255.0, 243.0, 214.0]
+            } else {
+                [228.0 + 27.0 * t, 87.0 + 97.0 * t, 122.0 - 15.0 * t]
+            };
+            sum = std::array::from_fn(|i| sum[i] + c[i] / 16.0);
+        }
+        Rgba::opaque(sum[0].round() as u8, sum[1].round() as u8, sum[2].round() as u8)
+    });
+    let t = run(&img);
+    assert!(t.document.palette.iter().any(|e| e.gradient.is_some()));
+    for (i, &l) in t.labels.iter().enumerate() {
+        let c = img.get(i % 300, i / 300);
+        if c == sun || c == hill {
+            assert_eq!(t.document.palette[l as usize].color, c, "at {}, {}", i % 300, i / 300);
+        }
+    }
+}
+
 /// A soft-edged shape on a light page; `inside` answers for a point.
 fn shape(w: usize, h: usize, inside: impl Fn(f64, f64) -> bool) -> Image {
     let (ink, page) = ([40.0, 60.0, 120.0], [250.0, 246.0, 238.0]);

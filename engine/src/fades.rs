@@ -1633,8 +1633,9 @@ fn flatten(img: &Image, gradients: Vec<Arc<Gradient>>, owner: &[u8], ct: Cancel)
         }
     }
 
-    // what lies on the other side of each rim pixel: another gradient, or the nearby pixel that
-    // differs most from this one
+    // What lies on the other side of each rim pixel: another gradient, or the nearby pixel that differs
+    // most from this one. Where a third area begins, a sun between the sky and a mountain, that can be
+    // the wrong neighbour: then it is the third colour that explains the pixel.
     enum Other {
         Fade(usize),
         Pixel(usize),
@@ -1655,6 +1656,37 @@ fn flatten(img: &Image, gradients: Vec<Arc<Gradient>>, owner: &[u8], ct: Cancel)
                 let e = error(px, j, gradient, w);
                 if e > most {
                     (most, best) = (e, j);
+                }
+            }
+        }
+        /// A blend this good (levels) is not questioned.
+        const EXPLAINED: f64 = 10.0;
+        /// A colour this far from every blend of the gradient and the first neighbour is a third one,
+        /// and no ringing.
+        const THIRD: f64 = 28.0;
+        /// It fills an area, if only nine pixels, within this many levels. What JPEG smears over an
+        /// edge does not.
+        const EVEN: f64 = 6.0;
+        let fills_area = |j: usize| {
+            let (x, y) = (j % w, j / w);
+            let f = pixel(px, j);
+            x > 0 && y > 0 && x + 1 < w && y + 1 < h && (y - 1..=y + 1).all(|yy| (x - 1..=x + 1).all(|xx| largest(sub(pixel(px, yy * w + xx), f)) <= EVEN))
+        };
+        let (v, c) = (pixel(px, i), gradient.color_at(x as f64 + 0.5, y as f64 + 0.5));
+        let first = pixel(px, best);
+        let off = off_blend(v, c, first);
+        if off > EXPLAINED {
+            most = 0.0;
+            for yy in y.saturating_sub(RIM_SEARCH)..=(y + RIM_SEARCH).min(h - 1) {
+                for xx in x.saturating_sub(RIM_SEARCH)..=(x + RIM_SEARCH).min(w - 1) {
+                    let j = yy * w + xx;
+                    if owner[j] == me || px[j * 4 + 3] < OPAQUE {
+                        continue;
+                    }
+                    let (e, f) = (error(px, j, gradient, w), pixel(px, j));
+                    if e > most && off_blend(f, c, first) >= THIRD && 3.0 * off_blend(v, c, f) <= off && fills_area(j) {
+                        (most, best) = (e, j);
+                    }
                 }
             }
         }
@@ -1731,6 +1763,14 @@ fn flatten(img: &Image, gradients: Vec<Arc<Gradient>>, owner: &[u8], ct: Cancel)
         }
     }
     Ok((fades, rim, flat))
+}
+
+/// How far (levels, largest channel) a colour is from every blend of two others.
+fn off_blend(v: Rgb, a: Rgb, b: Rgb) -> f64 {
+    let (u, d) = (sub(b, a), sub(v, a));
+    let uu = u[0] * u[0] + u[1] * u[1] + u[2] * u[2];
+    let t = if uu < 1.0 { 0.0 } else { ((d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / uu).clamp(0.0, 1.0) };
+    largest(std::array::from_fn(|k| d[k] - t * u[k]))
 }
 
 fn mean_color(px: &[u8], owner: &[u8], id: u8) -> Rgba {
