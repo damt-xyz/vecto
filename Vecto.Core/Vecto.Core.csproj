@@ -23,6 +23,13 @@
     <Cargo Condition="Exists('$(CargoHome)/bin/cargo')">"$(CargoHome)/bin/cargo"</Cargo>
   </PropertyGroup>
 
+  <!-- EngineDoorTests reads the messages for a missing or foreign library -->
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>Vecto.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
   <ItemGroup>
     <EngineSource Include="$(EngineDir)src\**\*.rs;$(EngineDir)Cargo.toml;$(EngineDir)Cargo.lock" />
     <None Include="$(EnginePath)" Link="$([System.IO.Path]::GetFileName('$(EnginePath)'))" CopyToOutputDirectory="PreserveNewest" Visible="false" />

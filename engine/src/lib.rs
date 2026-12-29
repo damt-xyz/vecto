@@ -13,6 +13,7 @@ pub mod geometry;
 pub mod gradient;
 pub mod image;
 mod math;
+mod memory;
 mod netsort;
 mod noise;
 pub mod number;
@@ -30,7 +31,7 @@ mod tracer;
 pub use document::{Document, Trace};
 pub use image::{Image, Rgba};
 pub use options::Options;
-pub use par::{Cancel, Cancelled};
+pub use par::{Cancel, Halt};
 pub use tracer::{STAGES, trace};
 
 #[cfg(test)]

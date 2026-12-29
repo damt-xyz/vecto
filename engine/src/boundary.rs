@@ -3,7 +3,8 @@
 //! which structurally rules out gaps and overlaps.
 
 use crate::geometry::{Cubic, Vec2, v2};
-use crate::par::{Cancel, Cancelled};
+use crate::memory;
+use crate::par::{self, Cancel, Halt};
 use std::collections::{HashMap, HashSet};
 
 /// A maximal boundary polyline separating exactly two regions of the label map.
@@ -50,7 +51,7 @@ struct Tracer<'a> {
     v_visited: Vec<bool>,
 }
 
-pub fn trace(region: &[i32], w: usize, h: usize, region_count: usize, ct: Cancel) -> Result<Graph, Cancelled> {
+pub fn trace(region: &[i32], w: usize, h: usize, region_count: usize, ct: Cancel) -> Result<Graph, Halt> {
     let mut t = Tracer {
         region,
         w: w as i32,
@@ -58,7 +59,12 @@ pub fn trace(region: &[i32], w: usize, h: usize, region_count: usize, ct: Cancel
         h_visited: vec![false; (h + 1) * w],
         v_visited: vec![false; h * (w + 1)],
     };
-    let mut chains = Vec::new();
+    // Counted first: noise has millions of chains, and a list that doubles while it grows would take
+    // three times the memory. An open chain has two ends at junctions, a cycle a region inside.
+    let ends = par::map(h + 1, ct, |y| (0..=t.w).map(|x| t.degree(x, y as i32)).filter(|&d| d >= 3).sum::<usize>())?;
+    let most = ends.iter().sum::<usize>() / 2 + region_count;
+    memory::need(most * (size_of::<Chain>() + 8 * size_of::<Vec2>()) + region_count * size_of::<Vec<Vec<ChainUse>>>())?;
+    let mut chains = Vec::with_capacity(most);
     // open chains start and end at junction points (3+ regions meet)
     for y in 0..=t.h {
         ct.check()?;

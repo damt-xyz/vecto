@@ -14,10 +14,11 @@ use crate::geometry::{Cubic, Vec2, v2};
 use crate::gradient::Gradient;
 use crate::image::{Image, Rgba};
 use crate::math;
+use crate::memory::{self, Running};
 use crate::noise;
 use crate::options::{Detail, Options, PaletteMode, Params, Style};
 use crate::palette::{self, Palette};
-use crate::par::{self, Cancel, Cancelled};
+use crate::par::{self, Cancel, Halt};
 use crate::preprocess;
 use crate::scan;
 use crate::regions::{self, Regions};
@@ -32,11 +33,16 @@ use std::time::Instant;
 /// The stages, in order.
 pub const STAGES: [&str; 6] = ["palette", "segmentation", "centerline", "boundaries", "curves", "emit"];
 
+/// What a picture without much detail needs at least, per pixel.
+const PIXEL_BYTES: usize = 20;
+
 /// Called with the name of the stage that starts and the share of the work done.
 pub type Progress<'a> = &'a (dyn Fn(&str, f64) + Sync);
 
-pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Progress>) -> Result<Trace, Cancelled> {
+pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Progress>) -> Result<Trace, Halt> {
     let total = Instant::now();
+    let _running = Running::new()?;
+    memory::need(image.pixels.len() * PIXEL_BYTES / 4)?;
     let report = |stage: &str, done: f64| {
         if let Some(f) = progress {
             f(stage, done);
@@ -163,8 +169,10 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     let curves = par::map(graph.chains.len(), ct, |c| fit(&graph.chains[c], img, &color_of, &p))?;
     for (c, curve) in graph.chains.iter_mut().zip(curves) {
         c.curve = curve;
+        c.points = Vec::new();
     }
-    let letters = par::map(text.len(), ct, |t| trace_text(&text[t], &p))?;
+    memory::need(text.iter().map(|t| t.labels.len()).sum::<usize>() * LETTER_BYTES)?;
+    let letters = par::map(text.len(), ct, |t| trace_text(&text[t], &p, ct))?.into_iter().collect::<Result<Vec<_>, _>>()?;
     let fit_ms = clock.elapsed().as_millis() as u64;
 
     report("emit", 0.9);
@@ -243,16 +251,22 @@ fn fit(c: &boundary::Chain, img: &Image, color_of: &(dyn Fn(i32) -> Option<Rgba>
     bezier::fit_chain(&pts, c.closed, &corners, p.fit_tolerance_sq)
 }
 
+/// What tracing the letters takes, per pixel of their fine lattice.
+const LETTER_BYTES: usize = 3;
+
 /// A text patch's regions and curves on its own fine lattice.
 struct Letters {
+    /// Its pixel map is empty.
     seg: Regions,
+    /// The region around all letters.
+    outer: usize,
     graph: Graph,
 }
 
 /// The curve stages on a text patch's own lattice; tolerances are in its finer pixels.
-fn trace_text(patch: &TextPatch, p: &Params) -> Letters {
-    let seg = regions::components(&patch.labels, patch.width, patch.height, Cancel::never()).expect("never cancelled");
-    let mut graph = boundary::trace(&seg.id, patch.width, patch.height, seg.count(), Cancel::never()).expect("never cancelled");
+fn trace_text(patch: &TextPatch, p: &Params, ct: Cancel) -> Result<Letters, Halt> {
+    let seg = regions::components(&patch.labels, patch.width, patch.height, ct)?;
+    let mut graph = boundary::trace(&seg.id, patch.width, patch.height, seg.count(), ct)?;
     let tol = smalltext::FIT_TOLERANCE_SHARE * smalltext::SCALE as f64;
     let fine = Params {
         curve_fitting: true,
@@ -266,11 +280,13 @@ fn trace_text(patch: &TextPatch, p: &Params) -> Letters {
     let color_of = |region: i32| {
         (region >= 0).then(|| if seg.palette[region as usize] == 1 { Rgba::opaque(255, 255, 255) } else { Rgba::opaque(0, 0, 0) })
     };
-    let curves: Vec<_> = graph.chains.iter().map(|c| fit(c, &patch.coverage, &color_of, &fine)).collect();
+    let curves: Vec<_> = graph.chains.iter().map(|c| ct.check().map(|_| fit(c, &patch.coverage, &color_of, &fine))).collect::<Result<_, _>>()?;
     for (c, curve) in graph.chains.iter_mut().zip(curves) {
         c.curve = curve;
+        c.points = Vec::new();
     }
-    Letters { seg, graph }
+    let outer = seg.id[0] as usize;
+    Ok(Letters { seg: Regions { id: Vec::new(), ..seg }, outer, graph })
 }
 
 /// Puts the traced letters into the document. A patch's outermost region is the background the
@@ -282,7 +298,6 @@ fn set_text(text: &[TextPatch], letters: &[Letters], seg: &Regions, order: &[usi
     let at: HashMap<usize, usize> = order.iter().enumerate().map(|(i, &r)| (r, i)).collect();
     for (patch, l) in text.iter().zip(letters) {
         let map = |v: Vec2| v2(patch.x as f64 + v.x / K as f64, patch.y as f64 + v.y / K as f64);
-        let outer = l.seg.id[0] as usize;
         let host = at[&(seg.id[patch.anchor] as usize)];
         let mut inked = 0;
         for r in 0..l.seg.count() {
@@ -290,7 +305,7 @@ fn set_text(text: &[TextPatch], letters: &[Letters], seg: &Regions, order: &[usi
             let loops = l.graph.region_loops[r].iter().filter(|ring| ring.iter().all(|u| chains[u.chain].left >= 0 && chains[u.chain].right >= 0)).map(
                 |ring| build_loop(ring, &l.graph).into_iter().map(|c| Cubic::new(map(c.p0), map(c.p1), map(c.p2), map(c.p3))).collect(),
             );
-            if r == outer {
+            if r == l.outer {
                 regions[host].loops.extend(loops);
                 continue;
             }
@@ -386,7 +401,7 @@ const DISPLAY_MERGE_THRESHOLD: f64 = 0.05;
 /// from black, so grouping keeps it, and the display average moves both back to the source colour.
 /// Such entries are united here (smaller into larger, anything into a solid colour), leftover
 /// specks absorbed and the palette recomputed. Two solid colours stay apart.
-fn merge_similar_displays(canvas: &Canvas, labels: &mut [i32], palette: Vec<PaletteEntry>, to_solid: f64, min_area: i32, textured: bool, ct: Cancel) -> Result<Vec<PaletteEntry>, Cancelled> {
+fn merge_similar_displays(canvas: &Canvas, labels: &mut [i32], palette: Vec<PaletteEntry>, to_solid: f64, min_area: i32, textured: bool, ct: Cancel) -> Result<Vec<PaletteEntry>, Halt> {
     let n = palette.len();
     if n < 2 {
         return Ok(palette);
@@ -445,7 +460,7 @@ fn merge_similar_displays(canvas: &Canvas, labels: &mut [i32], palette: Vec<Pale
 /// Anti-aliasing pixels along other edges can land on a solid colour that has a near neighbour
 /// (pale blue beside an ink outline on white) and would show as specks of it. Small components of
 /// such colours go to the neighbour they share the longest border with.
-fn absorb_solid_specks(labels: &mut [i32], kept: &[bool], w: usize, h: usize, ct: Cancel) -> Result<(), Cancelled> {
+fn absorb_solid_specks(labels: &mut [i32], kept: &[bool], w: usize, h: usize, ct: Cancel) -> Result<(), Halt> {
     ct.check()?;
     let seg = regions::components(labels, w, h, ct)?;
     let speck: Vec<bool> = (0..seg.count()).map(|r| seg.area[r] < noise::NOISY_MIN_REGION_AREA && kept[seg.palette[r] as usize]).collect();
@@ -486,7 +501,7 @@ struct Canvas<'a> {
 }
 
 /// Compacts an existing palette; solid colours and gradients keep their colour.
-fn recount(canvas: &Canvas, labels: &mut [i32], palette: &[PaletteEntry], ct: Cancel) -> Result<Vec<PaletteEntry>, Cancelled> {
+fn recount(canvas: &Canvas, labels: &mut [i32], palette: &[PaletteEntry], ct: Cancel) -> Result<Vec<PaletteEntry>, Halt> {
     let fixed: Vec<_> = palette.iter().map(|e| (e.solid || e.gradient.is_some()).then(|| e.clone())).collect();
     compact_palette(canvas, labels, &fixed, ct)
 }
@@ -494,7 +509,7 @@ fn recount(canvas: &Canvas, labels: &mut [i32], palette: &[PaletteEntry], ct: Ca
 /// Drops empty palette entries and computes display colours. They average only flat (non-edge)
 /// pixels when a cluster has enough of them, so anti-aliasing can't tint the fill: a pure white
 /// area stays #ffffff.
-fn compact_palette(canvas: &Canvas, labels: &mut [i32], fixed: &[Option<PaletteEntry>], ct: Cancel) -> Result<Vec<PaletteEntry>, Cancelled> {
+fn compact_palette(canvas: &Canvas, labels: &mut [i32], fixed: &[Option<PaletteEntry>], ct: Cancel) -> Result<Vec<PaletteEntry>, Halt> {
     #[derive(Clone, Copy, Default)]
     struct Sum {
         rgb: [i64; 3],

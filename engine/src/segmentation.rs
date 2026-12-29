@@ -5,14 +5,14 @@ use crate::color::Lab;
 use crate::image::Image;
 use crate::math;
 use crate::palette::nearest;
-use crate::par::{self, Cancel, Cancelled};
+use crate::par::{self, Cancel, Halt};
 use crate::regions;
 
 /// Alpha from which a pixel counts as opaque.
 pub const OPAQUE: u8 = 128;
 
 /// Nearest centre per pixel; -1 = transparent.
-pub fn label(img: &Image, centers: &[Lab], ct: Cancel) -> Result<Vec<i32>, Cancelled> {
+pub fn label(img: &Image, centers: &[Lab], ct: Cancel) -> Result<Vec<i32>, Halt> {
     let w = img.width;
     let mut labels = vec![-1i32; w * img.height];
     if centers.is_empty() {
@@ -46,7 +46,7 @@ const SETTLE_RADIUS: usize = 2;
 /// around letters on a dark panel flickers between two dark greys. Pixels that don't clearly show
 /// their colour take the one nearest to the mean of the pixels of all those close colours around
 /// them, which averages the noise away and leaves real edges where they are.
-pub fn settle_close(img: &Image, labels: &mut [i32], centers: &[Lab], ct: Cancel) -> Result<(), Cancelled> {
+pub fn settle_close(img: &Image, labels: &mut [i32], centers: &[Lab], ct: Cancel) -> Result<(), Halt> {
     let near: Vec<Vec<usize>> =
         centers.iter().map(|a| (0..centers.len()).filter(|&b| a.dist_sq(&centers[b]) < CLOSE * CLOSE).collect()).collect();
     if near.iter().all(|n| n.len() < 2) {
@@ -99,7 +99,7 @@ const FRINGE_MAX_RESIDUAL: f32 = 0.08;
 /// sRGB, and an Oklab-side decision sends partly-dark edge pixels to the light side, so thin dark
 /// lines lose ink. Reads a snapshot, so the pass is deterministic in parallel. Relabels into a
 /// colour are dropped when they would wash out its palette colour (see [`washes_out`]).
-pub fn relabel_fringe(img: &Image, edges: &[bool], labels: &mut [i32], centers: &[Lab], ct: Cancel) -> Result<(), Cancelled> {
+pub fn relabel_fringe(img: &Image, edges: &[bool], labels: &mut [i32], centers: &[Lab], ct: Cancel) -> Result<(), Halt> {
     let (w, h) = (img.width, img.height);
     let px = &img.pixels;
     let max_r2 = FRINGE_MAX_RESIDUAL * FRINGE_MAX_RESIDUAL;
@@ -189,7 +189,7 @@ pub fn relabel_fringe(img: &Image, edges: &[bool], labels: &mut [i32], centers: 
 /// palette colour and that holds only a handful of candidates is a real fill (e.g. the overlap of
 /// two translucent shapes, whose colour genuinely is a blend of its neighbours), not an
 /// anti-aliasing ring, and relabelling its few near-colour pixels cuts thin overlaps apart.
-fn keep_solid_regions(img: &Image, src: &[i32], to: &mut [i32], centers: &[Lab], ct: Cancel) -> Result<(), Cancelled> {
+fn keep_solid_regions(img: &Image, src: &[i32], to: &mut [i32], centers: &[Lab], ct: Cancel) -> Result<(), Halt> {
     const CORE_DIST: f32 = 0.03;
     const KEEP_DIST: f32 = 0.08;
     const MAX_CAND: i32 = 16;

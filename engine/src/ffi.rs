@@ -7,7 +7,7 @@
 use crate::document::Trace;
 use crate::image::{Image, Rgba};
 use crate::options::{Detail, Options, PaletteMode, Style};
-use crate::par::Cancel;
+use crate::par::{Cancel, Halt};
 use crate::tracer;
 use std::ffi::c_void;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -20,6 +20,7 @@ const CANCELLED: i32 = 1;
 const INVALID: i32 = 2;
 /// A bug in the engine; the block holds the message.
 const FAILED: i32 = 3;
+const OUT_OF_MEMORY: i32 = 4;
 
 #[repr(C)]
 pub struct RawOptions {
@@ -58,7 +59,8 @@ pub extern "C" fn vecto_format() -> u32 {
 }
 
 /// Traces an RGBA picture. Returns 0 and fills `out`, or 1 when `cancel` became non-zero, 2 for
-/// arguments that make no sense, 3 for an internal error (`out` then holds its message as UTF-8).
+/// arguments that make no sense, 3 for an internal error (`out` then holds its message as UTF-8), 4
+/// when the memory ran out.
 ///
 /// # Safety
 /// `pixels` must point to `width * height * 4` bytes, `options` to a [`RawOptions`], `cancel` to a
@@ -96,12 +98,16 @@ pub unsafe extern "C" fn vecto_trace(
         }
     };
     let run = || {
-        let image = Image { width: w, height: h, pixels: pixels.to_vec() };
-        tracer::trace(&image, &options, cancel, Some(&report)).map(|t| encode(&t))
+        let mut copy = Vec::new();
+        copy.try_reserve_exact(bytes).map_err(|_| Halt::OutOfMemory)?;
+        copy.extend_from_slice(pixels);
+        let image = Image { width: w, height: h, pixels: copy };
+        tracer::trace(&image, &options, cancel, Some(&report)).and_then(|t| encode(&t))
     };
     let (code, block) = match catch_unwind(AssertUnwindSafe(run)) {
         Ok(Ok(bytes)) => (OK, bytes),
-        Ok(Err(_)) => return CANCELLED,
+        Ok(Err(Halt::Cancelled)) => return CANCELLED,
+        Ok(Err(Halt::OutOfMemory)) => return OUT_OF_MEMORY,
         Err(panic) => {
             let text = panic.downcast_ref::<String>().cloned().or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()));
             (FAILED, text.unwrap_or_else(|| "unknown error".into()).into_bytes())
@@ -169,9 +175,14 @@ impl Writer {
 }
 
 /// Everything the caller shows or saves, in the order `NativeEngine.Read` expects.
-fn encode(t: &Trace) -> Vec<u8> {
+fn encode(t: &Trace) -> Result<Vec<u8>, Halt> {
     let (doc, d, p) = (&t.document, &t.diagnostics, &t.diagnostics.params);
-    let mut w = Writer(Vec::with_capacity(t.labels.len() * 4 + d.node_count * 64 + 4096));
+    let curves = doc.regions.iter().flat_map(|r| &r.loops).chain(doc.strokes.iter().map(|s| &s.segments));
+    let curves: usize = curves.map(|c| 4 + 64 * c.len()).sum();
+    let mut bytes = Vec::new();
+    let size = curves + t.labels.len() * 4 + doc.regions.len() * 12 + doc.strokes.len() * 16 + doc.palette.len() * 200 + 1024;
+    bytes.try_reserve_exact(size).map_err(|_| Halt::OutOfMemory)?;
+    let mut w = Writer(bytes);
     w.int(doc.width);
     w.int(doc.height);
 
@@ -237,5 +248,5 @@ fn encode(t: &Trace) -> Vec<u8> {
         w.num(v);
     }
     w.0.extend(t.labels.iter().flat_map(|l| l.to_le_bytes()));
-    w.0
+    Ok(w.0)
 }

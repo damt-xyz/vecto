@@ -12,7 +12,7 @@ use crate::document::StrokePath;
 use crate::geometry::{Cubic, Vec2, v2};
 use crate::math;
 use crate::netsort::{cmp_f64, sort_by, sort_f64};
-use crate::par::{Cancel, Cancelled};
+use crate::par::{Cancel, Halt};
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 
@@ -57,7 +57,7 @@ impl Arc {
 }
 
 /// Which chains are explained by arcs, one flag per chain. New arcs are appended to `strokes`.
-pub fn recover(chains: &[Run], id: i32, s: &Sheet, g: &Gauge, ink: usize, strokes: &mut Vec<StrokePath>, ct: Cancel) -> Result<Vec<bool>, Cancelled> {
+pub fn recover(chains: &[Run], id: i32, s: &Sheet, g: &Gauge, ink: usize, strokes: &mut Vec<StrokePath>, ct: Cancel) -> Result<Vec<bool>, Halt> {
     const CELL: usize = 8;
     const MAX_CANDIDATES: usize = 512;
     let mut owned = vec![false; chains.len()];

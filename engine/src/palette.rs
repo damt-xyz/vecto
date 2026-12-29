@@ -5,8 +5,8 @@
 use crate::color::Lab;
 use crate::image::{Image, Rgba};
 use crate::options::Params;
-use crate::par::{self, Cancel, Cancelled};
-use crate::segmentation::OPAQUE;
+use crate::par::{self, Cancel, Halt};
+use crate::segmentation::{OPAQUE, lab_to_rgb};
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 
@@ -74,7 +74,7 @@ impl From<Lab> for Center {
 }
 
 /// `taken`: colours that are spoken for (they stand in for gradients) and need no entry.
-pub fn build(img: &Image, edges: &[bool], p: &Params, taken: &[Lab], ct: Cancel) -> Result<Palette, Cancelled> {
+pub fn build(img: &Image, edges: &[bool], p: &Params, taken: &[Lab], ct: Cancel) -> Result<Palette, Halt> {
     let cap = p.max_colors as usize;
     if p.exact_palette
         && let Some(exact) = try_exact(img, cap)
@@ -105,64 +105,114 @@ pub fn build(img: &Image, edges: &[bool], p: &Params, taken: &[Lab], ct: Cancel)
     let mut centers = solids;
     if p.merge_clusters {
         merge_close(&mut centers, groups, &weights, p.merge_threshold, to_solid);
-        let near = square((p.merge_threshold * TO_SOLID) as f32);
-        centers.retain(|c| taken.iter().all(|t| t.dist_sq(&c.lab) > near));
     } else {
         centers.extend(groups.into_iter().map(Center::from));
     }
     if p.exclude_edge_samples && !busy {
-        add_thin_colors(img, edges, &mut centers, taken, cap, ct)?;
+        add_thin_colors(img, edges, &mut centers, taken, cap, clean, ct)?;
     }
     Ok(Palette { centers, to_solid })
 }
 
-/// Oklab distance from every known colour at which the colour of thin lines counts as one of its own.
+/// Oklab distance from what lies on either side at which a pixel stands out, and from every known
+/// colour at which its colour is a new one.
 const THIN_DIST: f32 = 0.12;
-/// Mixtures of two known colours lie this close to the line between them.
-const THIN_MIXTURE: f32 = 0.05;
-/// Fewest pixels of it, and one per this many of the picture.
+/// Two sides closer than this are one background.
+const THIN_SAME: f32 = 0.06;
+/// Mixtures of two colours lie this close (levels) to the line between them in sRGB, where edges are
+/// smoothed. JPEG shares colour between neighbouring pixels, which carries them further off.
+const MIXTURE_CLEAN: f32 = 14.0;
+const MIXTURE_NOISY: f32 = 45.0;
+/// How far to either side of a pixel the background is looked for: beyond half a thin line.
+const THIN_REACH: [usize; 2] = [3, 2];
+/// Smallest extent (px) of a connected piece of such pixels, and difference (levels, largest
+/// channel) from every known colour. Ringing beside a JPEG's edges comes in dots no longer than its
+/// blocks, and rarely reaches far.
+const THIN_LENGTH_CLEAN: i32 = 10;
+const THIN_LENGTH_NOISY: i32 = 24;
+const THIN_LEVELS_CLEAN: f32 = 32.0;
+const THIN_LEVELS_NOISY: f32 = 64.0;
+/// Fewest pixels of a new colour, and one per this many of the picture.
 const THIN_MIN: usize = 12;
 const THIN_PER_PIXELS: usize = 20_000;
+/// Fewest pixels of one exact shade for a hairline whose colour is a mixture of two known ones, a
+/// grey rule between black and white, to be a colour of its own.
+const HAIRLINE_MIN: usize = 40;
 
 /// Every pixel of a line up to about three pixels wide lies at an edge, so its colour is missing
-/// from the flat samples, and the line would vanish. This looks at the edge pixels that are no
-/// mixture of their neighbours, but the crest of something thin, and adds the colours found there
-/// that no known colour explains. Thin lines rarely reach their full colour, so the strongest tenth
-/// of the pixels stands for it.
-fn add_thin_colors(img: &Image, edges: &[bool], centers: &mut Vec<Center>, taken: &[Lab], cap: usize, ct: Cancel) -> Result<(), Cancelled> {
+/// from the flat samples, and the line would vanish. This looks for pixels that stand out from both
+/// sides, and adds the colours found there that no known colour or mixture of two explains. Thin
+/// lines rarely reach their full colour, so the strongest tenth of the pixels stands for it.
+/// Mixtures count only as one even shade, many times over: a sharp tip or a rough edge shows
+/// mixtures too, but of every strength.
+fn add_thin_colors(img: &Image, edges: &[bool], centers: &mut Vec<Center>, taken: &[Lab], cap: usize, clean: bool, ct: Cancel) -> Result<(), Halt> {
     let (w, h) = (img.width, img.height);
     let px = &img.pixels;
-    let known: Vec<Lab> = centers.iter().map(|c| c.lab).chain(taken.iter().copied()).collect();
+    let mixture = if clean { MIXTURE_CLEAN } else { MIXTURE_NOISY };
+    let (length, levels) = if clean { (THIN_LENGTH_CLEAN, THIN_LEVELS_CLEAN) } else { (THIN_LENGTH_NOISY, THIN_LEVELS_NOISY) };
+    let mut known: Vec<Lab> = centers.iter().map(|c| c.lab).chain(taken.iter().copied()).collect();
     if known.is_empty() || centers.len() >= cap {
         return Ok(());
     }
     let distance = |c: &Lab, known: &[Lab]| nearest(c, known).1;
     let color = |i: usize| Lab::from_rgb(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
-    // an edge pixel shows a mixture of two of its neighbours; the crest of a thin line stands out
-    // from all of them, or is like some and unlike the others
-    let is_mixture = |i: usize, c: &Lab| {
+    let rgb_at = |i: usize| [px[i * 4] as f32, px[i * 4 + 1] as f32, px[i * 4 + 2] as f32];
+    let stands_out = |i: usize, c: &Lab| {
         let (x, y) = (i % w, i / w);
-        let mut around = [Lab::default(); 9];
-        let mut n = 0;
-        for yy in y.saturating_sub(1)..=(y + 1).min(h - 1) {
-            for xx in x.saturating_sub(1)..=(x + 1).min(w - 1) {
-                around[n] = color(yy * w + xx);
-                n += 1;
-            }
-        }
-        let unlike = |o: &Lab| o.dist_sq(c) > square(THIN_MIXTURE);
-        (0..n).any(|p| unlike(&around[p]) && (p + 1..n).any(|q| unlike(&around[q]) && c.off_line(&around[p], &around[q]) < square(THIN_MIXTURE / 2.0)))
+        THIN_REACH.iter().any(|&d| {
+            let (left, right, up, down) = (x >= d, x + d < w, y >= d, y + d < h);
+            let sides = [
+                (left && right, i.wrapping_sub(d), i + d),
+                (up && down, i.wrapping_sub(d * w), i + d * w),
+                (left && right && up && down, i.wrapping_sub(d * w + d), i + d * w + d),
+                (left && right && up && down, i.wrapping_sub(d * w - d), i + d * w - d),
+            ];
+            sides.iter().any(|&(inside, pa, pb)| {
+                inside && {
+                    let (a, b) = (color(pa), color(pb));
+                    c.dist_sq(&a).min(c.dist_sq(&b)) >= square(THIN_DIST) && (a.dist_sq(&b) < square(THIN_SAME) || off_line(rgb_at(i), rgb_at(pa), rgb_at(pb)) > 2.0 * mixture)
+                }
+            })
+        })
     };
+    let mut known_rgb: Vec<[f32; 3]> = known.iter().map(lab_to_rgb).collect();
+    let pairs: Vec<([f32; 3], [f32; 3])> = known_rgb.iter().enumerate().flat_map(|(i, a)| known_rgb[i + 1..].iter().map(move |b| (*a, *b))).collect();
     let crests = par::map(h, ct, |y| {
         (y * w..(y + 1) * w)
             .filter(|&i| edges[i] && px[i * 4 + 3] >= OPAQUE)
             .map(|i| (i, color(i)))
-            .filter(|(i, c)| distance(c, &known) >= square(THIN_DIST) && !is_mixture(*i, c))
+            .filter(|(i, c)| {
+                let p = rgb_at(*i);
+                distance(c, &known) >= square(THIN_DIST)
+                    && known_rgb.iter().all(|k| (0..3).any(|j| (p[j] - k[j]).abs() >= levels))
+                    && stands_out(*i, c)
+            })
+            .map(|(i, c)| (i, c, pairs.iter().any(|(a, b)| off_line(rgb_at(i), *a, *b) < mixture)))
             .collect::<Vec<_>>()
     })?;
-    let mut crests: Vec<(usize, Lab)> = crests.concat();
+    let crests = long_pieces(crests.concat(), w, length);
     let least = THIN_MIN.max(w * h / THIN_PER_PIXELS);
-    let mut known = known;
+
+    // even hairlines
+    let mut shades: HashMap<u32, usize> = HashMap::new();
+    for &(i, _, mixed) in &crests {
+        if mixed {
+            *shades.entry(key(px, i * 4)).or_default() += 1;
+        }
+    }
+    let mut shades: Vec<(usize, u32)> = shades.into_iter().map(|(k, n)| (n, k)).filter(|s| s.0 >= HAIRLINE_MIN.max(least)).collect();
+    shades.sort_unstable_by(|a, b| b.cmp(a));
+    for (_, k) in shades {
+        let lab = lab_of(k);
+        if centers.len() < cap && distance(&lab, &known) >= square(THIN_DIST) {
+            centers.push(Center { lab, solid: Some(Rgba::opaque((k >> 16) as u8, (k >> 8) as u8, k as u8)) });
+            known.push(lab);
+            known_rgb.push(lab_to_rgb(&lab));
+        }
+    }
+
+    // colours seen nowhere else
+    let mut crests: Vec<(usize, Lab)> = crests.into_iter().filter(|c| !c.2).map(|c| (c.0, c.1)).collect();
     while crests.len() >= least && centers.len() < cap {
         let mut by_distance: Vec<(f32, usize)> = crests.iter().map(|(i, c)| (distance(c, &known), *i)).collect();
         by_distance.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
@@ -181,13 +231,64 @@ fn add_thin_colors(img: &Image, edges: &[bool], centers: &mut Vec<Center>, taken
         let found = rounded(rgb.map(|v| v / n));
         let lab = Lab::of(found);
         let before = crests.len();
-        crests.retain(|(_, c)| c.dist_sq(&lab) >= square(THIN_DIST) && !known.iter().any(|k| c.off_line(k, &lab) < square(THIN_MIXTURE)));
+        let to = [found.r as f32, found.g as f32, found.b as f32];
+        crests.retain(|(i, c)| c.dist_sq(&lab) >= square(THIN_DIST) && !known_rgb.iter().any(|k| off_line(rgb_at(*i), *k, to) < mixture));
         if before - crests.len() >= least {
             centers.push(Center { lab, solid: Some(found) });
         }
         known.push(lab);
+        known_rgb.push(to);
     }
     Ok(())
+}
+
+/// Those of the pixels, given in reading order, that belong to an 8-connected piece of at least
+/// `length` px in width or height.
+fn long_pieces(pixels: Vec<(usize, Lab, bool)>, w: usize, length: i32) -> Vec<(usize, Lab, bool)> {
+    let at: HashMap<usize, usize> = pixels.iter().enumerate().map(|(k, p)| (p.0, k)).collect();
+    let mut long = vec![None; pixels.len()];
+    let mut stack = Vec::new();
+    for s in 0..pixels.len() {
+        if long[s].is_some() {
+            continue;
+        }
+        let mut piece = Vec::new();
+        let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, 0, 0);
+        long[s] = Some(false);
+        stack.push(s);
+        while let Some(k) = stack.pop() {
+            piece.push(k);
+            let (x, y) = ((pixels[k].0 % w) as i32, (pixels[k].0 / w) as i32);
+            (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+            for (dx, dy) in [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)] {
+                let (xx, yy) = (x + dx, y + dy);
+                if xx < 0 || yy < 0 || xx >= w as i32 {
+                    continue;
+                }
+                if let Some(&n) = at.get(&(yy as usize * w + xx as usize))
+                    && long[n].is_none()
+                {
+                    long[n] = Some(false);
+                    stack.push(n);
+                }
+            }
+        }
+        if (x1 - x0).max(y1 - y0) + 1 >= length {
+            for k in piece {
+                long[k] = Some(true);
+            }
+        }
+    }
+    pixels.into_iter().zip(long).filter(|(_, l)| *l == Some(true)).map(|(p, _)| p).collect()
+}
+
+/// Distance of a colour from the line segment between two others, in sRGB levels.
+fn off_line(c: [f32; 3], a: [f32; 3], b: [f32; 3]) -> f32 {
+    let (u, v) = ([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]);
+    let uu = u[0] * u[0] + u[1] * u[1] + u[2] * u[2];
+    let t = if uu < 1.0 { 0.0 } else { ((v[0] * u[0] + v[1] * u[1] + v[2] * u[2]) / uu).clamp(0.0, 1.0) };
+    let e = [v[0] - t * u[0], v[1] - t * u[1], v[2] - t * u[2]];
+    (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]).sqrt()
 }
 
 fn square(v: f32) -> f32 {
@@ -218,7 +319,7 @@ pub fn same_solid(a: &Center, b: &Center) -> bool {
 /// The colours that fill whole areas of the picture, largest first. Each is the mean of a tight
 /// group of exact colours (one, on a clean picture) that clearly stands out from its surroundings.
 /// Also returns whether the picture is clean.
-fn solid_colors(samples: &[Sample], ct: Cancel) -> Result<(Vec<Center>, bool), Cancelled> {
+fn solid_colors(samples: &[Sample], ct: Cancel) -> Result<(Vec<Center>, bool), Halt> {
     let total: i64 = samples.iter().map(|s| s.weight).sum();
     let least = SOLID_MIN_SAMPLES.max((total as f64 * SOLID_SHARE) as i64);
     // sorted by lightness, so only a narrow slice can be near a colour
@@ -339,7 +440,7 @@ fn try_exact(img: &Image, cap: usize) -> Option<Vec<Lab>> {
 /// Unique colours with how often they occur: collapses flat artwork to a handful of points. With
 /// `edges`, pixels at edges are left out, unless the picture is busy, almost all edges: that is
 /// the second result.
-fn collect_samples(img: &Image, edges: Option<&[bool]>, ct: Cancel) -> Result<(Vec<Sample>, bool), Cancelled> {
+fn collect_samples(img: &Image, edges: Option<&[bool]>, ct: Cancel) -> Result<(Vec<Sample>, bool), Halt> {
     let w = img.width;
     let px = &img.pixels;
     let opaque = |i: &usize| px[i * 4 + 3] >= OPAQUE;
@@ -349,7 +450,7 @@ fn collect_samples(img: &Image, edges: Option<&[bool]>, ct: Cancel) -> Result<(V
     })?;
     let (all, flat) = counts.iter().fold((0, 0), |a, c| (a.0 + c.0, a.1 + c.1));
     // a photo would starve the sampler
-    let busy = edges.is_some() && flat < all / 4;
+    let busy = edges.is_some() && 4 * flat < all;
     let edges = edges.filter(|_| !busy);
     let eligible = if edges.is_some() { flat } else { all };
     if eligible == 0 {
@@ -395,7 +496,7 @@ fn is_level(img: &Image, x: usize, y: usize) -> bool {
 }
 
 /// Per pixel: does it differ clearly from one of its four neighbours?
-pub fn edge_mask(img: &Image, ct: Cancel) -> Result<Vec<bool>, Cancelled> {
+pub fn edge_mask(img: &Image, ct: Cancel) -> Result<Vec<bool>, Halt> {
     let (w, h) = (img.width, img.height);
     let px = &img.pixels;
     let mut mask = vec![false; w * h];
@@ -412,7 +513,7 @@ pub fn edge_mask(img: &Image, ct: Cancel) -> Result<Vec<bool>, Cancelled> {
 /// Points one thread assigns at a time.
 const BLOCK: usize = 4096;
 
-fn kmeans(pts: &[Sample], k: usize, seed: i32, ct: Cancel) -> Result<(Vec<Lab>, Vec<i64>), Cancelled> {
+fn kmeans(pts: &[Sample], k: usize, seed: i32, ct: Cancel) -> Result<(Vec<Lab>, Vec<i64>), Halt> {
     let mut rng = XorShift::new(seed);
     let mut centers = vec![Lab::default(); k];
 

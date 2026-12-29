@@ -12,7 +12,7 @@ use crate::geometry::{Cubic, Vec2, dist_to_segment_sq, v2};
 use crate::math;
 use crate::netsort::sort_f64;
 use crate::options::Params;
-use crate::par::{Cancel, Cancelled};
+use crate::par::{Cancel, Halt};
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
@@ -38,7 +38,7 @@ impl Gauge {
     }
 }
 
-pub fn extract(c: &Comp, id: i32, s: &mut Sheet, g: &Gauge, ink: usize, p: &Params, strokes: &mut Vec<StrokePath>, ct: Cancel) -> Result<(), Cancelled> {
+pub fn extract(c: &Comp, id: i32, s: &mut Sheet, g: &Gauge, ink: usize, p: &Params, strokes: &mut Vec<StrokePath>, ct: Cancel) -> Result<(), Halt> {
     let (thin, min_len) = (g.thin(), g.min_len());
     let mut walker = Walker::new(id, g.prune_len);
     walker.prune_spurs(s, &c.pixels);

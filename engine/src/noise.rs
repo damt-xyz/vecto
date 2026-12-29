@@ -6,7 +6,7 @@
 //! dithered gradients also reach that share, so [`edge_block_roughness`] confirms JPEG ringing.
 
 use crate::image::Image;
-use crate::par::{self, Cancel, Cancelled};
+use crate::par::{self, Cancel, Halt};
 
 pub const NOISY_SHARE: f64 = 0.03;
 
@@ -28,7 +28,7 @@ fn share(parts: Vec<(i64, i64)>) -> f64 {
 }
 
 /// Share of interior pixels that are noisy.
-pub fn interior_noise_share(img: &Image, labels: &[i32], ct: Cancel) -> Result<f64, Cancelled> {
+pub fn interior_noise_share(img: &Image, labels: &[i32], ct: Cancel) -> Result<f64, Halt> {
     let (w, h) = (img.width, img.height);
     let rows = par::map(h, ct, |y| {
         let (mut interior, mut noisy) = (0i64, 0i64);
@@ -47,7 +47,7 @@ pub fn interior_noise_share(img: &Image, labels: &[i32], ct: Cancel) -> Result<f
 /// change, which are rough: 3x3 range and 4-neighbour Laplacian both at least 3. JPEG quantisation
 /// rings across the whole block of an edge; smooth gradients have a low Laplacian, dithering a low
 /// range, and softness from resampling decays with distance from the edge.
-pub fn edge_block_roughness(img: &Image, labels: &[i32], ct: Cancel) -> Result<f64, Cancelled> {
+pub fn edge_block_roughness(img: &Image, labels: &[i32], ct: Cancel) -> Result<f64, Halt> {
     let (w, h) = (img.width, img.height);
     let px = &img.pixels;
     let rows = par::map(h.div_ceil(8), ct, |br| {

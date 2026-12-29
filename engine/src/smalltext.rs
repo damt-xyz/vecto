@@ -9,7 +9,8 @@
 use crate::color::Lab;
 use crate::document::PaletteEntry;
 use crate::image::{Image, Rgba};
-use crate::par::{self, Cancel, Cancelled};
+use crate::memory;
+use crate::par::{self, Cancel, Halt};
 use crate::regions::{self, Regions};
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -124,6 +125,9 @@ impl Mark {
     }
 }
 
+/// Labels and coverage of a patch, per fine pixel.
+const PATCH_BYTES: usize = 8;
+
 struct Word {
     marks: Vec<usize>,
     ink: Rgba,
@@ -133,7 +137,7 @@ struct Word {
 
 /// Finds the text rows, erases them from `labels` and appends their ink colours to `palette` (at
 /// most `max_colors` entries; beyond that the nearest existing colour is used).
-pub fn extract(img: &Image, labels: &mut [i32], palette: &mut Vec<PaletteEntry>, max_colors: i32, ct: Cancel) -> Result<Vec<TextPatch>, Cancelled> {
+pub fn extract(img: &Image, labels: &mut [i32], palette: &mut Vec<PaletteEntry>, max_colors: i32, ct: Cancel) -> Result<Vec<TextPatch>, Halt> {
     let seg = regions::components(labels, img.width, img.height, ct)?;
     let mut owner = vec![0i32; labels.len()]; // mark id + 1
     let marks = find_marks(img, labels, palette, &seg, &mut owner, ct)?;
@@ -147,7 +151,7 @@ pub fn extract(img: &Image, labels: &mut [i32], palette: &mut Vec<PaletteEntry>,
     }
     let left = solid.iter().filter(|&&n| n > 0).count() as i32;
 
-    let mut rows = find_rows(&marks, img.width);
+    let mut rows = find_rows(&marks, img.width, ct)?;
     rows.sort_by_key(|r| Reverse(tallest(&marks, r)));
     let mut words: Vec<Word> = Vec::new();
     for row in rows {
@@ -166,7 +170,15 @@ pub fn extract(img: &Image, labels: &mut [i32], palette: &mut Vec<PaletteEntry>,
             } // else no colour is left to draw it in
         }
     }
-    let patches = par::map(words.len(), ct, |k| build(img, &owner, &marks, &words[k], palette[words[k].back_label as usize].color))?;
+    let size = |word: &Word| -> usize {
+        let marks = || word.marks.iter().map(|&m| &marks[m]);
+        let w = marks().map(|m| m.x1).max().unwrap() - marks().map(|m| m.x0).min().unwrap() + 1 + 2 * MARGIN;
+        let h = marks().map(|m| m.y1).max().unwrap() - marks().map(|m| m.y0).min().unwrap() + 1 + 2 * MARGIN;
+        w as usize * h as usize * SCALE * SCALE
+    };
+    memory::need(words.iter().map(size).sum::<usize>() * PATCH_BYTES)?;
+    let patches = par::map(words.len(), ct, |k| build(img, &owner, &marks, &words[k], palette[words[k].back_label as usize].color, ct))?;
+    let patches = patches.into_iter().collect::<Result<Vec<_>, _>>()?;
     for word in &words {
         for &m in &word.marks {
             for &i in &marks[m].pixels {
@@ -213,7 +225,7 @@ fn around(i: usize, w: usize, h: usize) -> impl Iterator<Item = usize> {
 
 /// Marks: 8-connected groups of pixels that are not plain background, i.e. outside every large
 /// region, or inside one but clearly off its colour (letters the absorption pass already ate).
-fn find_marks(img: &Image, labels: &[i32], palette: &[PaletteEntry], seg: &Regions, owner: &mut [i32], ct: Cancel) -> Result<Vec<Mark>, Cancelled> {
+fn find_marks(img: &Image, labels: &[i32], palette: &[PaletteEntry], seg: &Regions, owner: &mut [i32], ct: Cancel) -> Result<Vec<Mark>, Halt> {
     let (w, h) = (img.width, img.height);
     let px = &img.pixels;
     let lab: Vec<Lab> = palette.iter().map(|e| Lab::of(e.color)).collect();
@@ -364,7 +376,7 @@ fn is_block(px: &[u8], w: usize, m: &Mark, back: &Lab) -> bool {
 }
 
 /// Rows of letter-sized marks on one background, left to right, with their dots and dashes.
-fn find_rows(marks: &[Mark], w: usize) -> Vec<Vec<usize>> {
+fn find_rows(marks: &[Mark], w: usize, ct: Cancel) -> Result<Vec<Vec<usize>>, Halt> {
     let mut usable: Vec<usize> = (0..marks.len()).filter(|&m| marks[m].region >= 0 && marks[m].h() <= MAX_LETTER_HEIGHT).collect();
     usable.sort_by_key(|&m| (marks[m].x0, marks[m].y0));
     let letters: Vec<usize> =
@@ -377,21 +389,28 @@ fn find_rows(marks: &[Mark], w: usize) -> Vec<Vec<usize>> {
         }
         a
     }
+    let bands = Bands::new(marks, &letters);
     for a in 0..letters.len() {
-        for b in a + 1..letters.len() {
-            let (p, q) = (&marks[letters[a]], &marks[letters[b]]);
-            let gap = (q.x0 - p.x1) as f64;
-            if gap > MAX_WORD_GAP * MAX_LETTER_HEIGHT as f64 {
-                break; // sorted by x0: nothing closer follows
-            }
-            if p.region != q.region {
-                continue;
-            }
-            let (tall, low) = (p.h().max(q.h()), p.h().min(q.h()));
-            let overlap = p.y1.min(q.y1) - p.y0.max(q.y0) + 1;
-            if gap <= MAX_WORD_GAP * tall as f64 && low * 5 >= tall * 2 && overlap * 2 >= low {
-                let (rb, ra) = (root(&mut parent, b), root(&mut parent, a));
-                parent[rb] = ra;
+        if a % 1024 == 0 {
+            ct.check()?;
+        }
+        let p = &marks[letters[a]];
+        for band in bands.between(p.y0 - MAX_LETTER_HEIGHT, p.y1) {
+            for &b in &band[band.partition_point(|&b| b <= a)..] {
+                let q = &marks[letters[b]];
+                let gap = (q.x0 - p.x1) as f64;
+                if gap > MAX_WORD_GAP * MAX_LETTER_HEIGHT as f64 {
+                    break; // sorted by x0: nothing closer follows
+                }
+                if p.region != q.region {
+                    continue;
+                }
+                let (tall, low) = (p.h().max(q.h()), p.h().min(q.h()));
+                let overlap = p.y1.min(q.y1) - p.y0.max(q.y0) + 1;
+                if gap <= MAX_WORD_GAP * tall as f64 && low * 5 >= tall * 2 && overlap * 2 >= low {
+                    let (rb, ra) = (root(&mut parent, b), root(&mut parent, a));
+                    parent[rb] = ra;
+                }
             }
         }
     }
@@ -407,7 +426,11 @@ fn find_rows(marks: &[Mark], w: usize) -> Vec<Vec<usize>> {
     }
     rows.retain(|r| is_row(marks, r) && !(r.len() == 1 && marks[r[0]].is_bar(w)));
     let mut taken: HashSet<usize> = rows.iter().flatten().copied().collect();
-    for row in &mut rows {
+    let bands = Bands::new(marks, &usable);
+    for (i, row) in rows.iter_mut().enumerate() {
+        if i % 256 == 0 {
+            ct.check()?;
+        }
         let height = tallest(marks, row);
         let faint = DOT_PEAK_SHARE * DOT_PEAK_SHARE * row.iter().fold(0f32, |p, &m| p.max(marks[m].peak)); // weaker specks are ringing
         let x0 = row.iter().map(|&m| marks[m].x0).min().unwrap() - height;
@@ -415,22 +438,51 @@ fn find_rows(marks: &[Mark], w: usize) -> Vec<Vec<usize>> {
         let y0 = row.iter().map(|&m| marks[m].y0).min().unwrap() - height / 3;
         let y1 = row.iter().map(|&m| marks[m].y1).max().unwrap() + height / 3;
         let region = marks[row[0]].region;
-        for &k in &usable {
-            let m = &marks[k];
-            if m.x0 > x1 {
-                break;
-            }
-            if taken.contains(&k) || m.region != region || m.w() > 2 * height || m.peak < faint {
-                continue;
-            }
-            if m.x1 >= x0 && m.y0 >= y0 && m.y1 <= y1 {
-                row.push(k);
-                taken.insert(k);
+        for band in bands.between(y0, y1) {
+            // sorted by x0, and no mark that counts is wider than twice the height
+            for &u in &band[band.partition_point(|&u| marks[usable[u]].x0 < x0 - 2 * height)..] {
+                let k = usable[u];
+                let m = &marks[k];
+                if m.x0 > x1 {
+                    break;
+                }
+                if taken.contains(&k) || m.region != region || m.w() > 2 * height || m.peak < faint {
+                    continue;
+                }
+                if m.x1 >= x0 && m.y0 >= y0 && m.y1 <= y1 {
+                    row.push(k);
+                    taken.insert(k);
+                }
             }
         }
         row.sort_by_key(|&m| (marks[m].x0, marks[m].y0));
     }
-    rows
+    Ok(rows)
+}
+
+/// Marks by the height of their upper edge, so that a page full of text is not searched as a whole
+/// for the neighbours of every letter.
+struct Bands(Vec<Vec<usize>>);
+
+impl Bands {
+    /// Positions in `list` per band, in the order of the list.
+    fn new(marks: &[Mark], list: &[usize]) -> Bands {
+        let mut bands = Vec::new();
+        for (i, &m) in list.iter().enumerate() {
+            let k = (marks[m].y0 / MAX_LETTER_HEIGHT) as usize;
+            if bands.len() <= k {
+                bands.resize(k + 1, Vec::new());
+            }
+            bands[k].push(i);
+        }
+        Bands(bands)
+    }
+
+    /// The bands with all marks whose upper edge lies between the two heights.
+    fn between(&self, y0: i32, y1: i32) -> &[Vec<usize>] {
+        let to = ((y1.max(0) / MAX_LETTER_HEIGHT) as usize + 1).min(self.0.len());
+        &self.0[((y0.max(0) / MAX_LETTER_HEIGHT) as usize).min(to)..to]
+    }
 }
 
 fn is_row(marks: &[Mark], row: &[usize]) -> bool {
@@ -591,7 +643,7 @@ fn ink_label(palette: &mut Vec<PaletteEntry>, solid: &[i32], back_label: i32, in
 }
 
 /// Ink coverage of the marks, enlarged with a Catmull-Rom kernel and cut at the letter edge.
-fn build(img: &Image, owner: &[i32], all: &[Mark], word: &Word, back: Rgba) -> TextPatch {
+fn build(img: &Image, owner: &[i32], all: &[Mark], word: &Word, back: Rgba, ct: Cancel) -> Result<TextPatch, Halt> {
     let (w, h) = (img.width as i32, img.height as i32);
     let marks = || word.marks.iter().map(|&m| &all[m]);
     let x0 = marks().map(|m| m.x0).min().unwrap() - MARGIN;
@@ -658,8 +710,8 @@ fn build(img: &Image, owner: &[i32], all: &[Mark], word: &Word, back: Rgba) -> T
             coverage.set(x, y, Rgba::opaque(v, v, v));
         }
     }
-    regions::absorb_small(&mut labels, fw, fh, (SCALE * SCALE) as i32, None, Cancel::never()).expect("never cancelled");
-    TextPatch {
+    regions::absorb_small(&mut labels, fw, fh, (SCALE * SCALE) as i32, None, ct)?;
+    Ok(TextPatch {
         anchor: all[word.marks[0]].pixels[0],
         x: x0,
         y: y0,
@@ -669,7 +721,7 @@ fn build(img: &Image, owner: &[i32], all: &[Mark], word: &Word, back: Rgba) -> T
         coverage,
         back_label: word.back_label,
         ink_label: word.ink_label,
-    }
+    })
 }
 
 fn catmull_rom(t: f64) -> [f64; 4] {

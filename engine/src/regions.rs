@@ -2,7 +2,8 @@
 //! on the network of regions that touch: no step after the first looks at single pixels again.
 
 use crate::color::Lab;
-use crate::par::{self, Cancel, Cancelled};
+use crate::memory;
+use crate::par::{self, Cancel, Halt};
 
 /// 4-connected regions, numbered by their first pixel in reading order.
 pub struct Regions {
@@ -30,10 +31,12 @@ struct Runs {
     region: Vec<u32>,
     /// Label and area per region.
     label: Vec<i32>,
-    area: Vec<i64>,
+    area: Vec<i32>,
 }
 
 const VOID: u32 = u32::MAX;
+/// All lists of [`Runs::new`] together, per run.
+const RUN_BYTES: usize = 24;
 
 fn root(parent: &mut [u32], mut a: u32) -> u32 {
     while parent[a as usize] != a {
@@ -44,7 +47,7 @@ fn root(parent: &mut [u32], mut a: u32) -> u32 {
 }
 
 impl Runs {
-    fn new(labels: &[i32], w: usize, h: usize, ct: Cancel) -> Result<Runs, Cancelled> {
+    fn new(labels: &[i32], w: usize, h: usize, ct: Cancel) -> Result<Runs, Halt> {
         let rows = par::map(h, ct, |y| {
             let line = &labels[y * w..(y + 1) * w];
             let mut runs: Vec<(u32, i32)> = Vec::new();
@@ -57,6 +60,7 @@ impl Runs {
         })?;
         let mut row = Vec::with_capacity(h + 1);
         let n: usize = rows.iter().map(Vec::len).sum();
+        memory::need(n * RUN_BYTES)?;
         let (mut x, mut run_label) = (Vec::with_capacity(n), Vec::with_capacity(n));
         for r in rows {
             row.push(x.len());
@@ -90,7 +94,7 @@ impl Runs {
                 } else {
                     region[i] = region[r];
                 }
-                runs.area[region[i] as usize] += (runs.end(y, i) - runs.x[i]) as i64;
+                runs.area[region[i] as usize] += (runs.end(y, i) - runs.x[i]) as i32;
             }
         }
         runs.region = region;
@@ -117,7 +121,7 @@ impl Runs {
     }
 
     /// Writes one value per region into a pixel map.
-    fn paint(&self, out: &mut [i32], ct: Cancel, value: impl Fn(u32) -> i32 + Sync) -> Result<(), Cancelled> {
+    fn paint(&self, out: &mut [i32], ct: Cancel, value: impl Fn(u32) -> i32 + Sync) -> Result<(), Halt> {
         par::rows(out, self.w, ct, |y, line| {
             for i in self.row[y]..self.row[y + 1] {
                 line[self.x[i] as usize..self.end(y, i) as usize].fill(value(self.region[i]));
@@ -126,11 +130,11 @@ impl Runs {
     }
 }
 
-pub fn components(labels: &[i32], w: usize, h: usize, ct: Cancel) -> Result<Regions, Cancelled> {
+pub fn components(labels: &[i32], w: usize, h: usize, ct: Cancel) -> Result<Regions, Halt> {
     let runs = Runs::new(labels, w, h, ct)?;
     let mut id = vec![-1; w * h];
     runs.paint(&mut id, ct, |r| if r == VOID { -1 } else { r as i32 })?;
-    Ok(Regions { id, palette: runs.label, area: runs.area.into_iter().map(|a| a as i32).collect() })
+    Ok(Regions { id, palette: runs.label, area: runs.area })
 }
 
 /// Colour distance (Oklab) at which a neighbour of a speck counts half as much as an identical one.
@@ -145,54 +149,55 @@ const VOID_DISTANCE: f32 = 0.15;
 /// A speck may turn transparent (-1), but only when it really borders transparent pixels: the
 /// image edge is never mistaken for transparency. In each round all specks choose at once, looking
 /// at the labels of the round before; then touching regions of one label unite.
-pub fn absorb_small(labels: &mut [i32], w: usize, h: usize, min_area: i32, colors: Option<&[Lab]>, ct: Cancel) -> Result<(), Cancelled> {
+pub fn absorb_small(labels: &mut [i32], w: usize, h: usize, min_area: i32, colors: Option<&[Lab]>, ct: Cancel) -> Result<(), Halt> {
     const ROUNDS: usize = 10;
     if min_area <= 1 {
         return Ok(());
     }
-    let min_area = min_area as i64;
     let mut runs = Runs::new(labels, w, h, ct)?;
     let n = runs.area.len();
     let small: Vec<bool> = runs.area.iter().map(|&a| a < min_area).collect();
     if !small.contains(&true) {
         return Ok(());
     }
-    // what every small region touches, in reading order: (region, neighbour, border)
+    // what every small region touches, in reading order: (neighbour, border). Counted, then filled:
+    // in a noisy picture this is the largest list of the whole trace.
     let is_small = |r: u32| r != VOID && small[r as usize];
-    let touching = par::map(runs.h, ct, |y| {
-        let mut t: Vec<(u32, u32, u32)> = Vec::new();
+    let each_touch = |f: &mut dyn FnMut(u32, u32, u32)| -> Result<(), Halt> {
         let mut add = |a: u32, b: u32, len: u32| {
             if a != b {
                 if is_small(a) {
-                    t.push((a, b, len));
+                    f(a, b, len);
                 }
                 if is_small(b) {
-                    t.push((b, a, len));
+                    f(b, a, len);
                 }
             }
         };
-        for i in runs.row[y] + 1..runs.row[y + 1] {
-            add(runs.region[i - 1], runs.region[i], 1);
+        for y in 0..runs.h {
+            ct.check()?;
+            for i in runs.row[y] + 1..runs.row[y + 1] {
+                add(runs.region[i - 1], runs.region[i], 1);
+            }
+            if y > 0 {
+                runs.each_overlap(y, |a, b, len| add(runs.region[a], runs.region[b], len));
+            }
         }
-        if y > 0 {
-            runs.each_overlap(y, |a, b, len| add(runs.region[a], runs.region[b], len));
-        }
-        t
-    })?;
+        Ok(())
+    };
     let mut first = vec![0usize; n + 1];
-    for t in touching.iter().flatten() {
-        first[t.0 as usize + 1] += 1;
-    }
+    each_touch(&mut |r, _, _| first[r as usize + 1] += 1)?;
     for r in 0..n {
         first[r + 1] += first[r];
     }
+    memory::need(first[n] * size_of::<(u32, u32)>() + n * 32)?;
     let mut at = first.clone();
     let mut border = vec![(0u32, 0u32); first[n]];
-    for &(r, other, len) in touching.iter().flatten() {
+    each_touch(&mut |r, other, len| {
         border[at[r as usize]] = (other, len);
         at[r as usize] += 1;
-    }
-    drop(touching);
+    })?;
+    drop(at);
 
     let mut parent: Vec<u32> = (0..n as u32).collect();
     // small regions that have united stay a chain of their original parts, so their borders can
@@ -252,13 +257,19 @@ pub fn absorb_small(labels: &mut [i32], w: usize, h: usize, min_area: i32, color
         for &(r, label) in &chosen {
             runs.label[r as usize] = label;
         }
-        for &(r, label) in &chosen {
+        // each walks the parts it has now: what unites with it meanwhile looks for itself, and a chain
+        // that grew while it was walked would make a long row of specks quadratic
+        let ends: Vec<u32> = chosen.iter().map(|&(r, _)| last[r as usize]).collect();
+        for (k, (&(r, label), &end)) in chosen.iter().zip(&ends).enumerate() {
+            if k % 1024 == 0 {
+                ct.check()?;
+            }
             if label < 0 {
                 continue;
             }
             let mut me = root(&mut parent, r);
             let mut part = r;
-            while part != VOID {
+            loop {
                 for k in first[part as usize]..first[part as usize + 1] {
                     let other = border[k].0;
                     if other == VOID {
@@ -275,8 +286,9 @@ pub fn absorb_small(labels: &mut [i32], w: usize, h: usize, min_area: i32, color
                         me = keep;
                     }
                 }
-                // the chain grows while it is walked; parts added at its end have the same label
-                // and need no look of their own, but looking does no harm
+                if part == end {
+                    break;
+                }
                 part = next[part as usize];
             }
         }
@@ -291,6 +303,9 @@ pub fn absorb_small(labels: &mut [i32], w: usize, h: usize, min_area: i32, color
     for r in 0..n as u32 {
         let top = root(&mut parent, r);
         runs.label[r as usize] = runs.label[top as usize];
+    }
+    if runs.label.iter().all(|&l| l < 0) {
+        return Ok(()); // nothing but specks on transparency: better those than an empty picture
     }
     runs.paint(labels, ct, |r| if r == VOID { -1 } else { runs.label[r as usize] })
 }

@@ -1,8 +1,8 @@
 use crate::image::Image;
-use crate::par::{self, Cancel, Cancelled};
+use crate::par::{self, Cancel, Halt};
 
 /// 3x3 per-channel median: knocks down sensor noise and JPEG speckle before clustering.
-pub fn median3x3(src: &Image, ct: Cancel) -> Result<Image, Cancelled> {
+pub fn median3x3(src: &Image, ct: Cancel) -> Result<Image, Halt> {
     let (w, h) = (src.width, src.height);
     let mut dst = vec![0u8; w * h * 4];
     let sp = &src.pixels;

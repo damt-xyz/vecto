@@ -126,6 +126,35 @@ fn parallel_work_comes_back_in_order() {
 // ------------------------------------------------------------------------------------- regions
 
 /// One label per letter; '.' is transparent.
+#[test]
+fn work_inside_work_shares_the_processors() {
+    use std::sync::atomic::AtomicUsize;
+    let (now, most) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    let out = par::map(64, Cancel::never(), |a| {
+        par::map(64, Cancel::never(), |b| {
+            most.fetch_max(now.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
+            std::thread::sleep(std::time::Duration::from_micros(200));
+            now.fetch_sub(1, Ordering::SeqCst);
+            a * 64 + b
+        })
+        .unwrap()
+    });
+    assert_eq!(out.unwrap().concat(), (0..64 * 64).collect::<Vec<_>>());
+    let processors = std::thread::available_parallelism().map_or(1, |n| n.get());
+    assert!(most.load(Ordering::SeqCst) <= processors, "{most:?} at once on {processors} processors");
+}
+
+#[test]
+fn a_block_nobody_has_is_refused() {
+    use crate::memory;
+    use crate::par::Halt;
+    assert_eq!(memory::need(1 << 20), Ok(()));
+    assert_eq!(memory::need(1 << 60), Err(Halt::OutOfMemory));
+    assert_eq!(memory::need(usize::MAX), Err(Halt::OutOfMemory));
+    // asking costs nothing: a trace still works
+    run(&discs(WHITE, &[Rgba::opaque(200, 30, 30)]));
+}
+
 fn map(rows: &[&str]) -> (Vec<i32>, usize, usize) {
     let labels = rows.iter().flat_map(|r| r.bytes()).map(|b| if b == b'.' { -1 } else { (b - b'a') as i32 }).collect();
     (labels, rows[0].len(), rows.len())
@@ -152,7 +181,9 @@ fn a_speck_joins_its_longest_neighbour() {
     assert_eq!(absorb(&["aaaaaa", "abdbaa", "abbbaa", "aaaaaa"], 3, None), ["aaaaaa", "abbbaa", "abbbaa", "aaaaaa"]);
     // the picture's edge is no transparency, a real hole is one
     assert_eq!(absorb(&["baaa", "aaaa"], 2, None), ["aaaa", "aaaa"]);
-    assert_eq!(absorb(&["....", ".b..", "...."], 2, None), ["....", "....", "...."]);
+    assert_eq!(absorb(&["....", ".b..", "..aa"], 2, None), ["....", "....", "..aa"]);
+    // but not every speck of a picture disappears in it
+    assert_eq!(absorb(&["....", ".b..", "...."], 2, None), ["....", ".b..", "...."]);
 }
 
 #[test]
@@ -289,6 +320,64 @@ fn thin_smooth_lines_do_not_vanish() {
     assert!((120..240).contains(&line.pixel_count), "{} pixels", line.pixel_count);
 }
 
+/// Share of the pixels (percent) whose drawn colour is visibly off.
+fn visibly_off(img: &Image, t: &Trace) -> f64 {
+    let off = (0..img.width * img.height).filter(|&i| {
+        let Some(e) = usize::try_from(t.labels[i]).ok().map(|l| &t.document.palette[l]) else { return true };
+        let drawn = match &e.gradient {
+            Some(g) => g.color_at((i % img.width) as f64 + 0.5, (i / img.width) as f64 + 0.5),
+            None => [e.color.r as f64, e.color.g as f64, e.color.b as f64],
+        };
+        (0..3).any(|c| (drawn[c] - img.pixels[i * 4 + c] as f64).abs() > 14.0)
+    });
+    off.count() as f64 * 100.0 / t.labels.len() as f64
+}
+
+/// A card with a fade from top to bottom on a page of one colour, with an optional white frame.
+fn card(page: Rgba, top: Rgba, bottom: Rgba, frame: usize) -> Image {
+    picture(400, 300, |x, y| {
+        let inside = |d: usize| (60 - d..340 + d).contains(&x) && (50 - d..250 + d).contains(&y);
+        let mix = |a: u8, b: u8| (a as f64 + (b as f64 - a as f64) * (y as f64 - 50.0) / 199.0).round() as u8;
+        if inside(0) {
+            Rgba::opaque(mix(top.r, bottom.r), mix(top.g, bottom.g), mix(top.b, bottom.b))
+        } else if inside(frame) {
+            WHITE
+        } else {
+            page
+        }
+    })
+}
+
+#[test]
+fn a_page_in_the_colour_of_a_gradient_keeps_its_own() {
+    let rgb = Rgba::opaque;
+    // the page is nearly the colour the gradient has somewhere in the middle
+    for (page, top, bottom) in [
+        (rgb(52, 110, 197), rgb(40, 90, 180), rgb(65, 130, 213)),
+        (rgb(246, 75, 42), rgb(227, 63, 26), rgb(255, 87, 62)),
+        (rgb(110, 201, 79), rgb(112, 196, 77), rgb(84, 231, 96)),
+    ] {
+        for frame in [0, 6] {
+            let img = card(page, top, bottom, frame);
+            let t = run(&img);
+            let off = visibly_off(&img, &t);
+            assert!(off < 1.0, "{page:?} with frame {frame}: {off:.2} % off, {:?}", t.document.palette);
+            assert!(t.document.palette.iter().any(|e| e.gradient.is_some()));
+        }
+    }
+}
+
+#[test]
+fn a_fade_to_black_or_white_stays_one_gradient() {
+    // the fitted ends lie outside the colour range and must not be cut off there
+    for (w, h) in [(200, 150), (320, 90)] {
+        let img = picture(w, h, |x, _| grey((x * 255 / (w - 1)) as u8));
+        let t = run(&img);
+        assert_eq!(t.document.regions.len(), 1, "{w}x{h}: {:?}", t.document.palette);
+        assert!(visibly_off(&img, &t) < 0.1);
+    }
+}
+
 // -------------------------------------------------------------------------------- whole traces
 
 #[test]
@@ -303,6 +392,20 @@ fn a_trace_can_be_cancelled_and_reports_its_stages() {
     let seen = seen.into_inner().unwrap();
     assert_eq!(seen.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), crate::STAGES);
     assert!(seen.windows(2).all(|p| p[0].1 < p[1].1));
+}
+
+#[test]
+fn what_is_there_is_drawn_however_small() {
+    use crate::options::Style;
+    let one = picture(5, 5, |x, y| if (x, y) == (2, 2) { BLACK } else { Rgba::default() });
+    let three = picture(9, 9, |x, y| if x % 4 == 0 && y == 4 { BLACK } else { Rgba::default() });
+    let dither = picture(8, 8, |x, y| if (x + y) % 2 == 0 { BLACK } else { Rgba::default() });
+    for (name, img) in [("one", &one), ("three", &three), ("dither", &dither)] {
+        for style in [Style::Auto, Style::Crisp, Style::Blended, Style::Photo] {
+            let t = trace(img, &Options { style, ..Options::default() }, Cancel::never(), None).unwrap();
+            assert!(!t.document.regions.is_empty(), "{name} {style:?}");
+        }
+    }
 }
 
 #[test]

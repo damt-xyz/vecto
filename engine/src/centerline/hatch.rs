@@ -13,7 +13,7 @@ use crate::document::StrokePath;
 use crate::geometry::{Cubic, Vec2, v2};
 use crate::math;
 use crate::netsort::{cmp_f64, sort_by, sort_f64};
-use crate::par::{Cancel, Cancelled};
+use crate::par::{Cancel, Halt};
 use std::f64::consts::PI;
 
 /// Family members share a direction within this angle (degrees).
@@ -65,7 +65,7 @@ impl Line {
     }
 }
 
-pub fn propose(chains: &[Run], owned: &[bool], walker: &Walker, id: i32, s: &Sheet, g: &Gauge, ink: usize, ct: Cancel) -> Result<Vec<StrokePath>, Cancelled> {
+pub fn propose(chains: &[Run], owned: &[bool], walker: &Walker, id: i32, s: &Sheet, g: &Gauge, ink: usize, ct: Cancel) -> Result<Vec<StrokePath>, Halt> {
     let mut lines: Vec<Line> = Vec::new();
     for (run, _) in chains.iter().zip(owned).filter(|(r, owned)| !r.closed && !**owned) {
         ct.check()?;

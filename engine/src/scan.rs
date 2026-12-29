@@ -3,7 +3,7 @@
 
 use crate::image::{Image, Rgba};
 use crate::math;
-use crate::par::{self, Cancel, Cancelled};
+use crate::par::{self, Cancel, Halt};
 use crate::segmentation::OPAQUE;
 
 /// Side of the Sauvola window (odd). It must comfortably exceed the widest expected stroke so a
@@ -23,7 +23,7 @@ const DEVIATION_RANGE: f64 = 128.0;
 const SOLID_INK_FLOOR: f64 = 31.0;
 
 /// The line-art front end: a two-colour opaque raster the standard pipeline then traces.
-pub fn to_ink_paper(src: &Image, ct: Cancel) -> Result<Image, Cancelled> {
+pub fn to_ink_paper(src: &Image, ct: Cancel) -> Result<Image, Halt> {
     let (w, h) = (src.width, src.height);
     let mut ink = ink_mask(src, ct)?;
     bridge_diagonal_contacts(&mut ink, w, h);
@@ -46,7 +46,7 @@ fn luminance(src: &Image) -> Vec<u8> {
 /// Sauvola thresholding via integral images: a pixel is ink when its luminance is below
 /// `m * (1 + k * (d / R - 1))` with the mean and deviation over the local window. Local statistics
 /// make it immune to the uneven lighting that defeats any global threshold.
-pub fn ink_mask(src: &Image, ct: Cancel) -> Result<Vec<bool>, Cancelled> {
+pub fn ink_mask(src: &Image, ct: Cancel) -> Result<Vec<bool>, Halt> {
     let (w, h) = (src.width, src.height);
     let lum = luminance(src);
     // integral images of the values and their squares, with a zero row and column in front

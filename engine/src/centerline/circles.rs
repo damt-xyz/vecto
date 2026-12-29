@@ -10,7 +10,7 @@ use crate::document::StrokePath;
 use crate::geometry::{Cubic, Vec2, v2};
 use crate::math;
 use crate::netsort::sort_f64;
-use crate::par::{Cancel, Cancelled};
+use crate::par::{Cancel, Halt};
 use std::f64::consts::PI;
 
 #[derive(Clone, Copy, Debug)]
@@ -25,7 +25,7 @@ pub struct Circle {
 /// `eligible` and `protected` are per component; a protected component never yields a circle.
 /// Linear in the number of pixels: verified round cavities are disjoint and width searches are
 /// capped at 0.4 times the inner radius.
-pub fn propose(s: &Sheet, eligible: &[bool], ct: Cancel) -> Result<Vec<Circle>, Cancelled> {
+pub fn propose(s: &Sheet, eligible: &[bool], ct: Cancel) -> Result<Vec<Circle>, Halt> {
     let (w, h) = (s.w, s.h);
     let mut found = Vec::new();
     if !eligible.contains(&true) {

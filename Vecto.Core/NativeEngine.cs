@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Reflection;
 using System.Runtime.InteropServices;
 
 namespace Vecto.Core;
@@ -42,16 +41,31 @@ internal static class NativeEngine
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     static extern void vecto_free(Block block);
 
-    static NativeEngine()
+    static readonly Lazy<string?> Unusable = new(() => ProblemWith(vecto_format));
+
+    /// <summary>What is wrong with the library, or null.</summary>
+    internal static string? ProblemWith(Func<uint> format)
     {
-        uint found = vecto_format();
-        if (found != Format)
-            throw new InvalidOperationException($"The tracing engine next to {Assembly.GetExecutingAssembly().GetName().Name} has format {found}, expected {Format}. Rebuild or reinstall Vecto.");
+        try
+        {
+            uint found = format();
+            return found == Format ? null
+                : $"The tracing engine ({Library}) does not belong to this version of Vecto: format {found}, expected {Format}. Reinstall or rebuild Vecto.";
+        }
+        catch (DllNotFoundException)
+        {
+            return $"The tracing engine ({Library}) is missing or cannot be loaded. It belongs next to the program. Reinstall or rebuild Vecto.";
+        }
+        catch (Exception e) when (e is BadImageFormatException or EntryPointNotFoundException)
+        {
+            return $"The tracing engine ({Library}) next to the program does not fit this computer or this version of Vecto. Reinstall or rebuild Vecto.";
+        }
     }
 
     public static TraceResult Trace(RasterImage image, TraceOptions o, CancellationToken ct, Action<string, double>? progress)
     {
         ct.ThrowIfCancellationRequested();
+        if (Unusable.Value is { } problem) throw new InvalidOperationException(problem);
         var options = new Options
         {
             PaletteMode = (int)o.PaletteMode, MaxColors = o.MaxColors, ColorCount = o.ColorCount, Style = (int)o.Style, Detail = (int)o.Detail,
@@ -81,6 +95,7 @@ internal static class NativeEngine
                     0 => Read(Bytes(block)),
                     1 => throw new OperationCanceledException(ct),
                     2 => throw new ArgumentException("the picture or the options are not valid"),
+                    4 => throw new InsufficientMemoryException($"There is not enough free memory to trace this picture ({image.Width}×{image.Height} pixels). Close other programs, or make the picture smaller."),
                     _ => throw new InvalidOperationException("The tracing engine stopped: " + System.Text.Encoding.UTF8.GetString(Bytes(block))),
                 };
             }

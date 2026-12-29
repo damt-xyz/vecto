@@ -15,7 +15,7 @@ use crate::document::StrokePath;
 use crate::geometry::{Cubic, Vec2, v2};
 use crate::math;
 use crate::netsort::sort_f64;
-use crate::par::{Cancel, Cancelled};
+use crate::par::{Cancel, Halt};
 use std::collections::{HashSet, VecDeque};
 use std::f64::consts::PI;
 
@@ -69,7 +69,7 @@ impl Side {
     }
 }
 
-pub fn recover(arc: &Arc, chains: &[Run], owned: &mut [bool], id: i32, s: &Sheet, g: &Gauge, ink: usize, strokes: &mut Vec<StrokePath>, ct: Cancel) -> Result<(), Cancelled> {
+pub fn recover(arc: &Arc, chains: &[Run], owned: &mut [bool], id: i32, s: &Sheet, g: &Gauge, ink: usize, strokes: &mut Vec<StrokePath>, ct: Cancel) -> Result<(), Halt> {
     let cross = (2.0 * arc.circle.radius * arc.width).sqrt();
     let mut f = Finder {
         arc,

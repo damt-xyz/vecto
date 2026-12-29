@@ -21,6 +21,11 @@
   anything was improved, it gave exactly the same drawing as the old engine in all 473 test traces. On a 16-core PC
   a 1600 x 900 banner now traces in about 0.4 instead of 1.2 seconds, and a 12-megapixel picture in 1.7 instead of
   7.7 seconds. The app and the command line look and work as before.
+- **Too little memory is a message now, not a crash.** When the computer runs out of memory while a picture is being
+  traced, the trace stops and Vecto tells you so. The app and everything open in it stay as they are. Pictures
+  larger than Vecto can hold (about 23,000 x 23,000 pixels) are refused with a clear message too.
+- **Pictures of a few pixels are no longer empty.** A picture with one to three visible pixels, or with nothing but
+  single dots on transparency, used to trace to nothing at all.
 - **A slow PDF no longer replaces a newer picture.** In the app, opening a picture while a PDF page was still being
   prepared could end with the PDF on screen. Whatever you open last now stays.
 - **`vecto render` and `vecto bench` never overwrite their own input.** `vecto render drawing.svg -o drawing.svg`

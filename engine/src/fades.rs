@@ -10,11 +10,12 @@ use crate::geometry::v2;
 use crate::gradient::{Gradient, Stop};
 use crate::image::{Image, Rgba};
 use crate::math;
-use crate::netsort::{cmp_f64, sort_f64};
-use crate::par::{self, Cancel, Cancelled};
+use crate::netsort::sort_f64;
+use crate::palette;
+use crate::par::{self, Cancel, Halt};
 use crate::regions;
 use crate::segmentation::OPAQUE;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 /// One gradient of the picture and the flat colour that stands in for it while tracing.
@@ -78,6 +79,8 @@ const MAX_CREEP_STEP: f64 = 6.0;
 const KEPT_ERROR: f64 = 8.0;
 /// Oklab distance to the shapes on a gradient at which its average colour is a good stand-in.
 const GOOD_CLEARANCE: f64 = 0.2;
+/// The same to colours elsewhere in the picture: enough not to be merged with them.
+const OUTSIDE_CLEARANCE: f64 = 0.08;
 /// Error from which a rim pixel is a shape's and not noise, when choosing the stand-in.
 const SHAPE_ERROR: f64 = 30.0;
 /// Rim of partly covered pixels around a gradient area, px.
@@ -126,11 +129,14 @@ impl Fades {
         self.owner.iter().filter(|&&o| o != 0).count() as f64 / self.owner.len() as f64
     }
 
-    /// The flattened picture with the gradient areas transparent, so they don't cost palette colours.
+    /// The flattened picture with the gradient areas transparent, so they don't cost palette
+    /// colours; also the pixels of their rim that show nothing but the stand-in colour.
     pub fn without_fades(&self) -> Image {
+        const SAME: f32 = 0.04;
+        let targets: Vec<Lab> = self.list.iter().map(|f| Lab::of(f.target)).collect();
         let mut img = self.flat.clone();
-        for (p, &o) in img.pixels.chunks_exact_mut(4).zip(&self.owner) {
-            if o != 0 {
+        for ((p, &o), &r) in img.pixels.chunks_exact_mut(4).zip(&self.owner).zip(&self.rim) {
+            if o != 0 || (r != 0 && Lab::from_rgb(p[0], p[1], p[2]).dist_sq(&targets[r as usize - 1]) < SAME * SAME) {
                 p[3] = 0;
             }
         }
@@ -143,6 +149,10 @@ impl Fades {
         for i in 0..labels.len() {
             if self.owner[i] != 0 {
                 labels[i] = first + self.owner[i] as i32 - 1;
+            } else if labels[i] < 0 && px[i * 4 + 3] >= OPAQUE {
+                // the picture has no colour of its own beside its gradients
+                let lab = Lab::from_rgb(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
+                labels[i] = first + palette::nearest(&lab, &centers[first as usize..]).0 as i32;
             } else if self.rim[i] != 0 && labels[i] >= 0 {
                 let lab = Lab::from_rgb(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
                 let own = first + self.rim[i] as i32 - 1;
@@ -156,7 +166,7 @@ impl Fades {
     /// Regions beside a gradient whose own colour is as close to it as two palette colours may be
     /// before they merge (`merge_distance`, Oklab) join it, specks from further away: JPEG colour
     /// bleeding, mostly. Known flat shapes stay.
-    pub fn absorb_near(&self, source: &Image, labels: &mut [i32], first: i32, merge_distance: f64, ct: Cancel) -> Result<(), Cancelled> {
+    pub fn absorb_near(&self, source: &Image, labels: &mut [i32], first: i32, merge_distance: f64, ct: Cancel) -> Result<(), Halt> {
         const SPECK: i32 = 100;
         const SPECK_REACH: f64 = 1.8;
         const MAX_ERROR: f64 = 24.0;
@@ -266,7 +276,7 @@ impl Grid {
     }
 }
 
-fn build_grid(img: &Image, ct: Cancel) -> Result<Grid, Cancelled> {
+fn build_grid(img: &Image, ct: Cancel) -> Result<Grid, Halt> {
     let c = if img.width.max(img.height) <= 400 { 2 } else { 4 };
     let (gw, gh, w) = (img.width / c, img.height / c, img.width);
     let mut g = Grid { cell: c, w: gw, h: gh, color: Vec::new(), smooth: Vec::new() };
@@ -767,13 +777,22 @@ fn round_to(v: f64, steps: f64) -> f64 {
     (v * steps).round_ties_even() / steps
 }
 
-/// Moves an end stop outward along its segment's slope, never beyond doubling the segment.
+/// Moves an end stop outward along its segment's slope, never beyond doubling the segment, nor to
+/// where a channel would leave its range: cut off there, the colour would no longer fit its place.
 fn extend(at: &mut [f64], stop: &mut [Rgb], end: usize, next: usize, by: f64) {
     let span = (at[next] - at[end]).abs();
     if by <= 0.0 || span < 1e-6 {
         return;
     }
-    let far = math::min(by, span) / span;
+    const SLACK: f64 = 2.0; // levels; a channel that is as good as constant holds nothing up
+    let mut far = math::min(by, span) / span;
+    for c in 0..3 {
+        let step = stop[end][c] - stop[next][c];
+        let room = if step > 0.0 { 255.0 + SLACK - stop[end][c] } else { stop[end][c] + SLACK };
+        if step.abs() * far > room {
+            far = math::max(room / step.abs(), 0.0);
+        }
+    }
     for c in 0..3 {
         stop[end][c] = (stop[end][c] + far * (stop[end][c] - stop[next][c])).clamp(0.0, 255.0);
     }
@@ -1018,13 +1037,103 @@ fn sloped(g: &Grid, cells: &[usize], gradient: &Gradient) -> bool {
 
 // ------------------------------------------------------------------------------------ finding
 
+/// Groups of touching cells of one colour, whatever lies between them and the rest.
+fn flat_groups(g: &Grid) -> Vec<(Vec<usize>, [f32; 3])> {
+    /// Largest distance (levels) of a cell from the first one of its group.
+    const SAME: f32 = 2.0;
+    let mut groups = Vec::new();
+    let mut seen = vec![false; g.color.len()];
+    let mut stack = Vec::new();
+    for s in 0..seen.len() {
+        if seen[s] || !g.smooth[s] {
+            continue;
+        }
+        let first = g.color[s];
+        let mut group = Vec::new();
+        seen[s] = true;
+        stack.push(s);
+        while let Some(i) = stack.pop() {
+            group.push(i);
+            let mut visit = |j: usize| {
+                if !seen[j] && g.smooth[j] && (0..3).all(|k| (g.color[j][k] - first[k]).abs() <= SAME) {
+                    seen[j] = true;
+                    stack.push(j);
+                }
+            };
+            let (x, y) = (i % g.w, i / g.w);
+            if x > 0 {
+                visit(i - 1);
+            }
+            if x + 1 < g.w {
+                visit(i + 1);
+            }
+            if y > 0 {
+                visit(i - g.w);
+            }
+            if y + 1 < g.h {
+                visit(i + g.w);
+            }
+        }
+        if group.len() >= MIN_PART {
+            let mut sum = [0f32; 3];
+            for &i in &group {
+                for k in 0..3 {
+                    sum[k] += g.color[i][k] - first[k];
+                }
+            }
+            let n = group.len() as f32;
+            groups.push((group, [first[0] + sum[0] / n, first[1] + sum[1] / n, first[2] + sum[2] / n]));
+        }
+    }
+    groups
+}
+
+/// A flat area beside a gradient can have just its colour somewhere along the border, and no edge
+/// between them there. It gives itself away by staying the same where the gradient changes: such
+/// cells are flat shapes, and no part of the gradient. A calm stretch in the midst of the gradient
+/// is none: most of its cells were found to belong there, and the gradient explains them.
+fn set_flat_areas_apart(g: &Grid, groups: &[(Vec<usize>, [f32; 3])], found: &mut Found) {
+    /// Change (levels) the gradient would show across the area; the ends of a badly fitted one are
+    /// off by less.
+    const CHANGE: f64 = 20.0;
+    let mut flat = vec![false; g.color.len()];
+    let mut own = vec![false; g.color.len()];
+    for &i in &found.cells {
+        own[i] = true;
+    }
+    for (group, color) in groups.iter().filter(|g| g.0.len() >= MIN_CELLS) {
+        if 2 * group.iter().filter(|&&i| own[i] && g.error(i, &found.gradient) <= MAX_TAIL_ERROR).count() > group.len() {
+            continue;
+        }
+        let stride = (group.len() / 400).max(1);
+        let mut lo = [f64::INFINITY; 3];
+        let mut hi = [f64::NEG_INFINITY; 3];
+        for &i in group.iter().step_by(stride) {
+            let c = found.gradient.color_at(g.x(i), g.y(i));
+            for k in 0..3 {
+                lo[k] = lo[k].min(c[k]);
+                hi[k] = hi[k].max(c[k]);
+            }
+        }
+        if (0..3).all(|k| hi[k] - lo[k] < CHANGE) {
+            continue;
+        }
+        let c = color.map(|v| (v as f64).round_ties_even() as u8);
+        for &i in group {
+            flat[i] = true;
+            found.shapes.push((i, Rgba::opaque(c[0], c[1], c[2])));
+        }
+    }
+    found.cells.retain(|&i| !flat[i]);
+}
+
 struct Found {
     cells: Vec<usize>,
     gradient: Gradient,
     shapes: Vec<(usize, Rgba)>,
 }
 
-pub fn find(img: &Image, ct: Cancel) -> Result<Option<Fades>, Cancelled> {
+pub fn find(img: &Image, ct: Cancel) -> Result<Option<Fades>, Halt> {
     let g = build_grid(img, ct)?;
     if g.w < 4 || g.h < 4 {
         return Ok(None);
@@ -1105,6 +1214,15 @@ pub fn find(img: &Image, ct: Cancel) -> Result<Option<Fades>, Cancelled> {
         return Ok(None);
     }
 
+    let groups = flat_groups(&g);
+    for f in &mut found {
+        set_flat_areas_apart(&g, &groups, f);
+    }
+    found.retain(|f| !f.cells.is_empty());
+    if found.is_empty() {
+        return Ok(None);
+    }
+
     let mut owner = vec![0u8; img.width * img.height];
     let mut taken = Taken { map: vec![false; owner.len()], list: Vec::new() };
     for (k, f) in found.iter().enumerate() {
@@ -1126,7 +1244,7 @@ struct Taken {
 /// between the shapes on top (inside an "o", the strip next to an edge). A piece counts only when
 /// real edges bound it: where a flat shape merely passes through the gradient's colour the match
 /// fades out gradually instead.
-fn own(img: &Image, g: &Grid, f: &Found, owner: &mut [u8], id: u8, taken: &mut Taken, ct: Cancel) -> Result<(), Cancelled> {
+fn own(img: &Image, g: &Grid, f: &Found, owner: &mut [u8], id: u8, taken: &mut Taken, ct: Cancel) -> Result<(), Halt> {
     let (w, h, c) = (img.width, img.height, g.cell);
     let px = &img.pixels;
     let gradient = &f.gradient;
@@ -1292,7 +1410,7 @@ fn own(img: &Image, g: &Grid, f: &Found, owner: &mut [u8], id: u8, taken: &mut T
 // --------------------------------------------------------------------------------- flattening
 
 /// Returns the fades with their colours, the rim map and the flattened picture.
-fn flatten(img: &Image, gradients: Vec<Arc<Gradient>>, owner: &[u8], ct: Cancel) -> Result<(Vec<Fade>, Vec<u8>, Image), Cancelled> {
+fn flatten(img: &Image, gradients: Vec<Arc<Gradient>>, owner: &[u8], ct: Cancel) -> Result<(Vec<Fade>, Vec<u8>, Image), Halt> {
     let (w, h) = (img.width, img.height);
     let px = &img.pixels;
     let mut rim = vec![0u8; owner.len()];
@@ -1380,6 +1498,7 @@ fn flatten(img: &Image, gradients: Vec<Arc<Gradient>>, owner: &[u8], ct: Cancel)
         if owner[best] != 0 { Other::Fade(owner[best] as usize - 1) } else { Other::Pixel(best) }
     })?;
 
+    let mut outside = colors_outside(px, owner, &rim);
     let fades: Vec<Fade> = gradients
         .iter()
         .enumerate()
@@ -1395,7 +1514,9 @@ fn flatten(img: &Image, gradients: Vec<Arc<Gradient>>, owner: &[u8], ct: Cancel)
                 }
             }
             let mean = mean_color(px, owner, id);
-            Fade { gradient: gradient.clone(), target: stand_in(gradient, mean, &beside), mean }
+            let target = stand_in(gradient, mean, &beside, &outside);
+            outside.push(Lab::of(target));
+            Fade { gradient: gradient.clone(), target, mean }
         })
         .collect();
 
@@ -1464,34 +1585,79 @@ fn mean_color(px: &[u8], owner: &[u8], id: u8) -> Rgba {
     Rgba::opaque((sum[0] / n) as u8, (sum[1] / n) as u8, (sum[2] / n) as u8)
 }
 
-/// The stand-in is the average colour, unless a shape on the gradient has nearly that colour and
-/// would vanish in the flattened picture: then the gradient's own colour farthest from all shapes.
-/// (Not always the farthest: in a very dark one, JPEG noise weighs far more.)
-fn stand_in(gradient: &Gradient, mean: Rgba, beside: &[Lab]) -> Rgba {
-    let clearance = |c: Rgba| -> f64 {
-        if beside.is_empty() {
-            return 1.0;
+/// Colours that fill a noticeable part of the picture outside its gradients.
+fn colors_outside(px: &[u8], owner: &[u8], rim: &[u8]) -> Vec<Lab> {
+    /// Share of the sampled pixels from which a colour counts.
+    const SHARE: usize = 2000;
+    let mut bins: HashMap<u32, ([u64; 3], u64)> = HashMap::new();
+    let mut n = 0;
+    for i in (0..owner.len()).step_by((owner.len() / 200_000).max(1)) {
+        if owner[i] != 0 || rim[i] != 0 || px[i * 4 + 3] < OPAQUE {
+            continue;
         }
+        n += 1;
+        let p = &px[i * 4..i * 4 + 3];
+        let bin = bins.entry((p[0] as u32 >> 3) << 10 | (p[1] as u32 >> 3) << 5 | p[2] as u32 >> 3).or_default();
+        for c in 0..3 {
+            bin.0[c] += p[c] as u64;
+        }
+        bin.1 += 1;
+    }
+    let mut colors: Vec<(u32, Lab)> = bins
+        .into_iter()
+        .filter(|(_, (_, k))| *k as usize > n / SHARE)
+        .map(|(key, (s, k))| (key, Lab::from_rgb((s[0] / k) as u8, (s[1] / k) as u8, (s[2] / k) as u8)))
+        .collect();
+    colors.sort_unstable_by_key(|c| c.0); // a hash map has no order of its own
+    colors.into_iter().map(|c| c.1).collect()
+}
+
+/// The stand-in is the average colour, unless a shape on the gradient or a colour elsewhere in the
+/// picture is too much like it and would melt into it in the flattened picture. Then the
+/// gradient's own colours are tried, and after them any colour: the mildest one, nearest to the
+/// average, that keeps clear of all others. (Not simply the farthest: next to a very dark one,
+/// JPEG noise weighs far more.)
+fn stand_in(gradient: &Gradient, mean: Rgba, beside: &[Lab], outside: &[Lab]) -> Rgba {
+    // at least 1 is good
+    let clearance = |c: Rgba| -> f64 {
         let lab = Lab::of(c);
         let mut d: Vec<f32> = beside.iter().map(|v| v.dist_sq(&lab)).collect();
-        d.sort_unstable_by(|a, b| cmp_f64(*a as f64, *b as f64));
-        (d[d.len() / 20] as f64).sqrt()
+        d.sort_unstable_by(f32::total_cmp);
+        let near = d.get(d.len() / 20).map_or(1.0, |d| (*d as f64).sqrt() / GOOD_CLEARANCE);
+        let far = outside.iter().map(|v| v.dist_sq(&lab)).fold(f32::MAX, f32::min);
+        near.min((far as f64).sqrt() / OUTSIDE_CLEARANCE)
     };
     let mut target = mean;
     let mut best = clearance(mean);
-    if best >= GOOD_CLEARANCE {
+    if best >= 1.0 {
         return target;
     }
+    let mut attempt = |c: Rgba, best: &mut f64| {
+        let d = clearance(c);
+        if d > *best {
+            *best = d;
+            target = c;
+        }
+    };
     for pair in gradient.stops.windows(2) {
         let (p, s) = (pair[0].color, pair[1].color);
         for q in 0..=4 {
             let mix = |a: u8, b: u8| (a as i32 + (b as i32 - a as i32) * q / 4) as u8;
-            let c = Rgba::opaque(mix(p.r, s.r), mix(p.g, s.g), mix(p.b, s.b));
-            let d = clearance(c);
-            if d > best {
-                best = d;
-                target = c;
-            }
+            attempt(Rgba::opaque(mix(p.r, s.r), mix(p.g, s.g), mix(p.b, s.b)), &mut best);
+        }
+    }
+    // half the wished-for distance will do before a colour from outside the gradient is worth it
+    if best >= 0.5 {
+        return target;
+    }
+    const LEVELS: [u8; 5] = [16, 72, 128, 184, 240];
+    let from = Lab::of(mean);
+    let mut any: Vec<Rgba> = LEVELS.iter().flat_map(|&r| LEVELS.iter().flat_map(move |&g| LEVELS.iter().map(move |&b| Rgba::opaque(r, g, b)))).collect();
+    any.sort_by(|a, b| Lab::of(*a).dist_sq(&from).total_cmp(&Lab::of(*b).dist_sq(&from)));
+    for c in any {
+        attempt(c, &mut best);
+        if best >= 1.0 {
+            break;
         }
     }
     target

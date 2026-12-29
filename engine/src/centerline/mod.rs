@@ -33,7 +33,7 @@ use crate::image::Rgba;
 use crate::math::{self, wrap};
 use crate::netsort::sort_f64;
 use crate::options::Params;
-use crate::par::{Cancel, Cancelled};
+use crate::par::{Cancel, Halt};
 use crate::regions;
 use skeleton::Sheet;
 use std::f64::consts::PI;
@@ -76,7 +76,7 @@ impl Comp {
 
 /// Replaces the line-like ink with strokes and relabels their pixels to paper in place. Returns
 /// the strokes in scan order.
-pub fn extract(labels: &mut [i32], palette: &[PaletteEntry], p: &Params, w: usize, h: usize, ct: Cancel) -> Result<Vec<StrokePath>, Cancelled> {
+pub fn extract(labels: &mut [i32], palette: &[PaletteEntry], p: &Params, w: usize, h: usize, ct: Cancel) -> Result<Vec<StrokePath>, Halt> {
     let lum = |c: Rgba| 0.299 * c.r as f64 + 0.587 * c.g as f64 + 0.114 * c.b as f64;
     let (mut ink, mut paper) = (0, 0);
     for c in 1..palette.len() {
