@@ -19,12 +19,15 @@
   smoothed edges and gives such logos fewer shapes and points. Real pixel art is still traced pixel by pixel.
 - **Smoother, more exact curves with fewer points.** The step that turns pixel edges into curves has been rewritten.
   Ellipses are now real ellipses made of four curves, straight sides are straight, slightly curved ones no longer
-  become lines, and the points sit where they are needed. On 93 test pictures 36 % fewer edge pixels are clearly off
-  at the normal detail level, with 6 % fewer points.
+  become lines, and the points sit where they are needed. On 93 test pictures 41 % fewer edge pixels are clearly off
+  at the normal detail level, with 7 % fewer points.
 - **Shapes that cover each other meet cleanly.** Where three colours meet, such as a sun half behind a mountain or a
   rounded icon touching the picture's edge, outlines used to bend to the nearest pixel corner and showed a small bump.
   They now run on to the point where they really meet. On 60 test circles cut by an edge the outline is twice as close
   to the true circle, with fewer points.
+- **A dark outline stays in one colour** when a gradient behind it happens to have nearly the same shade; it used to
+  switch between the two and get bumps. Colours that differ only a little from a large one, such as a grey label beside
+  dark blue, are found more reliably.
 - **Holes in letters on a gradient** show the gradient instead of a flat patch, so the inside of an "o" keeps a smooth
   outline.
 - **A new, much faster engine.** The part of Vecto that turns pixels into shapes has been rewritten in Rust. Before

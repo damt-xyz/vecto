@@ -77,13 +77,14 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     report("segmentation", 0.25);
     let clock = Instant::now();
     let mut labels = segmentation::label(img, &centers, ct)?;
-    if !p.exact_palette {
-        segmentation::settle_close(img, &mut labels, &centers, ct)?;
-    }
     let flat_colors = centers.len();
     if let Some(f) = &fades {
         centers.extend(&stand_ins);
         f.claim(&mut labels, &centers, flat_colors as i32);
+    }
+    if !p.exact_palette {
+        // after the gradients have their pixels, often most of the picture
+        segmentation::settle_close(img, &mut labels, &centers[..flat_colors], ct)?;
     }
     // Texture guard: on continuous-tone inputs (photos, textured art, old scans) the thin
     // in-between colour bands are real shading, not fringes, and a high interior noise share is
