@@ -22,9 +22,9 @@
    faster than the C# engine with the same features; against 0.4.4, which had fewer, about 1.2 times on a typical
    test picture and 2.5 times at 12 megapixels.
 
-**CAD / line-art work is on the back burner**: it has used a lot of effort for a long time without a clear
-result for users. Do not schedule further CAD engine or CAD tooling work unless the owner asks. What is already
-on `dev` stays; nothing is removed.
+5. **Technical drawings** — back on the list (owner, 2026-12-29) and largely solved the same day: lines, arcs, circles
+   and dashes are measured in the grey picture (`engine/src/centerline/ruler.rs`, `dashes.rs`). Next: dashed circles,
+   ellipses as one curve, straightening a crooked page, drawing layers in DXF, speed on pages full of text.
 
 ## Next version (v0.4.5) — MUST
 - **First-launch onboarding** (owner requirement 2026-10-15, same for Laydown and Eqho). A short, skippable
@@ -91,16 +91,11 @@ Vecto stays in beta: every release is 0.4.x.
   run, Kåsa arcs, junction weld, intersection snap); angle rationalization (VEC-52d: parallel clustering, 15° grid,
   whole degrees); huge-sheet scaling (VEC-53, 14,444×9,632 sheet, 34.5 s measured 2026-10-19); PDF input/export (VEC-47/48b/49) and
   DXF R12 export (VEC-54). See `docs/ai/reviews/2026-10-19-cad-pdf-handoff.md` and CHANGELOG "Unreleased".
-  **Remaining — bounded architecture/evaluation reassessment first** (before another broad classification patch):
-  original-scan role/geometry references, automatic versus oracle-text-mask prototypes, meaningful coherent
-  primitives, and explicit source-ink ownership. The existing two-anchor fitting, angle rationalization and
-  exporters remain useful; no architecture winner, automatic text solution or completion estimate is established.
-  Required outcomes: hatches/linework as coherent two-anchor strokes, true glyphs filled and legible, no fragment
-  explosion, justified circle/arc intent (the 1913 pump sheet: 369 strokes vs 7,079 filled paths, 4.95% by the
-  original path denominator — full-sheet majority remains unachieved as a quality-gated deliverable). Also:
+  **2026-12-29: the front end changed.** Lines, arcs, circles and dashes are found in the grey picture and taken out of
+  it with their ink; the stages above see only what is left. Hatching is solved on the test drawings
+  (`tools/line_drawings`) and looks right on five scanned book pages from before 1923. Also open:
   app-side PDF page picker; steam-engine render for the showcase; perf watch beyond 14k-px sheets. Keeping real
-  glyphs filled and legible is mandatory; the semantic text/graphics discrimination needed for CAD quality is
-  current work. Deskew and OCR/editable-text recognition stay optional/later.
+  glyphs filled and legible stays mandatory. Deskew and OCR/editable-text recognition stay optional/later.
 - **App-owned 15-day Windows trial enforcement** (length confirmed by the owner 2026-12-07; first reported
   2026-10-19, when a Store-configured trial reportedly still allowed use after it ended — owner observation, not
   an independently diagnosed platform defect). The app must enforce expiry itself — at launch, during a session

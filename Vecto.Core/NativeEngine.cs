@@ -11,7 +11,7 @@ internal static class NativeEngine
 {
     const string Library = "vecto_engine";
     /// <summary>Must equal <c>FORMAT</c> in engine/src/ffi.rs.</summary>
-    const uint Format = 1;
+    const uint Format = 2;
     static readonly string[] Stages = ["palette", "segmentation", "centerline", "boundaries", "curves", "emit"];
 
     [StructLayout(LayoutKind.Sequential)]
@@ -142,6 +142,13 @@ internal static class NativeEngine
             return list;
         }
 
+        public double[] Nums(int n)
+        {
+            var values = new double[n];
+            for (int i = 0; i < n; i++) values[i] = Num();
+            return values;
+        }
+
         public int[] Ints(int n)
         {
             var values = new int[n];
@@ -172,7 +179,7 @@ internal static class NativeEngine
         }
         var strokes = new List<StrokePath>();
         for (int n = r.Int(); n > 0; n--)
-            strokes.Add(new StrokePath { PaletteIndex = r.Int(), Width = r.Num(), Closed = r.Flag(), Segments = r.Curves() });
+            strokes.Add(new StrokePath { PaletteIndex = r.Int(), Width = r.Num(), Closed = r.Flag(), Segments = r.Curves(), Dash = r.Nums(r.Int()), DashOffset = r.Num() });
 
         int textRows = r.Int(), gradients = r.Int(), chains = r.Int(), nodes = r.Int();
         int paletteMs = r.Int(), segmentMs = r.Int(), boundaryMs = r.Int(), fitMs = r.Int(), totalMs = r.Int();

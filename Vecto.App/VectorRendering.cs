@@ -43,6 +43,12 @@ internal static class VectorRendering
                 StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round,
                 LineJoin = PenLineJoin.Round,
             };
+            if (stroke.Dash.Length > 0)
+            {
+                // a pen counts its dashes in line widths
+                pen.DashStyle = new DashStyle(stroke.Dash.Select(d => d / stroke.Width), stroke.DashOffset / stroke.Width);
+                pen.DashCap = PenLineCap.Round;
+            }
             pen.Freeze();
             group.Children.Add(new GeometryDrawing(null, pen, StrokeGeometry(stroke)));
         }

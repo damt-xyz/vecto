@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Technical drawings come out as real lines.** In the style "Line art", Vecto now measures lines, arcs and circles
+  directly in the grey scan instead of in a black-and-white copy, where thin hatching broke into crumbs. Every line of
+  a hatched area is one line with two points, also in dense cross-hatching; a circle with a centre line through it is
+  one exact circle; ends meet exactly where the lines meet. On six test drawings with 714 known lines, arcs and
+  circles, clean and as scans, 99 % are found instead of 58 %, and 98 % instead of 29 % come out as one clean stroke.
+  Uneven light and a slightly crooked page are fine. Large pages full of text take longer than before: about 3 to 5
+  seconds for 10 megapixels.
+- **Dashed and dash-dot lines are one line with a pattern**, in SVG, PDF and DXF (as a CAD line type), instead of
+  dozens of small pieces.
+- **Lettering and arrowheads in drawings keep their shape.** Small text is outlined from the grey values, so it stays
+  readable, and it is told from the drawing more reliably.
 - **Colours are much closer to the original.** Vecto used to group similar colours and draw the average of each
   group, so cream lettering could turn peach, a grey label navy, and two different dark panels become one. A colour
   that really fills an area is now drawn exactly as it is in the picture, light or dark, in clean files and in

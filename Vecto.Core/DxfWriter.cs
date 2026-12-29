@@ -61,9 +61,19 @@ public static class DxfWriter
             if (stroke.Segments.Count > 0) used.Add(stroke.PaletteIndex);
         var layers = used.Where(i => (uint)i < (uint)doc.Palette.Count).ToList();
         Section(sb, "TABLES");
-        Pair(sb, 0, "TABLE"); Pair(sb, 2, "LTYPE"); Pair(sb, 70, 1);
+        var patterns = new List<(string Name, double[] Dash)>();
+        foreach (var stroke in doc.Strokes)
+            if (stroke.Dash.Length > 0 && LineType(patterns, stroke) == null)
+                patterns.Add((stroke.Dash.Length switch { 2 => "DASHED", 4 => "CENTER", _ => "PHANTOM" } + "_" + (patterns.Count + 1).ToString(CultureInfo.InvariantCulture), Ink(stroke)));
+        Pair(sb, 0, "TABLE"); Pair(sb, 2, "LTYPE"); Pair(sb, 70, 1 + patterns.Count);
         Pair(sb, 0, "LTYPE"); Pair(sb, 2, "CONTINUOUS"); Pair(sb, 70, 0);
         Pair(sb, 3, "Solid line"); Pair(sb, 72, 65); Pair(sb, 40, 0.0); Pair(sb, 73, 0);
+        foreach (var (name, dash) in patterns)
+        {
+            Pair(sb, 0, "LTYPE"); Pair(sb, 2, name); Pair(sb, 70, 0);
+            Pair(sb, 3, "Vecto dashes"); Pair(sb, 72, 65); Pair(sb, 73, dash.Length); Pair(sb, 40, dash.Sum());
+            for (int i = 0; i < dash.Length; i++) Pair(sb, 49, i % 2 == 0 ? dash[i] : -dash[i]);
+        }
         Pair(sb, 0, "ENDTAB");
         Pair(sb, 0, "TABLE"); Pair(sb, 2, "LAYER"); Pair(sb, 70, layers.Count);
         foreach (int i in layers)
@@ -80,7 +90,7 @@ public static class DxfWriter
             foreach (var loop in region.Loops)
                 WriteContour(sb, loop, closed: true, width: 0, doc.Height, Layer(region.PaletteIndex));
         foreach (var stroke in doc.Strokes)
-            WriteContour(sb, stroke.Segments, stroke.Closed, stroke.Width, doc.Height, Layer(stroke.PaletteIndex));
+            WriteContour(sb, stroke.Segments, stroke.Closed, stroke.Width, doc.Height, Layer(stroke.PaletteIndex), LineType(patterns, stroke));
         EndSection(sb);
         Pair(sb, 0, "EOF");
         return sb.ToString();
@@ -88,11 +98,24 @@ public static class DxfWriter
         static string Layer(int paletteIndex) => "VECTO_" + paletteIndex.ToString(CultureInfo.InvariantCulture);
     }
 
+    /// <summary>Lengths of ink and paper by turns; the document counts them for round pen ends.</summary>
+    static double[] Ink(StrokePath stroke) =>
+        stroke.Dash.Select((v, i) => Math.Max(0.1, i % 2 == 0 ? v + stroke.Width : v - stroke.Width)).ToArray();
+
+    /// <summary>The line type of a dashed stroke; ones that differ by less than a tenth share it.</summary>
+    static string? LineType(List<(string Name, double[] Dash)> patterns, StrokePath stroke)
+    {
+        if (stroke.Dash.Length == 0) return null;
+        var ink = Ink(stroke);
+        return patterns.FirstOrDefault(p => p.Dash.Length == ink.Length
+            && p.Dash.Zip(ink).All(z => Math.Abs(z.First - z.Second) <= Math.Max(1, 0.1 * z.First))).Name;
+    }
+
     // ---- contours -------------------------------------------------------
 
     /// <summary>One contour as CIRCLE (exact full circle, no width) or POLYLINE with
     /// VERTEX bulges and a SEQEND; degenerate contours are skipped.</summary>
-    static void WriteContour(StringBuilder sb, List<CubicBezier> segs, bool closed, double width, int height, string layer)
+    static void WriteContour(StringBuilder sb, List<CubicBezier> segs, bool closed, double width, int height, string layer, string? lineType = null)
     {
         if (segs.Count == 0 || segs.Any(s => !IsFinite(s.P0) || !IsFinite(s.P1) ||
             !IsFinite(s.P2) || !IsFinite(s.P3))) return;
@@ -107,9 +130,10 @@ public static class DxfWriter
         var verts = BuildVertices(segs, closed, height);
         if (verts == null) return;
         Pair(sb, 0, "POLYLINE"); Pair(sb, 8, layer);
+        if (lineType != null) Pair(sb, 6, lineType);
         Pair(sb, 66, 1);                                    // vertices follow
         Pair(sb, 10, 0.0); Pair(sb, 20, 0.0); Pair(sb, 30, 0.0);
-        Pair(sb, 70, closed ? 1 : 0);
+        Pair(sb, 70, (closed ? 1 : 0) | (lineType != null ? 128 : 0));   // 128: the pattern runs on round corners
         Pair(sb, 40, width); Pair(sb, 41, width);            // global start/end width
         foreach (var (p, b) in verts)
         {
