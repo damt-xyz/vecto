@@ -51,9 +51,8 @@ cross-platform app is planned.
 
 ## What is planned?
 
-Batch mode in the app, EPS export and segmentation editing
-tools. The next release adds PDF input and output, DXF export for CAD and a line-art mode with centerline strokes;
-see the [command line](command-line.md) and the [roadmap](../../ROADMAP.md).
+EPS export. The next release adds changing colors, transparent backgrounds, many pictures at once, PDF input and output,
+DXF export for CAD and a mode that turns drawings into real lines; see the [command line](command-line.md) and the [roadmap](../../ROADMAP.md).
 
 ## How do I remove it?
 

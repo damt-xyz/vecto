@@ -12,11 +12,11 @@ public static class ImageIo
         // JPEG: decode like libjpeg-turbo / WIC so the CLI traces the same pixels as the app (ImageSharp's IDCT and
         // chroma upsampling differ); files outside the decoder's scope fall through to ImageSharp
         if (JpegDecoder.IsJpeg(bytes) && JpegDecoder.TryDecode(bytes) is { } jpeg)
-            return jpeg;
+            return Upright.Turn(jpeg, Upright.Orientation(bytes));
         using var image = Image.Load<ISRgba32>(bytes);
         var buf = new byte[image.Width * image.Height * 4];
         image.CopyPixelDataTo(buf);
-        return new RasterImage(image.Width, image.Height, buf);
+        return Upright.Turn(new RasterImage(image.Width, image.Height, buf), Upright.Orientation(bytes));
     }
 
     public static void SavePng(RasterImage img, string path)

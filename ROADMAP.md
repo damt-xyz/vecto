@@ -108,7 +108,7 @@ Vecto stays in beta: every release is 0.4.x.
 - ~~Palette editor: merge/pick colors~~ **done 2026-12-29** (`Recolor.cs`, `ColorPanel`). Open: tracing with a given palette
 - ~~Background removal~~ **done 2026-12-29** (on the drawing, not the picture; `Recolor.WithoutBackground`)
 - ~~Wireframe/nodes view (third right-pane mode)~~ **done 2026-07-19**
-- ~~Batch mode in CLI (`vecto trace *.png --out-dir`)~~ **done 2026-07-19**
+- ~~Batch mode in CLI (`vecto trace *.png --out-dir`)~~ **done 2026-07-19**; in the app **2026-12-29** (`ManyPanel`)
 
 ## Distribution
 - Microsoft Store first publish — ~~MSIX packaging~~ **built 2026-07-19**

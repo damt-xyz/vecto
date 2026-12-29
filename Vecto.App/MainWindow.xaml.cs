@@ -59,6 +59,7 @@ public partial class MainWindow : Window
         _outlines.Tick += (_, _) => { _outlines.Stop(); ShowDrawing(); };
         _pointed.Tick += (_, _) => { _pointed.Stop(); View.Mark(ViewModel.Draw(_swatch)); };
         View.Picked += OnPicked;
+        Many.UnlimitedWanted += () => Offers.Open(_limit!);
         Colors.Tried += ViewModel.Try;
         Colors.Closed += (_, _) => ViewModel.Keep();
         Colors.CopyWanted += number =>
@@ -173,8 +174,11 @@ public partial class MainWindow : Window
         if (Export != null) Export.Content = "Export " + Format;
     }
 
-    void OnExample(object sender, RoutedEventArgs e) =>
+    void OnExample(object sender, RoutedEventArgs e)
+    {
+        ViewModel.Files = [];
         ViewModel.LoadExample(Path.GetFileNameWithoutExtension((string)((Button)sender).Tag));
+    }
 
     void OnUseLines(object sender, RoutedEventArgs e) => ViewModel.StyleIndex = (int)ImageStyle.LineArt;
 
@@ -232,7 +236,56 @@ public partial class MainWindow : Window
 
     void OnHelp(object sender, RoutedEventArgs e) => Welcome.Open(again: true);
 
+    /// <summary>What was dropped or chosen together: one picture, or several to go through.</summary>
+    void Open(string[] paths)
+    {
+        var files = PictureFiles.Among(paths);
+        if (files.Count == 0 && paths.Length > 0 && Directory.Exists(paths[0])) Say("There are no pictures in this folder.");
+        else if (files.Count > 1)
+        {
+            ViewModel.Files = files;
+            Show(files[0]);
+        }
+        else if (paths.Length > 0) TryLoad(files.Count == 1 ? files[0] : paths[0]);
+    }
+
+    /// <summary>Another one of several pictures.</summary>
+    void Step(int by)
+    {
+        if (!ViewModel.HasMany || Many.IsOpen) return;
+        int count = ViewModel.Files.Count, from = _at;
+        Show(ViewModel.Files[(from + by + count) % count]);
+    }
+
+    int _at;
+
+    void Show(string file)
+    {
+        _at = ViewModel.Files.ToList().IndexOf(file);
+        Load(file);
+    }
+
+    void OnPrevious(object sender, RoutedEventArgs e) => Step(-1);
+    void OnNext(object sender, RoutedEventArgs e) => Step(1);
+
+    async void OnExportAll(object sender, RoutedEventArgs e)
+    {
+        if (_limit is { Applies: true, Left: 0 })
+        {
+            Offers.Open(_limit);
+            return;
+        }
+        var dlg = new OpenFolderDialog { Title = $"Where should the {ViewModel.Files.Count:N0} drawings go?" };
+        if (dlg.ShowDialog(this) == true) await Many.Run(ViewModel.Files, dlg.FolderName, Format, ViewModel.Recipe(), _limit);
+    }
+
     public void TryLoad(string path)
+    {
+        ViewModel.Files = [];
+        Load(path);
+    }
+
+    void Load(string path)
     {
         Welcome.Close();
         Offers.Close();
@@ -253,8 +306,8 @@ public partial class MainWindow : Window
 
     void OnOpen(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFileDialog { Filter = "Images and PDFs|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.pdf|All files|*.*" };
-        if (dlg.ShowDialog(this) == true) TryLoad(dlg.FileName);
+        var dlg = new OpenFileDialog { Filter = "Images and PDFs|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.pdf|All files|*.*", Multiselect = true };
+        if (dlg.ShowDialog(this) == true) Open(dlg.FileNames);
     }
 
     void OnPaste(object sender, RoutedEventArgs e)
@@ -283,6 +336,7 @@ public partial class MainWindow : Window
         }
         try
         {
+            ViewModel.Files = [];
             ViewModel.LoadPastedBitmap(bmp);
         }
         catch (Exception ex)
@@ -302,17 +356,7 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog(this) != true) return;
         try
         {
-            switch (format)
-            {
-                case "PNG":
-                    var encoder = new PngBitmapEncoder();
-                    encoder.Frames.Add(BitmapFrame.Create(VectorRendering.ToBitmapSource(Rasterizer.Render(doc))));
-                    using (var stream = File.Create(dlg.FileName)) encoder.Save(stream);
-                    break;
-                case "PDF": PdfWriter.Write(doc, dlg.FileName); break;
-                case "DXF": DxfWriter.Write(doc, dlg.FileName); break;
-                default: File.WriteAllText(dlg.FileName, SvgWriter.Write(doc)); break;
-            }
+            PictureFiles.Save(doc, format, dlg.FileName);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -367,7 +411,7 @@ public partial class MainWindow : Window
     void OnDrop(object sender, DragEventArgs e)
     {
         Invite(false);
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0) TryLoad(files[0]);
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] files && !Many.IsOpen) Open(files);
     }
 
     void OnKeyDown(object sender, KeyEventArgs e)
@@ -382,6 +426,11 @@ public partial class MainWindow : Window
             if (e.Key == Key.F1) Welcome.Open(again: true);
             else Welcome.Close();
             e.Handled = true;
+            return;
+        }
+        if (Many.IsOpen)
+        {
+            if (e.Key == Key.Escape) Many.OnEnd(null, null);
             return;
         }
         if (Colors.IsOpen) return;
@@ -415,6 +464,7 @@ public partial class MainWindow : Window
             case >= Key.D1 and <= Key.D4: Press(key - Key.D1); return true;
             case >= Key.NumPad1 and <= Key.NumPad4: Press(key - Key.NumPad1); return true;
             case Key.D0 or Key.NumPad0: View.Fit(); return true;
+            case Key.PageUp or Key.PageDown when ViewModel.HasMany: Step(key == Key.PageUp ? -1 : 1); return true;
             case Key.Add or Key.OemPlus: View.ZoomBy(1.5); return true;
             case Key.Subtract or Key.OemMinus: View.ZoomBy(1 / 1.5); return true;
             case Key.Left or Key.Right when View.IsKeyboardFocused && View.Mode == ViewMode.Compare:
