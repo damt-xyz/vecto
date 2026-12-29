@@ -20,7 +20,7 @@
 - **Smoother, more exact curves with fewer points.** The step that turns pixel edges into curves has been rewritten.
   Ellipses are now real ellipses made of four curves, straight sides are straight, slightly curved ones no longer
   become lines, and the points sit where they are needed. On 93 test pictures 41 % fewer edge pixels are clearly off
-  at the normal detail level, with 7 % fewer points.
+  at the normal detail level, and a typical picture needs 7 % fewer points.
 - **Shapes that cover each other meet cleanly.** Where three colours meet, such as a sun half behind a mountain or a
   rounded icon touching the picture's edge, outlines used to bend to the nearest pixel corner and showed a small bump.
   They now run on to the point where they really meet. On 60 test circles cut by an edge the outline is twice as close
