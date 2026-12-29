@@ -1,0 +1,310 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace Vecto.App;
+
+public enum ViewMode { Compare, SideBySide, Result, Outlines }
+
+/// <summary>
+/// The original and the drawing in one place: behind a divider that can be dragged, side by side, or one of them
+/// alone. Both always share zoom and position. The picture and the drawing are kept as they are; moving and zooming
+/// only change a transform, so a drawing of thousands of shapes stays smooth.
+/// </summary>
+public sealed class PictureView : FrameworkElement
+{
+    const double Grip = 14;
+    const double Room = 36;
+
+    // a pane cuts to its part of the window, the layer in it carries zoom and position
+    readonly ContainerVisual _left = new(), _right = new();
+    readonly DrawingVisual _original = new(), _drawing = new(), _marked = new(), _front = new();
+    readonly MatrixTransform _place = new(), _placeRight = new();
+    readonly VisualCollection _children;
+
+    BitmapSource? _source;
+    Drawing? _picture;
+    ViewMode _mode;
+    double _zoom = 1, _x, _y, _split = 0.5;
+    bool _peek, _marking, _fitted = true;
+    Point? _pan;
+    bool _splitting;
+
+    public PictureView()
+    {
+        ClipToBounds = true;
+        Focusable = true;
+        FocusVisualStyle = null;
+        _original.Transform = _place;
+        _drawing.Transform = _placeRight;
+        _marked.Transform = _placeRight;
+        _left.Children.Add(_original);
+        _right.Children.Add(_drawing);
+        _right.Children.Add(_marked);
+        _children = new VisualCollection(this) { _left, _right, _front };
+    }
+
+    /// <summary>Zoom, position or divider changed.</summary>
+    public event Action? Changed;
+
+    public double Zoom => _zoom;
+    /// <summary>Where the divider is, from 0 (left) to 1.</summary>
+    public double Split
+    {
+        get => _split;
+        set { _split = Math.Clamp(value, 0, 1); Place(); }
+    }
+
+    public ViewMode Mode
+    {
+        get => _mode;
+        set
+        {
+            bool refit = _fitted || (_mode == ViewMode.SideBySide) != (value == ViewMode.SideBySide);
+            _mode = value;
+            if (refit) Fit();
+            else Place();
+        }
+    }
+
+    /// <summary>Shows only the original for as long as it is set.</summary>
+    public bool Peek
+    {
+        get => _peek;
+        set { if (_peek != value) { _peek = value; Place(); } }
+    }
+
+    public void SetSource(BitmapSource? source)
+    {
+        _source = source;
+        using (var dc = _original.RenderOpen())
+            if (source != null) dc.DrawImage(source, new Rect(0, 0, source.PixelWidth, source.PixelHeight));
+        SetPicture(null);
+        Mark(null);
+        _split = 0.5;
+        Fit();
+    }
+
+    /// <summary>The result in picture coordinates, or its outlines.</summary>
+    public void SetPicture(Drawing? picture)
+    {
+        _picture = picture;
+        using (var dc = _drawing.RenderOpen())
+            if (picture != null) dc.DrawDrawing(picture);
+        Place();
+    }
+
+    /// <summary>Shows a part of the drawing alone, on a faint rest; nothing ends it.</summary>
+    public void Mark(Drawing? part)
+    {
+        using (var dc = _marked.RenderOpen())
+            if (part != null) dc.DrawDrawing(part);
+        _marking = part != null;
+        Place();
+    }
+
+    Size Pane => new(_mode == ViewMode.SideBySide && !Alone ? ActualWidth / 2 : ActualWidth, ActualHeight);
+    bool Alone => _peek || (_marking && _mode != ViewMode.SideBySide);
+
+    public void Fit()
+    {
+        _fitted = true;
+        if (_source is not { } s || ActualWidth < 1 || ActualHeight < 1) return;
+        var pane = Pane;
+        _zoom = Math.Clamp(Math.Min((pane.Width - 2 * Room) / s.PixelWidth, (pane.Height - 2 * Room - 16) / s.PixelHeight), 0.02, 8);
+        _x = (pane.Width - s.PixelWidth * _zoom) / 2;
+        _y = (pane.Height - s.PixelHeight * _zoom) / 2;
+        Place();
+    }
+
+    /// <summary>Zooms about a point of the window, or about the middle.</summary>
+    public void ZoomBy(double factor, Point? about = null)
+    {
+        var pane = Pane;
+        var p = about ?? new Point(pane.Width / 2, pane.Height / 2);
+        if (_mode == ViewMode.SideBySide && p.X > pane.Width) p.X -= pane.Width;
+        double to = Math.Clamp(_zoom * factor, 0.02, 64);
+        _x = p.X - (p.X - _x) * to / _zoom;
+        _y = p.Y - (p.Y - _y) * to / _zoom;
+        _zoom = to;
+        _fitted = false;
+        Place();
+    }
+
+    void Place()
+    {
+        var pane = Pane;
+        bool sides = _mode == ViewMode.SideBySide && !Alone;
+        _place.Matrix = new Matrix(_zoom, 0, 0, _zoom, _x, _y);
+        _placeRight.Matrix = new Matrix(_zoom, 0, 0, _zoom, sides ? _x + pane.Width : _x, _y);
+        double x = Math.Round(_split * ActualWidth), w = Math.Max(0, ActualWidth), h = Math.Max(0, ActualHeight);
+        bool left = _peek || (!_marking && _mode is not ViewMode.Result) || sides;
+        bool right = !_peek;
+        Rect all = new(0, 0, w, h);
+        Rect a = sides ? new Rect(0, 0, w / 2, h) : _mode == ViewMode.Compare && !Alone ? new Rect(0, 0, x, h) : all;
+        Rect b = sides ? new Rect(w / 2, 0, w / 2, h) : _mode == ViewMode.Compare && !Alone ? new Rect(x, 0, w - x, h) : all;
+        _left.Clip = new RectangleGeometry(left ? a : Rect.Empty);
+        _right.Clip = new RectangleGeometry(right ? b : Rect.Empty);
+        _left.Opacity = _mode == ViewMode.Outlines && !_peek ? 0.13 : 1;
+        _drawing.Opacity = _marking ? 0.12 : 1;
+        // single pixels when they are large enough to be looked at
+        RenderOptions.SetBitmapScalingMode(_original, _zoom >= 2 ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
+        InvalidateVisual();
+        Changed?.Invoke();
+    }
+
+    Brush Paint(string key) => (Brush)FindResource(key);
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        dc.DrawRectangle(Paint("VCanvas"), null, new Rect(RenderSize));
+        using var front = _front.RenderOpen();
+        if (_source is not { } s) return;
+        var pane = Pane;
+        bool sides = _mode == ViewMode.SideBySide && !Alone;
+        for (int k = 0; k < (sides ? 2 : 1); k++)
+        {
+            dc.PushClip(new RectangleGeometry(new Rect(k * pane.Width, 0, pane.Width, pane.Height)));
+            var sheet = new Rect(_x + k * pane.Width, _y, s.PixelWidth * _zoom, s.PixelHeight * _zoom);
+            dc.DrawRectangle(_mode == ViewMode.Outlines || _marking ? Paint("VSurface") : Paint("VChecker"), new Pen(Paint("VBorder"), 1), sheet);
+            dc.Pop();
+        }
+        if (_picture == null && !sides) return;
+        if (sides) front.DrawRectangle(Paint("VBorder"), null, new Rect(pane.Width, 0, 1, pane.Height));
+        else if (_mode == ViewMode.Compare && !Alone)
+        {
+            double x = Math.Round(_split * ActualWidth), y = Math.Round(ActualHeight / 2);
+            var shade = new SolidColorBrush(Color.FromArgb(70, 0, 0, 0));
+            front.DrawRectangle(shade, null, new Rect(x - 2, 0, 4, ActualHeight));
+            front.DrawRectangle(Brushes.White, null, new Rect(x - 1, 0, 2, ActualHeight));
+            front.DrawEllipse(shade, null, new Point(x, y + 1), 17.5, 17.5);
+            front.DrawEllipse(Brushes.White, null, new Point(x, y), 16, 16);
+            var pen = new Pen(new SolidColorBrush(Color.FromRgb(0x0F, 0x1F, 0x45)), 1.7) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+            front.DrawGeometry(null, pen, Geometry.Parse(FormattableString.Invariant($"M{x - 4},{y - 4} L{x - 8},{y} L{x - 4},{y + 4} M{x + 4},{y - 4} L{x + 8},{y} L{x + 4},{y + 4}")));
+        }
+        if (_marking && !_peek) return;
+        if (_peek || _mode is ViewMode.Compare or ViewMode.SideBySide) Label(front, "Original", 14, false);
+        if (!_peek) Label(front, _mode == ViewMode.Outlines ? "Outlines" : "Vector", ActualWidth - 14, true);
+    }
+
+    void Label(DrawingContext dc, string text, double x, bool right)
+    {
+        var t = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            new Typeface(new FontFamily("Inter, Segoe UI Variable, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
+            12, Brushes.White, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        var box = new Rect(right ? x - t.Width - 22 : x, 14, t.Width + 22, 25);
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(0xD0, 0x0F, 0x1F, 0x45)), null, box, 12.5, 12.5);
+        dc.DrawText(t, new Point(box.X + 11, box.Y + (box.Height - t.Height) / 2));
+    }
+
+    protected override int VisualChildrenCount => _children.Count;
+    protected override Visual GetVisualChild(int index) => _children[index];
+    protected override HitTestResult HitTestCore(PointHitTestParameters p) => new PointHitTestResult(this, p.HitPoint);
+
+    protected override void OnRenderSizeChanged(SizeChangedInfo info)
+    {
+        base.OnRenderSizeChanged(info);
+        if (_fitted) Fit();
+        else Place();
+    }
+
+    bool OnDivider(Point p) => _mode == ViewMode.Compare && !Alone && _picture != null && Math.Abs(p.X - _split * ActualWidth) <= Grip;
+
+    protected override void OnMouseDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (_source == null || e.ChangedButton is not (MouseButton.Left or MouseButton.Middle)) return;
+        Focus();
+        if (e.ClickCount == 2 && e.ChangedButton == MouseButton.Left && !OnDivider(e.GetPosition(this)))
+        {
+            Fit();
+            return;
+        }
+        _splitting = e.ChangedButton == MouseButton.Left && OnDivider(e.GetPosition(this));
+        _pan = e.GetPosition(this);
+        CaptureMouse();
+        e.Handled = true;
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        var p = e.GetPosition(this);
+        Cursor = _splitting || (_pan == null && OnDivider(p)) ? Cursors.SizeWE : _pan != null ? Cursors.SizeAll : _source != null ? Cursors.Hand : null;
+        if (_pan is not { } from) return;
+        if (_splitting)
+        {
+            Split = p.X / Math.Max(1, ActualWidth);
+            return;
+        }
+        (_x, _y) = (_x + p.X - from.X, _y + p.Y - from.Y);
+        _pan = p;
+        _fitted = false;
+        Place();
+    }
+
+    protected override void OnMouseUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseUp(e);
+        ReleaseMouseCapture();
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e);
+        _pan = null;
+        _splitting = false;
+    }
+
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        if (_source == null) return;
+        ZoomBy(Math.Pow(1.0016, e.Delta), e.GetPosition(this));
+        e.Handled = true;
+    }
+
+    /// <summary>Part of <c>Vecto.exe --smoke</c>: what each view shows where.</summary>
+    internal static void Smoke()
+    {
+        // the original is red, the drawing blue
+        var px = Enumerable.Repeat(new byte[] { 0, 0, 255, 255 }, 100 * 100).SelectMany(p => p).ToArray();
+        var source = BitmapSource.Create(100, 100, 96, 96, PixelFormats.Bgra32, null, px, 400);
+        var view = new PictureView();
+        view.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Themes/Dark.xaml") });
+        view.Measure(new Size(400, 300));
+        view.Arrange(new Rect(0, 0, 400, 300));
+        view.SetSource(source);
+        view.SetPicture(new GeometryDrawing(Brushes.Blue, null, new RectangleGeometry(new Rect(0, 0, 100, 100))));
+        string At(params (int X, int Y)[] points)
+        {
+            view.UpdateLayout();
+            var shot = new RenderTargetBitmap(400, 300, 96, 96, PixelFormats.Pbgra32);
+            shot.Render(view);
+            return string.Concat(points.Select(p =>
+            {
+                var b = new byte[4];
+                shot.CopyPixels(new Int32Rect(p.X, p.Y, 1, 1), b, 4, 0);
+                return b[2] > 200 && b[0] < 60 ? 'r' : b[0] > 200 && b[2] < 60 ? 'b' : '-';
+            }));
+        }
+        (int, int) near = (130, 80), far = (270, 80), beside = (330, 80);
+        var seen = new List<string> { At(near, far, beside) };
+        view.Split = 0.9;
+        seen.Add(At(near, far, beside));
+        view.Mode = ViewMode.Result;
+        seen.Add(At(near, far, beside));
+        view.Peek = true;
+        seen.Add(At(near, far, beside));
+        view.Peek = false;
+        view.Mode = ViewMode.SideBySide;
+        seen.Add(At((100, 150), (300, 150)));
+        view.Mode = ViewMode.Compare;
+        view.Split = 0.5;
+        view.ZoomBy(3);
+        seen.Add(At(near, far, beside));
+        if (string.Join(' ', seen) != "rb- rr- bb- rr- rb rbb") throw new InvalidOperationException("picture view: " + string.Join(' ', seen));
+    }
+}

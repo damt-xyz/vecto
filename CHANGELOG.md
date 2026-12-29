@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **A new look.** One large picture with a divider you pull across it, instead of two half-size ones; side by side,
+  the result alone and the outlines are one click away, and holding the space bar shows the original. The settings
+  read from top to bottom in plain words (what kind of picture, how much detail, which colours) and end with one
+  export button for SVG, PNG, PDF and DXF instead of five. Point at a colour to see where it is used, click to copy it.
+  The start page has four pictures to try. Light and dark, following Windows until you choose. The view of the colour
+  areas ("Segmentation") is gone; pointing at a colour shows the same.
+- **Vecto notices line drawings.** Open a plan or a technical drawing, and it offers the right setting with one click.
 - **Colours are much closer to the original.** Vecto used to group similar colours and draw the average of each
   group, so cream lettering could turn peach, a grey label navy, and two different dark panels become one. A colour
   that really fills an area is now drawn exactly as it is in the picture, light or dark, in clean files and in

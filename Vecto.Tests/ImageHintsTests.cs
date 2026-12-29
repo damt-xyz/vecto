@@ -92,4 +92,26 @@ public class ImageHintsTests
         var img = Fill(400, 120, (x, y) => new Rgba32(B(x * 255.0 / 399), 100, 100, 255));
         Assert.Equal(ImageHint.SmallPicture, ImageHints.Analyze(img).Hint);
     }
+
+    [Fact]
+    public void ALineDrawingIsRecognised_AFlatPictureIsNot()
+    {
+        // a frame, a circle and hatching under light that falls off to one side
+        static RasterImage Sheet(int width, bool solid)
+        {
+            var img = new RasterImage(900, 700);
+            for (int y = 0; y < 700; y++)
+                for (int x = 0; x < 900; x++)
+                {
+                    double r = Math.Sqrt((x - 300.0) * (x - 300) + (y - 350.0) * (y - 350));
+                    bool ink = Math.Abs(x - 60) < width || Math.Abs(x - 840) < width || Math.Abs(y - 60) < width || Math.Abs(y - 640) < width
+                        || (solid ? r < 150 : Math.Abs(r - 150) < width) || (x is > 550 and < 800 && y is > 200 and < 500 && (x + y) % 24 < width);
+                    byte v = (byte)((ink ? 40 : 245) * (1 - 0.4 * x / 900));
+                    img.SetPixel(x, y, new Rgba32(v, v, v, 255));
+                }
+            return img;
+        }
+        Assert.Equal(ImageHint.LineDrawing, ImageHints.Analyze(Sheet(2, false)).Hint);
+        Assert.False(ImageHints.LooksDrawn(Sheet(2, true)));
+    }
 }

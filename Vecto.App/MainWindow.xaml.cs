@@ -3,9 +3,13 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using Vecto.Core;
+using Path = System.IO.Path;
 
 namespace Vecto.App;
 
@@ -13,13 +17,18 @@ public partial class MainWindow : Window
 {
     public MainViewModel ViewModel { get; } = new();
     readonly AppSettings _settings;
-    bool _syncingScroll;
+    // a quick trace needs no progress bar, and a colour the mouse only crosses no marking
+    readonly DispatcherTimer _slow = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    readonly DispatcherTimer _pointed = new() { Interval = TimeSpan.FromMilliseconds(90) };
+    readonly DispatcherTimer _outlines = new() { Interval = TimeSpan.FromMilliseconds(60) };
+    int _swatch;
 
     public MainWindow()
     {
+        _settings = AppSettings.Load();
+        Look.Use(_settings.Light);
         InitializeComponent();
         DataContext = ViewModel;
-        _settings = AppSettings.Load();
         Width = _settings.WindowWidth;
         Height = _settings.WindowHeight;
         if (_settings.WindowMaximized) WindowState = WindowState.Maximized;
@@ -27,8 +36,22 @@ public partial class MainWindow : Window
         ViewModel.ColorCount = _settings.ColorCount;
         ViewModel.StyleIndex = _settings.StyleIndex;
         ViewModel.DetailIndex = _settings.DetailIndex;
-        ViewModel.FitRequested += () =>
-            Dispatcher.BeginInvoke(FitZoom, System.Windows.Threading.DispatcherPriority.Loaded);
+        ViewModel.Said += Say;
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.SourceBitmap)) View.SetSource(ViewModel.SourceBitmap);
+            else if (e.PropertyName == nameof(MainViewModel.HasResult)) ShowDrawing();
+            else if (e.PropertyName == nameof(MainViewModel.Work)) ShowWork();
+        };
+        View.Changed += () =>
+        {
+            Percent.Content = $"{View.Zoom * 100:0}%";
+            // lines and points of the outlines have a size on the screen, not in the picture
+            if (View.Mode == ViewMode.Outlines && ViewModel.HasResult && _drawnFor != View.Zoom) _outlines.Start();
+        };
+        _slow.Tick += (_, _) => { _slow.Stop(); Busy.Visibility = Visibility.Visible; };
+        _outlines.Tick += (_, _) => { _outlines.Stop(); ShowDrawing(); };
+        _pointed.Tick += (_, _) => { _pointed.Stop(); View.Mark(ViewModel.Draw(_swatch)); };
         Welcome.Closed += again => _settings.ShowWelcome = again;
         Closing += (_, _) =>
         {
@@ -49,14 +72,85 @@ public partial class MainWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        // dark title bar (DWMWA_USE_IMMERSIVE_DARK_MODE) so the chrome matches the theme
-        var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
-        int enabled = 1;
-        _ = DwmSetWindowAttribute(handle, 20, ref enabled, sizeof(int));
+        Look.Frame(this);
     }
 
-    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
-    static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+    double _drawnFor;
+
+    void ShowDrawing()
+    {
+        _drawnFor = View.Zoom;
+        View.SetPicture(View.Mode == ViewMode.Outlines ? ViewModel.DrawOutlines(View.Zoom) : ViewModel.Draw());
+    }
+
+    void ShowWork()
+    {
+        if (ViewModel.Work == null)
+        {
+            _slow.Stop();
+            Busy.Visibility = Visibility.Collapsed;
+        }
+        else if (Busy.Visibility != Visibility.Visible && !_slow.IsEnabled) _slow.Start();
+    }
+
+    /// <summary>A short message over the lower edge; long ones stay longer.</summary>
+    void Say(string text)
+    {
+        ToastText.Text = text;
+        double seconds = Math.Clamp(1.6 + text.Length * 0.045, 2.5, 9);
+        var show = new DoubleAnimationUsingKeyFrames();
+        show.KeyFrames.Add(new LinearDoubleKeyFrame(1, TimeSpan.FromSeconds(0.12)));
+        show.KeyFrames.Add(new LinearDoubleKeyFrame(1, TimeSpan.FromSeconds(seconds)));
+        show.KeyFrames.Add(new LinearDoubleKeyFrame(0, TimeSpan.FromSeconds(seconds + 0.3)));
+        Toast.BeginAnimation(OpacityProperty, show);
+    }
+
+    void OnTheme(object sender, RoutedEventArgs e)
+    {
+        _settings.Light = !Look.IsLight;
+        Look.Use(_settings.Light);
+        View.InvalidateVisual();
+    }
+
+    void OnMode(object sender, RoutedEventArgs e)
+    {
+        if (!IsInitialized) return;
+        var mode = (ViewMode)Modes.Children.IndexOf((UIElement)sender);
+        bool other = (mode == ViewMode.Outlines) != (View.Mode == ViewMode.Outlines);
+        View.Mode = mode;
+        if (other) ShowDrawing();
+    }
+
+    string Format => (string)Formats.Children.OfType<RadioButton>().First(b => b.IsChecked == true).Content;
+
+    void OnFormat(object sender, RoutedEventArgs e)
+    {
+        if (Export != null) Export.Content = "Export " + Format;
+    }
+
+    void OnExample(object sender, RoutedEventArgs e) =>
+        ViewModel.LoadExample(Path.GetFileNameWithoutExtension((string)((Button)sender).Tag));
+
+    void OnUseLines(object sender, RoutedEventArgs e) => ViewModel.StyleIndex = (int)ImageStyle.LineArt;
+
+    void OnSwatch(object sender, RoutedEventArgs e)
+    {
+        var hex = ((PaletteSwatch)((Button)sender).DataContext).Hex;
+        if (Copy(hex)) Say(hex + " copied");
+    }
+
+    void OnSwatchEnter(object sender, MouseEventArgs e)
+    {
+        _swatch = ((PaletteSwatch)((Button)sender).DataContext).Index;
+        _pointed.Stop();
+        _pointed.Start();
+    }
+
+    void OnSwatchLeave(object sender, MouseEventArgs e)
+    {
+        _pointed.Stop();
+        View.Mark(null);
+    }
 
     /// <summary>To the front, out of the taskbar if need be, as large as it was before.</summary>
     public void ComeForward()
@@ -78,7 +172,7 @@ public partial class MainWindow : Window
         Welcome.Close();
         if (PdfImport.IsPdf(path))
         {
-            _ = ViewModel.LoadPdf(path);   // reports its own failures in the status line
+            _ = ViewModel.LoadPdf(path);   // reports its own failures
             return;
         }
         try
@@ -105,7 +199,7 @@ public partial class MainWindow : Window
         {
             if (!Clipboard.ContainsImage())
             {
-                ViewModel.Status = "Clipboard has no image.";
+                Say("There is no picture on the clipboard.");
                 return;
             }
             var img = Clipboard.GetImage();
@@ -113,12 +207,12 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is COMException or ExternalException)
         {
-            ViewModel.Status = "Clipboard is busy — try again in a moment.";
+            Say("The clipboard is busy. Try again in a moment.");
             return;
         }
         if (bmp == null)
         {
-            ViewModel.Status = "Clipboard has no usable image.";
+            Say("The picture on the clipboard cannot be read.");
             return;
         }
         try
@@ -131,184 +225,77 @@ public partial class MainWindow : Window
         }
     }
 
-    System.Windows.Point _panStart;
-    double _panH, _panV;
-    ScrollViewer? _panning;
-
-    void OnPanStart(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ChangedButton != MouseButton.Middle) return;
-        _panning = (ScrollViewer)sender;
-        _panStart = e.GetPosition(_panning);
-        _panH = _panning.HorizontalOffset;
-        _panV = _panning.VerticalOffset;
-        _panning.CaptureMouse();
-        e.Handled = true;
-    }
-
-    void OnPanMove(object sender, MouseEventArgs e)
-    {
-        if (_panning == null) return;
-        var p = e.GetPosition(_panning);
-        _panning.ScrollToHorizontalOffset(_panH - (p.X - _panStart.X));
-        _panning.ScrollToVerticalOffset(_panV - (p.Y - _panStart.Y));
-    }
-
-    void OnPanEnd(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ChangedButton != MouseButton.Middle || _panning == null) return;
-        _panning.ReleaseMouseCapture();
-        _panning = null;
-    }
-
     void OnExport(object sender, RoutedEventArgs e)
     {
-        // taken before the dialog, like the other formats: a load can finish while it is open
+        // taken before the dialog: a load can finish while it is open
         if (ViewModel.Document is not { } doc) return;
-        var dlg = new SaveFileDialog { Filter = "SVG|*.svg", FileName = ViewModel.SuggestedName };
+        string format = Format, extension = "." + format.ToLowerInvariant();
+        var dlg = new SaveFileDialog { Filter = $"{format}|*{extension}", FileName = Path.ChangeExtension(ViewModel.SuggestedName, extension) };
         if (dlg.ShowDialog(this) != true) return;
         try
         {
-            File.WriteAllText(dlg.FileName, SvgWriter.Write(doc));
+            switch (format)
+            {
+                case "PNG":
+                    var encoder = new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(VectorRendering.ToBitmapSource(Rasterizer.Render(doc))));
+                    using (var stream = File.Create(dlg.FileName)) encoder.Save(stream);
+                    break;
+                case "PDF": PdfWriter.Write(doc, dlg.FileName); break;
+                case "DXF": DxfWriter.Write(doc, dlg.FileName); break;
+                default: File.WriteAllText(dlg.FileName, SvgWriter.Write(doc)); break;
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ViewModel.Status = "Could not export: " + ex.Message;
+            Say("Could not export: " + ex.Message);
             return;
         }
-        ViewModel.Status = "Exported " + dlg.FileName;
+        Say(Path.GetFileName(dlg.FileName) + " saved");
     }
 
-    void OnExportPng(object sender, RoutedEventArgs e)
+    bool Copy(string text)
     {
-        if (ViewModel.Document is not { } doc) return;
-        var dlg = new SaveFileDialog
-        {
-            Filter = "PNG|*.png",
-            FileName = Path.ChangeExtension(ViewModel.SuggestedName, ".png"),
-        };
-        if (dlg.ShowDialog(this) != true) return;
         try
         {
-            var bmp = VectorRendering.ToBitmapSource(Rasterizer.Render(doc));
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(bmp));
-            using (var stream = File.Create(dlg.FileName))
-                encoder.Save(stream);
+            Clipboard.SetText(text);
+            return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is COMException or ExternalException)
         {
-            ViewModel.Status = "Could not export: " + ex.Message;
-            return;
+            Say("The clipboard is busy. Try again in a moment.");
+            return false;
         }
-        ViewModel.Status = "Exported " + dlg.FileName;
-    }
-
-    void OnExportPdf(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel.Document is not { } doc) return;
-        var dlg = new SaveFileDialog
-        {
-            Filter = "PDF|*.pdf",
-            FileName = Path.ChangeExtension(ViewModel.SuggestedName, ".pdf"),
-        };
-        if (dlg.ShowDialog(this) != true) return;
-        try
-        {
-            PdfWriter.Write(doc, dlg.FileName);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            ViewModel.Status = "Could not export: " + ex.Message;
-            return;
-        }
-        ViewModel.Status = "Exported " + dlg.FileName;
-    }
-
-    void OnExportDxf(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel.Document is not { } doc) return;
-        var dlg = new SaveFileDialog
-        {
-            Filter = "DXF|*.dxf",
-            FileName = Path.ChangeExtension(ViewModel.SuggestedName, ".dxf"),
-        };
-        if (dlg.ShowDialog(this) != true) return;
-        try
-        {
-            DxfWriter.Write(doc, dlg.FileName);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            ViewModel.Status = "Could not export: " + ex.Message;
-            return;
-        }
-        ViewModel.Status = "Exported " + dlg.FileName;
     }
 
     void OnCopySvg(object sender, RoutedEventArgs e)
     {
-        if (!ViewModel.HasResult) return;
-        try
-        {
-            Clipboard.SetText(ViewModel.BuildSvg());
-        }
-        catch (Exception ex) when (ex is COMException or ExternalException)
-        {
-            ViewModel.Status = "Clipboard is busy — try again in a moment.";
-            return;
-        }
-        ViewModel.Status = "SVG copied to clipboard.";
+        if (ViewModel.HasResult && Copy(ViewModel.BuildSvg())) Say("SVG copied. Paste it into Figma, Illustrator, Inkscape or Affinity.");
     }
 
-    void OnZoomIn(object sender, RoutedEventArgs e) => ViewModel.Zoom *= 1.25;
-    void OnZoomOut(object sender, RoutedEventArgs e) => ViewModel.Zoom /= 1.25;
-    void OnZoomActual(object sender, RoutedEventArgs e) => ViewModel.Zoom = 1;
-    void OnZoomFit(object sender, RoutedEventArgs e) => FitZoom();
-
-    void FitZoom()
-    {
-        var bmp = ViewModel.SourceBitmap;
-        if (bmp == null) return;
-        double vw = LeftScroll.ViewportWidth, vh = LeftScroll.ViewportHeight;
-        if (vw < 1 || vh < 1)
-        {
-            vw = LeftScroll.ActualWidth;
-            vh = LeftScroll.ActualHeight;
-        }
-        if (vw < 1 || vh < 1) return;
-        double fit = Math.Min((vw - 24) / bmp.PixelWidth, (vh - 24) / bmp.PixelHeight);
-        ViewModel.Zoom = Math.Min(8, fit);
-    }
-
-    void OnPreviewWheel(object sender, MouseWheelEventArgs e)
-    {
-        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
-        e.Handled = true;
-        ViewModel.Zoom *= e.Delta > 0 ? 1.25 : 0.8;
-    }
-
-    void OnLeftScrollChanged(object sender, ScrollChangedEventArgs e) => SyncScroll(LeftScroll, RightScroll, e);
-    void OnRightScrollChanged(object sender, ScrollChangedEventArgs e) => SyncScroll(RightScroll, LeftScroll, e);
-
-    void SyncScroll(ScrollViewer from, ScrollViewer to, ScrollChangedEventArgs e)
-    {
-        if (_syncingScroll) return;
-        if (e.HorizontalChange == 0 && e.VerticalChange == 0) return;
-        _syncingScroll = true;
-        to.ScrollToHorizontalOffset(from.HorizontalOffset);
-        to.ScrollToVerticalOffset(from.VerticalOffset);
-        _syncingScroll = false;
-    }
+    void OnZoomIn(object sender, RoutedEventArgs e) => View.ZoomBy(1.5);
+    void OnZoomOut(object sender, RoutedEventArgs e) => View.ZoomBy(1 / 1.5);
+    void OnZoomFit(object sender, RoutedEventArgs e) => View.Fit();
 
     void OnDragOver(object sender, DragEventArgs e)
     {
-        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        bool file = e.Data.GetDataPresent(DataFormats.FileDrop);
+        e.Effects = file ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
+        Invite(file);
+    }
+
+    void OnDragLeave(object sender, DragEventArgs e) => Invite(false);
+
+    void Invite(bool yes)
+    {
+        DropArea.SetResourceReference(Shape.StrokeProperty, yes ? "VAccent" : "VBorder");
+        DropArea.SetResourceReference(Shape.FillProperty, yes ? "VAccentSoft" : "VSurface");
     }
 
     void OnDrop(object sender, DragEventArgs e)
     {
+        Invite(false);
         if (e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0) TryLoad(files[0]);
     }
 
@@ -321,6 +308,7 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        if (Keyboard.Modifiers == ModifierKeys.None && ViewModel.HasImage && !Welcome.IsOpen) e.Handled = OnPlainKey(e.Key);
         if (Keyboard.Modifiers != ModifierKeys.Control) return;
         switch (e.Key)
         {
@@ -337,5 +325,32 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 break;
         }
+    }
+
+    bool OnPlainKey(Key key)
+    {
+        switch (key)
+        {
+            case >= Key.D1 and <= Key.D4: Press(key - Key.D1); return true;
+            case >= Key.NumPad1 and <= Key.NumPad4: Press(key - Key.NumPad1); return true;
+            case Key.D0 or Key.NumPad0: View.Fit(); return true;
+            case Key.Add or Key.OemPlus: View.ZoomBy(1.5); return true;
+            case Key.Subtract or Key.OemMinus: View.ZoomBy(1 / 1.5); return true;
+            case Key.Left or Key.Right when View.IsKeyboardFocused && View.Mode == ViewMode.Compare:
+                View.Split += key == Key.Left ? -0.02 : 0.02;
+                return true;
+            // on a button the space bar presses it
+            case Key.Space when Keyboard.FocusedElement is not Control { Focusable: true } or Window:
+                View.Peek = true;
+                return true;
+            default: return false;
+        }
+
+        void Press(int mode) => ((RadioButton)Modes.Children[mode]).IsChecked = true;
+    }
+
+    void OnKeyUp(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Space) View.Peek = false;
     }
 }

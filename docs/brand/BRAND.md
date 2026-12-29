@@ -39,17 +39,17 @@ Options explored (decision record):
 
 | Where | Tokens (source) |
 |---|---|
-| **App UI** | `Vecto.App/Themes/Theme.xaml`: VBg #0A0A0A, VCanvas #111113, VSurface #171717, VSurfaceAlt #262626, VSurfacePress #303030, VBorder white 10%, VBorderSoft white 5%, VFg #FAFAFA, VFgMuted #A1A1A1, VFgFaint #737373, **VAccent #0C8CE9**, VAccentHover #2B9DF0 |
+| **App UI** | `Vecto.App/Themes/Dark.xaml` and `Light.xaml`, greys tinted with the navy of the icon. Dark: canvas #0A0D14, panels #121722, text #EEF2F9, accent #3DAAF9, button #0A74C8. Light: canvas #E6EBF3, panels #FFFFFF, text #0F1F45, accent #0369AE, button #0A6FC2 |
 | **App icon** | plate #0F1F45, mark #FFFFFF |
 | **Logo** | blues #0C8CE9, #3DAAF9, #0380DB, #1C97F0, #016CB9 |
 | **Website** | `site/src/pages/index.astro`: --bg #0A0A0A, --bg-soft #101010, --card #151515, --text #C9C9C9, --heading #FFFFFF, --muted #8C8C8C, --faint #6E6E6E, --border #232323, **--accent #0C8CE9**, --accent-hi #3FA4EE |
 | **Store & presentation images** | deep-blue background #1B4BB8 → #123A8F → #0C2762 → #071637 (mostly the deep end), accent #9DD6FF, subtitle #DBE7FF, white pills (white at 14% with a 18% border), good #2FBF71, not-for #FF6B5E. Bright colours only in small amounts. |
 
-The shared accent everywhere is **#0C8CE9**.
+The shared accent is **#0C8CE9**; in the app it is lighter on dark and darker on light, so that text in it can be read.
 
 ## Type
 - **Inter** for the website, Store and presentation images.
-- The app uses Inter where installed, then Segoe UI Variable, then Segoe UI (`MainWindow.xaml`); Consolas for the stats panel.
+- The app uses Inter where installed, then Segoe UI Variable, then Segoe UI (`MainWindow.xaml`).
 
 ## Store and README images
 - Store set: `store-images/` next to the repo (slides.html + render.cjs, 3840×2160). README featured image and

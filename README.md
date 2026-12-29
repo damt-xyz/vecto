@@ -45,7 +45,7 @@ leaves it.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/readme/app.png" />
-    <img src="assets/readme/app-light.png" width="100%" alt="The Vecto app tracing a colourful landscape badge: the original image on the left, the clean vector result on the right, with the palette, style and detail settings beside them" />
+    <img src="assets/readme/app-light.png" width="100%" alt="The Vecto app with a sunset picture: the original on the left of a divider, the drawing on the right, and the settings beside it" />
   </picture>
 </p>
 

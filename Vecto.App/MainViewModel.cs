@@ -12,6 +12,10 @@ public sealed class PaletteSwatch
 {
     public required Brush Brush { get; init; }
     public required string Tooltip { get; init; }
+    /// <summary>Its place in the drawing's palette.</summary>
+    public required int Index { get; init; }
+    /// <summary>What a click copies.</summary>
+    public required string Hex { get; init; }
 }
 
 public sealed class MainViewModel : INotifyPropertyChanged
@@ -21,7 +25,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     CancellationTokenSource? _cts;
     readonly DispatcherTimer _debounce;
     string? _sourcePath;
-    string? _sourceNote;   // extra status-line context for the loaded source (PDF page count)
+    string? _name;
+    string? _sourceNote;   // extra tip for the loaded source (PDF page count)
 
     public MainViewModel()
     {
@@ -46,77 +51,56 @@ public sealed class MainViewModel : INotifyPropertyChanged
         private set { _sourceBitmap = value; Raise(); Raise(nameof(HasImage)); }
     }
 
-    ImageSource? _vectorImage;
-    public ImageSource? VectorImage
-    {
-        get => _vectorImage;
-        private set { _vectorImage = value; Raise(); Raise(nameof(RightSource)); Raise(nameof(HasResult)); }
-    }
-
-    BitmapSource? _segmentationBitmap;
-    public BitmapSource? SegmentationBitmap
-    {
-        get => _segmentationBitmap;
-        private set { _segmentationBitmap = value; Raise(); Raise(nameof(RightSource)); }
-    }
-
-    int _rightMode;   // 0 = vector result, 1 = segmentation, 2 = nodes/wireframe
-    public int RightMode
-    {
-        get => _rightMode;
-        set
-        {
-            _rightMode = value;
-            if (value == 2) RefreshWireframe();
-            Raise();
-            Raise(nameof(RightSource));
-        }
-    }
-
-    ImageSource? _wireframeImage;
-    void RefreshWireframe()
-    {
-        if (_result == null) return;
-        _wireframeImage = VectorRendering.ToWireframeImage(_result.Document, _zoom);
-        Raise(nameof(RightSource));
-    }
-
-    public ImageSource? RightSource => _rightMode switch
-    {
-        1 => _segmentationBitmap,
-        2 => _wireframeImage,
-        _ => _vectorImage,
-    };
-
     public bool HasImage => _sourceBitmap != null;
     public bool HasResult => _result != null;
 
-    double _zoom = 1;
-    public double Zoom
-    {
-        get => _zoom;
-        set
-        {
-            _zoom = Math.Clamp(value, 0.05, 64);
-            Raise();
-            Raise(nameof(ZoomText));
-            if (_rightMode == 2) RefreshWireframe();   // stroke/marker sizes are zoom-relative
-        }
-    }
-    public string ZoomText => _zoom.ToString("P0");
+    /// <summary>Something to tell the user once: what was saved, or what went wrong.</summary>
+    public event Action<string>? Said;
+    public void Say(string text) => Said?.Invoke(text);
 
-    string _status = "Open (Ctrl+O), paste (Ctrl+V) or drop an image to vectorize.";
-    public string Status
+    static readonly Dictionary<string, string> Stages = new()
     {
-        get => _status;
-        set { _status = value; Raise(); }
+        ["palette"] = "Finding the colors", ["segmentation"] = "Finding the shapes", ["centerline"] = "Finding the lines",
+        ["boundaries"] = "Drawing the outlines", ["curves"] = "Smoothing the curves", ["emit"] = "Finishing",
+    };
+
+    string? _work;
+    /// <summary>What is being done right now, or null.</summary>
+    public string? Work
+    {
+        get => _work;
+        private set { _work = value; Raise(); }
     }
 
-    string _statsText = "";
-    public string StatsText
+    double _done;
+    public double Done
     {
-        get => _statsText;
-        private set { _statsText = value; Raise(); }
+        get => _done;
+        private set { _done = value; Raise(); }
+    }
+
+    string _facts = "";
+    /// <summary>What the drawing consists of, in one line.</summary>
+    public string Facts
+    {
+        get => _facts;
+        private set { _facts = value; Raise(); }
+    }
+
+    string _tip = "";
+    /// <summary>What would make this picture come out better, or nothing.</summary>
+    public string Tip
+    {
+        get => _tip;
+        private set { _tip = value; Raise(); }
+    }
+
+    bool _offersLines;
+    /// <summary>The picture is a line drawing, but another kind is chosen.</summary>
+    public bool OffersLines
+    {
+        get => _offersLines;
+        private set { _offersLines = value; Raise(); }
     }
 
     List<PaletteSwatch> _swatches = new();
@@ -168,9 +152,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public VectorDocument? Document => _result?.Document;
 
-    public string WindowTitle => _sourcePath == null ? "Vecto" : $"Vecto — {Path.GetFileName(_sourcePath)}";
+    public string WindowTitle => _name == null ? "Vecto" : $"{_name} — Vecto";
 
     public void LoadPastedBitmap(BitmapSource bmp) => LoadBitmap(bmp, null);
+
+    /// <summary>One of the pictures that come with Vecto.</summary>
+    public void LoadExample(string name) =>
+        LoadBitmap(BitmapFrame.Create(new Uri($"pack://application:,,,/Examples/{name}.png"), BitmapCreateOptions.None, BitmapCacheOption.OnLoad), name + ".png");
 
     public void LoadFile(string path)
     {
@@ -190,7 +178,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// </summary>
     public async Task LoadPdf(string path)
     {
-        Status = "Rendering PDF…";
+        Work = "Opening the PDF";
+        Done = 0;
         int load = ++_loads;
         try
         {
@@ -200,13 +189,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
             // display-only conversion: the pipeline consumes the rasterized page
             // directly, never round-tripped through WPF pixel formats
             AdoptLoaded(page.Image, ImageInterop.ToBitmapSource(page.Image), path);
-            _sourceNote = page.PageCount > 1
-                ? $"\nPDF: page 1 of {page.PageCount} — the CLI can select other pages."
-                : "";
+            _sourceNote = page.PageCount > 1 ? $"This is page 1 of {page.PageCount}. The command line can take other pages." : null;
         }
         catch (Exception ex)
         {
-            if (load == _loads) Status = "Could not open PDF: " + ex.Message;
+            if (load != _loads) return;
+            Work = null;
+            Say("Could not open the PDF: " + ex.Message);
         }
     }
 
@@ -226,6 +215,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         _loads++;
         _sourcePath = path;
+        _name = path == null ? "Pasted picture" : Path.GetFileName(path);
         _sourceNote = null;
         _raster = raster;
         ClearResult();
@@ -242,11 +232,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
     void ClearResult()
     {
         _result = null;
-        _wireframeImage = null;
-        VectorImage = null;
-        SegmentationBitmap = null;
+        Raise(nameof(HasResult));
         Swatches = new();
-        StatsText = "";
+        Facts = "";
+        Tip = "";
+        OffersLines = false;
     }
 
     public void Retrace(bool immediate = false)
@@ -273,28 +263,35 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _cts = cts;
         var raster = _raster;
         var options = BuildOptions();
-        Status = "Tracing…";
+        Work = Stages["palette"];
+        Done = 0;
+        var ui = SynchronizationContext.Current;
+        void Report(string stage, double done) => ui?.Post(_ =>
+        {
+            if (cts != _cts || cts.IsCancellationRequested) return;
+            Work = Stages.GetValueOrDefault(stage, Work ?? "");
+            Done = done;
+        }, null);
         try
         {
-            var result = await Task.Run(() => Tracer.Trace(raster, options, cts.Token));
+            var result = await Task.Run(() => Tracer.Trace(raster, options, cts.Token, Report));
             var hint = await Task.Run(() => ImageHints.Analyze(raster));
             if (cts.IsCancellationRequested) return;
             _result = result;
-            VectorImage = VectorRendering.ToDrawingImage(result.Document);
-            SegmentationBitmap = VectorRendering.ToSegmentationBitmap(result);
-            _wireframeImage = null;
-            if (_rightMode == 2) RefreshWireframe();
-            Swatches = result.Document.Palette.Select(p => new PaletteSwatch
+            Work = null;
+            Raise(nameof(HasResult));
+            Swatches = result.Document.Palette.Select((p, i) => new PaletteSwatch
             {
+                Index = i,
+                Hex = Hex(p.Color),
                 Brush = VectorRendering.ToSwatchBrush(p),
                 Tooltip = (p.Gradient is { } g ? $"Gradient {Hex(g.Stops[0].Color)} → {Hex(g.Stops[^1].Color)}" : Hex(p.Color)) + $" — {p.PixelCount:N0} px",
             }).ToList();
             var d = result.Diagnostics;
-            Status = $"Traced in {d.TotalMs} ms — {result.Document.Palette.Count} colors, {d.RegionCount} regions, {d.NodeCount} nodes" + HintText(hint, d.GradientCount > 0, options.PaletteMode == PaletteMode.Auto) + _sourceNote;
-            StatsText = $"style {d.Params.Style}   detail {(DetailLevel)_detailIndex}\n" +
-                        $"regions {d.RegionCount}   chains {d.ChainCount}   nodes {d.NodeCount}\n" +
-                        $"palette {d.PaletteMs} ms   segment {d.SegmentMs} ms\n" +
-                        $"boundaries {d.BoundaryMs} ms   curves {d.FitMs} ms";
+            static string Count(int n, string one, string many) => $"{n:N0} {(n == 1 ? one : many)}";
+            Facts = $"{Count(d.RegionCount + d.StrokeCount, "shape", "shapes")}, {Count(d.NodeCount, "point", "points")}, {d.TotalMs / 1000.0:0.0} s";
+            OffersLines = hint.Hint == ImageHint.LineDrawing && options.Style != ImageStyle.LineArt;
+            Tip = string.Join("\n", new[] { HintText(hint, d.GradientCount > 0, options), _sourceNote }.Where(t => !string.IsNullOrEmpty(t)));
         }
         catch (OperationCanceledException)
         {
@@ -302,20 +299,25 @@ public sealed class MainViewModel : INotifyPropertyChanged
         catch (Exception ex)
         {
             if (cts.IsCancellationRequested) return;   // a newer trace owns the status line
-            Status = "Error: " + ex.Message;
+            Work = null;
+            Say(ex.Message);
         }
     }
 
     static string Hex(Rgba32 c) => $"#{c.R:x2}{c.G:x2}{c.B:x2}";
 
-    static string HintText(ImageHints.Result h, bool hasGradients, bool autoColors) => h.Hint switch
+    static string HintText(ImageHints.Result h, bool hasGradients, TraceOptions o) => h.Hint switch
     {
-        ImageHint.SmallPicture => $"\nTip: this picture is small ({h.ContentWidth} × {h.ContentHeight}). A bigger version gives a cleaner result.",
+        ImageHint.LineDrawing when o.Style != ImageStyle.LineArt => "This looks like a line drawing. As one, every line becomes a real line that you can select and measure.",
+        ImageHint.SmallPicture => $"This picture is small ({h.ContentWidth} × {h.ContentHeight}). A bigger version gives a cleaner result.",
         ImageHint.SmoothGradients when hasGradients => "",
-        ImageHint.SmoothGradients when !autoColors => "\nTip: with a fixed number of colours, smooth fades come out as bands. Automatic colors turns them into gradients.",
-        ImageHint.SmoothGradients => "\nTip: the colour fades here are too irregular for a gradient and come out as bands of colour.",
+        ImageHint.SmoothGradients when o.PaletteMode != PaletteMode.Auto => "With a fixed number of colors, smooth fades come out as bands. Automatic turns them into gradients.",
+        ImageHint.SmoothGradients => "The color fades here are too irregular for a gradient and come out as bands of color.",
         _ => "",
     };
+
+    public Drawing? Draw(int? only = null) => _result is { } r ? VectorRendering.ToDrawing(r.Document, only) : null;
+    public Drawing? DrawOutlines(double zoom) => _result is { } r ? ((DrawingImage)VectorRendering.ToWireframeImage(r.Document, zoom)).Drawing : null;
 
     public string BuildSvg() =>
         SvgWriter.Write((_result ?? throw new InvalidOperationException("no trace result yet")).Document);

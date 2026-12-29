@@ -67,8 +67,8 @@ internal static class RenderingSmoke
                     Math.Abs(r.Rect.X + r.Rect.Width / 2 - x) < .001 &&
                     Math.Abs(r.Rect.Y + r.Rect.Height / 2 - 25) < .001) == 1, "unique line endpoints");
             var bmp = Render(wire, zoom, $"wire-{zoom}");
-            CheckColor(bmp, (int)(20 * zoom), (int)(25 * zoom), 12, 140, 233);
-            Require(Math.Abs(markers.Children[0].Bounds.Width * zoom - 3) < .001, "screen marker size");
+            CheckColor(bmp, (int)(20 * zoom), (int)(25 * zoom), 255, 255, 255); // a white point with a blue rim
+            Require(Math.Abs(markers.Children[0].Bounds.Width * zoom - 4) < .001, "screen marker size");
         }
         // Exactly 20,000 anchors retain markers; adding two stroke endpoints suppresses them.
         doc.Strokes.Clear();

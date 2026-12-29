@@ -5,6 +5,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Resource Include="Examples\*.png" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- PDF input: same pinned PDFtoImage as the CLI (wraps PDFium, renders to SKBitmap in memory) -->
     <PackageReference Include="PDFtoImage" Version="5.4.0" />
   </ItemGroup>

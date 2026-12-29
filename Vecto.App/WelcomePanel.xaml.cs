@@ -44,7 +44,7 @@ public partial class WelcomePanel : UserControl
         for (int i = 0; i < Pages.Children.Count; i++)
             Pages.Children[i].Visibility = i == page ? Visibility.Visible : Visibility.Hidden;
         for (int i = 0; i < Dots.Children.Count; i++)
-            ((Shape)Dots.Children[i]).Fill = (Brush)FindResource(i == page ? "VAccent" : "VSurfacePress");
+            ((Shape)Dots.Children[i]).SetResourceReference(Shape.FillProperty, i == page ? "VAccent" : "VSurfacePress");
         bool last = page == Pages.Children.Count - 1;
         Next.Content = last ? "Start" : "Next";
         Back.Visibility = page == 0 ? Visibility.Collapsed : Visibility.Visible;
