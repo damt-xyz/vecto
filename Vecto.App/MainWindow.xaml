@@ -3,124 +3,302 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Vecto.App"
         Title="{Binding WindowTitle}"
-        Height="780" Width="1280"
-        Background="{StaticResource VBg}"
-        Foreground="{StaticResource VFg}"
+        Height="800" Width="1280" MinWidth="720" MinHeight="520"
+        Background="{DynamicResource VBg}"
+        Foreground="{DynamicResource VFg}"
         FontFamily="Inter, Segoe UI Variable, Segoe UI"
-        FontSize="12"
-        AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver" KeyDown="OnKeyDown">
+        FontSize="13" UseLayoutRounding="True"
+        AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver" DragLeave="OnDragLeave" PreviewKeyDown="OnKeyDown" PreviewKeyUp="OnKeyUp">
+    <Window.Resources>
+        <local:IsNumber x:Key="Is"/>
+        <BooleanToVisibilityConverter x:Key="Shown"/>
+        <Style x:Key="WithPicture" TargetType="FrameworkElement">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasImage}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Example" TargetType="Button">
+            <Setter Property="Width" Value="66"/>
+            <Setter Property="Height" Value="50"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{DynamicResource Focus}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="9" BorderThickness="1.5" BorderBrush="{DynamicResource VBorder}">
+                            <Border CornerRadius="7.5">
+                                <Border.Background>
+                                    <ImageBrush ImageSource="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Stretch="UniformToFill"/>
+                                </Border.Background>
+                            </Border>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource VAccent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
     <Grid>
-    <DockPanel>
-        <Border DockPanel.Dock="Top" Background="{StaticResource VSurface}"
-                BorderBrush="{StaticResource VBorderSoft}" BorderThickness="0,0,0,1" Padding="10,8">
-            <DockPanel LastChildFill="False">
-                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
-                    <Button Content="Open…" Click="OnOpen" Margin="0,0,6,0"/>
-                    <Button Content="Paste" Click="OnPaste" Margin="0,0,16,0"/>
-                    <Button Content="Export SVG…" Click="OnExport" IsEnabled="{Binding HasResult}"
-                            Style="{StaticResource AccentButton}" Margin="0,0,6,0"/>
-                    <Button Content="Copy SVG" Click="OnCopySvg" IsEnabled="{Binding HasResult}" Margin="0,0,6,0"/>
-                    <Button Content="Export PNG…" Click="OnExportPng" IsEnabled="{Binding HasResult}" Margin="0,0,6,0"/>
-                    <Button Content="Export PDF…" Click="OnExportPdf" IsEnabled="{Binding HasResult}" Margin="0,0,6,0"/>
-                    <Button Content="Export DXF…" Click="OnExportDxf" IsEnabled="{Binding HasResult}"/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                    <ComboBox SelectedIndex="{Binding RightMode}" Width="128" Margin="0,0,16,0" VerticalAlignment="Center">
-                        <ComboBoxItem Content="Vector"/>
-                        <ComboBoxItem Content="Segmentation"/>
-                        <ComboBoxItem Content="Nodes"/>
-                    </ComboBox>
-                    <Button Content="−" Click="OnZoomOut" Width="28" Padding="0,5"/>
-                    <TextBlock Text="{Binding ZoomText}" VerticalAlignment="Center" MinWidth="48"
-                               TextAlignment="Center" Foreground="{StaticResource VFgMuted}"/>
-                    <Button Content="+" Click="OnZoomIn" Width="28" Padding="0,5" Margin="0,0,8,0"/>
-                    <Button Content="Fit" Click="OnZoomFit" Padding="9,5" Margin="0,0,4,0"/>
-                    <Button Content="1:1" Click="OnZoomActual" Padding="9,5"/>
-                    <Button Content="Help" Click="OnHelp" ToolTip="How Vecto works (F1)" Margin="16,0,0,0"/>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource VSurface}"
-                BorderBrush="{StaticResource VBorderSoft}" BorderThickness="0,1,0,0" Padding="10,5">
-            <TextBlock Text="{Binding Status}" Foreground="{StaticResource VFgMuted}" FontSize="11"/>
-        </Border>
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="3"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <ScrollViewer x:Name="LeftScroll" Grid.Column="0" Background="{StaticResource VCanvas}"
-                          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
-                          ScrollChanged="OnLeftScrollChanged" PreviewMouseWheel="OnPreviewWheel" PreviewMouseDown="OnPanStart" PreviewMouseMove="OnPanMove" PreviewMouseUp="OnPanEnd">
-                <!-- explicit pixel size: PNG DPI metadata must not shrink the bitmap,
-                     or the two panes fall out of scale -->
-                <Image Source="{Binding SourceBitmap}" Stretch="Fill"
-                       Width="{Binding SourceBitmap.PixelWidth}" Height="{Binding SourceBitmap.PixelHeight}"
-                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                       RenderOptions.BitmapScalingMode="NearestNeighbor">
-                    <Image.LayoutTransform>
-                        <ScaleTransform ScaleX="{Binding Zoom}" ScaleY="{Binding Zoom}"/>
-                    </Image.LayoutTransform>
-                </Image>
-            </ScrollViewer>
-            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch"/>
-            <ScrollViewer x:Name="RightScroll" Grid.Column="2" Background="{StaticResource VCanvas}"
-                          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
-                          ScrollChanged="OnRightScrollChanged" PreviewMouseWheel="OnPreviewWheel" PreviewMouseDown="OnPanStart" PreviewMouseMove="OnPanMove" PreviewMouseUp="OnPanEnd">
-                <Image Source="{Binding RightSource}" Stretch="None"
-                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                       RenderOptions.BitmapScalingMode="NearestNeighbor">
-                    <Image.LayoutTransform>
-                        <ScaleTransform ScaleX="{Binding Zoom}" ScaleY="{Binding Zoom}"/>
-                    </Image.LayoutTransform>
-                </Image>
-            </ScrollViewer>
-            <Border Grid.Column="3" Width="232" Background="{StaticResource VSurface}"
-                    BorderBrush="{StaticResource VBorderSoft}" BorderThickness="1,0,0,0" Padding="12,10">
-                <StackPanel>
-                    <TextBlock Text="Palette" Style="{StaticResource SectionLabel}"/>
-                    <CheckBox Content="Automatic colors" IsChecked="{Binding AutoColors}" Margin="0,0,0,7"/>
-                    <DockPanel IsEnabled="{Binding ManualColors}" Margin="0,0,0,9">
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding ColorCountText}" MinWidth="24"
-                                   TextAlignment="Right" Foreground="{StaticResource VFgMuted}" VerticalAlignment="Center"/>
-                        <Slider Minimum="2" Maximum="32" Value="{Binding ColorCount}" IsSnapToTickEnabled="True" TickFrequency="1"/>
-                    </DockPanel>
-                    <ItemsControl ItemsSource="{Binding Swatches}" Margin="0,0,0,12">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Width="20" Height="20" Margin="0,0,5,5" CornerRadius="5"
-                                        BorderBrush="{StaticResource VBorder}" BorderThickness="1"
-                                        Background="{Binding Brush}" ToolTip="{Binding Tooltip}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Text="Style" Style="{StaticResource SectionLabel}"/>
-                    <ComboBox SelectedIndex="{Binding StyleIndex}" Margin="0,0,0,10">
-                        <ComboBoxItem Content="Auto"/>
-                        <ComboBoxItem Content="Crisp (no blending)"/>
-                        <ComboBoxItem Content="Blended (anti-aliased)"/>
-                        <ComboBoxItem Content="Photo"/>
-                        <ComboBoxItem Content="Line art (scans, CAD)"/>
-                    </ComboBox>
-                    <TextBlock Text="Detail" Style="{StaticResource SectionLabel}"/>
-                    <ComboBox SelectedIndex="{Binding DetailIndex}" Margin="0,0,0,14">
-                        <ComboBoxItem Content="Low"/>
-                        <ComboBoxItem Content="Medium"/>
-                        <ComboBoxItem Content="High"/>
-                    </ComboBox>
-                    <TextBlock Text="{Binding StatsText}" Foreground="{StaticResource VFgFaint}"
-                               FontFamily="Consolas" FontSize="10.5" TextWrapping="Wrap"/>
-                </StackPanel>
+        <DockPanel>
+            <Border DockPanel.Dock="Top" Height="52" Background="{DynamicResource VSurface}"
+                    BorderBrush="{DynamicResource VBorderSoft}" BorderThickness="0,0,0,1" Padding="12,0">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Button Content="Open picture" Click="OnOpen" ToolTip="Ctrl + O" Margin="0,0,7,0"/>
+                        <Button Content="Paste" Click="OnPaste" ToolTip="Ctrl + V"/>
+                    </StackPanel>
+                    <Border VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource Bar}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasImage}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel x:Name="Modes" Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource BarPart}" Content="Compare" ToolTip="1" IsChecked="True" Checked="OnMode"/>
+                            <RadioButton Style="{StaticResource BarPart}" Content="Side by side" ToolTip="2" Checked="OnMode"/>
+                            <RadioButton Style="{StaticResource BarPart}" Content="Result" ToolTip="3" Checked="OnMode"/>
+                            <RadioButton Style="{StaticResource BarPart}" Content="Outlines" ToolTip="4" Checked="OnMode"/>
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <Button Style="{StaticResource IconButton}" Click="OnTheme" ToolTip="Light or dark" AutomationProperties.Name="Light or dark">
+                            <Grid Width="18" Height="18">
+                                <Ellipse Stroke="{DynamicResource VFgMuted}" StrokeThickness="1.6"/>
+                                <Path Data="M 9 1 A 8 8 0 0 1 9 17 Z" Fill="{DynamicResource VFgMuted}"/>
+                            </Grid>
+                        </Button>
+                        <Button Style="{StaticResource IconButton}" Click="OnHelp" ToolTip="Help (F1)" AutomationProperties.Name="Help"
+                                Content="?" FontSize="16" FontWeight="SemiBold"/>
+                    </StackPanel>
+                </Grid>
             </Border>
-        </Grid>
-    </DockPanel>
-    <local:WelcomePanel x:Name="Welcome"/>
+
+            <!-- read from top to bottom, ends with the export -->
+            <Border DockPanel.Dock="Right" Width="300" Background="{DynamicResource VSurface}"
+                    BorderBrush="{DynamicResource VBorderSoft}" BorderThickness="1,0,0,0">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasImage}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <DockPanel>
+                    <Border DockPanel.Dock="Bottom" Padding="18,14,18,16" BorderBrush="{DynamicResource VBorderSoft}" BorderThickness="0,1,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Facts}" Foreground="{DynamicResource VFgMuted}" FontSize="12" Margin="0,0,0,10"/>
+                            <Border Style="{StaticResource Bar}" Margin="0,0,0,9">
+                                <UniformGrid x:Name="Formats" Rows="1">
+                                    <RadioButton Style="{StaticResource BarPart}" Content="SVG" IsChecked="True" Checked="OnFormat" AutomationProperties.HelpText="For drawing programs and the web"/>
+                                    <RadioButton Style="{StaticResource BarPart}" Content="PNG" Checked="OnFormat" AutomationProperties.HelpText="A picture"/>
+                                    <RadioButton Style="{StaticResource BarPart}" Content="PDF" Checked="OnFormat" AutomationProperties.HelpText="For printing"/>
+                                    <RadioButton Style="{StaticResource BarPart}" Content="DXF" Checked="OnFormat" AutomationProperties.HelpText="For CAD programs"/>
+                                </UniformGrid>
+                            </Border>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Copy" Click="OnCopySvg" IsEnabled="{Binding HasResult}" Height="42" Padding="15,0" Margin="8,0,0,0"
+                                        ToolTip="Copies the SVG"/>
+                                <Button x:Name="Export" Content="Export SVG" Click="OnExport" IsEnabled="{Binding HasResult}" Height="42"
+                                        FontSize="15" Style="{StaticResource AccentButton}" ToolTip="Ctrl + S"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel Margin="18,18,18,10">
+                            <TextBlock Text="What kind of picture is it?" Style="{StaticResource Heading}"/>
+                            <RadioButton Style="{StaticResource Tile}" GroupName="Kind" IsChecked="{Binding StyleIndex, Converter={StaticResource Is}, ConverterParameter=0}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource Icon}" Data="M12,4 L13.8,8.9 L19,10.7 L13.8,12.500 L12,17.500 L10.2,12.500 L5,10.7 L10.2,8.9 Z M19,16 V20 M17,18 H21"/>
+                                    <TextBlock Text="Let Vecto decide" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="7"/>
+                                    <ColumnDefinition/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition/>
+                                    <RowDefinition/>
+                                </Grid.RowDefinitions>
+                                <RadioButton Style="{StaticResource Tile}" GroupName="Kind" IsChecked="{Binding StyleIndex, Converter={StaticResource Is}, ConverterParameter=2}" ToolTip="Clean shapes with soft edges">
+                                    <StackPanel>
+                                        <Path Style="{StaticResource Icon}" HorizontalAlignment="Left" Data="M14.500,9 A5.500,5.500 0 1 1 3.500,9 A5.500,5.500 0 1 1 14.500,9 M13.500,12.500 L20,20.500 H8.500 L11,14.8"/>
+                                        <TextBlock Text="Logo, drawing" Margin="0,7,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton Grid.Column="2" Style="{StaticResource Tile}" GroupName="Kind" IsChecked="{Binding StyleIndex, Converter={StaticResource Is}, ConverterParameter=1}" ToolTip="Every pixel stays a square">
+                                    <StackPanel>
+                                        <Path Style="{StaticResource Icon}" HorizontalAlignment="Left" Data="M4,8 H8 V4 H12 V8 H16 V4 H20 V12 H16 V16 H12 V20 H8 V16 H4 Z"/>
+                                        <TextBlock Text="Pixel art" Margin="0,7,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton Grid.Row="1" Style="{StaticResource Tile}" GroupName="Kind" IsChecked="{Binding StyleIndex, Converter={StaticResource Is}, ConverterParameter=4}" ToolTip="Plans, technical drawings, patents: lines become lines">
+                                    <StackPanel>
+                                        <Path Style="{StaticResource Icon}" HorizontalAlignment="Left" Data="M4,20 L20,4 M4,20 H20 M4,20 V9 M20,20 V4 M9,20 V15"/>
+                                        <TextBlock Text="Line drawing" Margin="0,7,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton Grid.Row="1" Grid.Column="2" Style="{StaticResource Tile}" GroupName="Kind" IsChecked="{Binding StyleIndex, Converter={StaticResource Is}, ConverterParameter=3}" ToolTip="Comes out like a poster">
+                                    <StackPanel>
+                                        <Path Style="{StaticResource Icon}" HorizontalAlignment="Left" Data="M3.500,5 H20.500 V19 H3.500 Z M10.7,10 A1.7,1.7 0 1 1 7.3,10 A1.7,1.7 0 1 1 10.7,10 M4,17 L9,13 L12.500,15.500 L16,11 L20.500,15.500"/>
+                                        <TextBlock Text="Photo" Margin="0,7,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                            </Grid>
+
+                            <TextBlock Text="Detail" Style="{StaticResource Heading}" Margin="0,15,0,8"/>
+                            <Border Style="{StaticResource Bar}">
+                                <UniformGrid Rows="1">
+                                    <RadioButton Style="{StaticResource BarPart}" GroupName="Detail" Content="Simple" IsChecked="{Binding DetailIndex, Converter={StaticResource Is}, ConverterParameter=0}"/>
+                                    <RadioButton Style="{StaticResource BarPart}" GroupName="Detail" Content="Balanced" IsChecked="{Binding DetailIndex, Converter={StaticResource Is}, ConverterParameter=1}"/>
+                                    <RadioButton Style="{StaticResource BarPart}" GroupName="Detail" Content="Fine" IsChecked="{Binding DetailIndex, Converter={StaticResource Is}, ConverterParameter=2}"/>
+                                </UniformGrid>
+                            </Border>
+
+                            <DockPanel Margin="0,22,0,9">
+                                <CheckBox DockPanel.Dock="Right" Content="Automatic" IsChecked="{Binding AutoColors}" Foreground="{DynamicResource VFgMuted}"/>
+                                <TextBlock Text="Colors" Style="{StaticResource Heading}" Margin="0"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,10" Visibility="{Binding ManualColors, Converter={StaticResource Shown}}">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding ColorCountText}" MinWidth="26" TextAlignment="Right"
+                                           Foreground="{DynamicResource VFgMuted}" VerticalAlignment="Center"/>
+                                <Slider Minimum="2" Maximum="32" Value="{Binding ColorCount}" IsSnapToTickEnabled="True" TickFrequency="1"
+                                        SmallChange="1" LargeChange="1" AutomationProperties.Name="Number of colors"/>
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding Swatches}" Margin="0,0,-5,0" AutomationProperties.Name="Colors of the drawing">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Width="28" Height="28" Margin="0,0,5,5" Click="OnSwatch" MouseEnter="OnSwatchEnter" MouseLeave="OnSwatchLeave"
+                                                Cursor="Hand" ToolTip="{Binding Tooltip}" AutomationProperties.Name="{Binding Hex}" FocusVisualStyle="{DynamicResource Focus}">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border Background="{Binding Brush}" CornerRadius="7" BorderThickness="1" BorderBrush="#60808CA0"/>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="Point at a color to see where it is. Click to copy it." TextWrapping="Wrap" FontSize="12"
+                                       Foreground="{DynamicResource VFgFaint}" Margin="0,4,0,0"/>
+                            <Border CornerRadius="10" Background="{DynamicResource VSurfaceAlt}" Padding="12,10" Margin="0,18,0,4">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Tip}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Tip}" TextWrapping="Wrap" FontSize="12" LineHeight="17"/>
+                                    <Button Content="Use Line drawing" Click="OnUseLines" HorizontalAlignment="Left" Margin="0,9,0,2"
+                                            Visibility="{Binding OffersLines, Converter={StaticResource Shown}}"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <Grid>
+                <local:PictureView x:Name="View" AutomationProperties.Name="Original and drawing"/>
+                <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="14" CornerRadius="10" Style="{x:Null}"
+                        Background="{DynamicResource VSurface}" BorderBrush="{DynamicResource VBorder}" BorderThickness="1"
+                        Visibility="{Binding HasImage, Converter={StaticResource Shown}}">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Style="{StaticResource IconButton}" Content="−" FontSize="16" Click="OnZoomOut" ToolTip="Zoom out (−)" AutomationProperties.Name="Zoom out"/>
+                        <Button x:Name="Percent" Style="{StaticResource IconButton}" Width="58" Content="100%" Click="OnZoomFit" ToolTip="Fit to window (0)"/>
+                        <Button Style="{StaticResource IconButton}" Content="+" FontSize="16" Click="OnZoomIn" ToolTip="Zoom in (+)" AutomationProperties.Name="Zoom in"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="Busy" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,20" Width="260" CornerRadius="12" Padding="14,10,14,13"
+                        Background="{DynamicResource VSurface}" BorderBrush="{DynamicResource VBorder}" BorderThickness="1" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Work}" AutomationProperties.LiveSetting="Polite"/>
+                        <Border Height="4" CornerRadius="2" Margin="0,8,0,0" Background="{DynamicResource VSurfacePress}">
+                            <Border CornerRadius="2" Background="{DynamicResource VAccent}" RenderTransformOrigin="0,0">
+                                <Border.RenderTransform>
+                                    <ScaleTransform ScaleX="{Binding Done}"/>
+                                </Border.RenderTransform>
+                            </Border>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <Grid x:Name="Start" Background="{DynamicResource VCanvas}">
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasImage}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <StackPanel Width="680" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Grid>
+                            <Rectangle x:Name="DropArea" RadiusX="20" RadiusY="20" Fill="{DynamicResource VSurface}" Stroke="{DynamicResource VBorder}"
+                                       StrokeThickness="1.5" StrokeDashArray="4 3"/>
+                            <DockPanel Margin="48,44">
+                                <Image Source="Examples/mark.png" Width="146" Height="146" Margin="0,0,38,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Drop a picture here" FontSize="26" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                    <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="21" Foreground="{DynamicResource VFgMuted}" Margin="0,0,0,20"
+                                               Text="Vecto turns it into a clean drawing that stays sharp at any size. Best with logos, icons, flat pictures and line drawings."/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="Choose a file" Click="OnOpen" Style="{StaticResource AccentButton}" FontSize="14" Padding="16,8" Margin="0,0,8,0"/>
+                                        <Button Content="Paste" Click="OnPaste" FontSize="14" Padding="16,8"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </DockPanel>
+                        </Grid>
+                        <DockPanel Margin="4,22,4,0">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Style="{StaticResource Icon}" Width="16" Height="16" Stroke="{DynamicResource VFgMuted}"
+                                      Data="M7,11 H17 A2,2 0 0 1 19,13 V18 A2,2 0 0 1 17,20 H7 A2,2 0 0 1 5,18 V13 A2,2 0 0 1 7,11 Z M8,11 V8 A4,4 0 0 1 16,8 V11"/>
+                                <TextBlock Text="Your picture stays on this computer" Margin="8,0,0,0" Foreground="{DynamicResource VFgMuted}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <TextBlock Text="Or try one:" Foreground="{DynamicResource VFgMuted}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                            <StackPanel x:Name="Tries" Orientation="Horizontal">
+                                <Button Style="{StaticResource Example}" Tag="Examples/sunset.png" Click="OnExample" AutomationProperties.Name="sunset"/>
+                                <Button Style="{StaticResource Example}" Tag="Examples/logo.png" Click="OnExample" AutomationProperties.Name="logo"/>
+                                <Button Style="{StaticResource Example}" Tag="Examples/heart.png" Click="OnExample" AutomationProperties.Name="heart"/>
+                                <Button Style="{StaticResource Example}" Tag="Examples/house.png" Click="OnExample" AutomationProperties.Name="house"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </DockPanel>
+        <Border x:Name="Toast" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="20,0,20,24" MaxWidth="560" CornerRadius="10" Padding="16,10"
+                Background="{DynamicResource VToast}" Opacity="0" IsHitTestVisible="False">
+            <TextBlock x:Name="ToastText" TextWrapping="Wrap" Foreground="{DynamicResource VToastText}" AutomationProperties.LiveSetting="Assertive"/>
+        </Border>
+        <local:WelcomePanel x:Name="Welcome"/>
     </Grid>
 </Window>

@@ -1,32 +1,40 @@
 # Using the app
 
-![The Vecto app tracing a colourful landscape badge: the original image on the left, the vector result on the right, with the palette, style and detail settings](../../assets/readme/app.png)
+![The Vecto app with a sunset picture: the original on the left of the divider, the drawing on the right, and the settings beside it](../../assets/readme/app.png)
 
-1. **Drop in an image.** Open a file, drag it in or paste with Ctrl + V. PNG, JPG, BMP and GIF work, and transparency
-   is kept. You can also open images with Vecto from File Explorer; they
-   land in the window that is already open.
-2. **Watch it trace.** The vector appears next to the original, with synced zoom and pan. Adjust colors, style or
-   detail and it traces again instantly.
-3. **Take your SVG.** Save it as a file or copy it to the clipboard, then paste it into Figma, Illustrator, Inkscape,
-   Affinity or your cutting software. You can also export the traced result as a PNG.
+1. **Drop in a picture.** Open a file, drag it in or paste it with Ctrl + V. PNG, JPG, BMP, GIF and PDF work, and
+   transparency is kept. You can also open pictures with Vecto from File Explorer; they land in the window that is
+   already open. No picture at hand? Try one of the four examples.
+2. **Look at the result.** Pull the divider across the picture to compare the original with the drawing. Change a setting
+   and it traces again.
+3. **Take it with you.** Choose SVG, PNG, PDF or DXF and press **Export**, or press **Copy** and paste the SVG into Figma,
+   Illustrator, Inkscape, Affinity or your cutting software.
 
 ## What you see
 
-- **Side-by-side compare:** the original on the left, the result on the right, zoomed and panned together.
-- **Views of the result:** the vector itself, the segmentation (which pixels went to which color), and the nodes view,
-  which draws every path outline with its nodes.
-- **Palette swatches:** the colors Vecto found in the image.
-- **Help** (or F1): three short pages on what Vecto does and how to begin. They open by themselves on the very first
+| View | Key | Shows |
+|---|---|---|
+| Compare | 1 | original and drawing behind a divider |
+| Side by side | 2 | both, zoomed and moved together |
+| Result | 3 | the drawing alone |
+| Outlines | 4 | every line and point of the drawing |
+
+- **Zoom** with the mouse wheel, **move** by dragging, **0** or a double click fits the picture into the window. Hold the
+  **space bar** to see the original.
+- **Colors:** point at one to see where it is used, click to copy it (as #rrggbb).
+- **Light or dark:** the half circle at the top right. Until you use it, Vecto follows Windows.
+- **Help** (the question mark, or F1): three short pages on what Vecto does. They open by themselves on the very first
   start.
-- **Tips:** a small picture (under 256 px on a side) gets a tip to use a bigger version. A picture with color fades
-  gets a note when they come out as bands: because a fixed number of colors is set, or because they are too irregular
-  for a gradient. One line in the status bar; the result never changes.
+- **Tips** appear under the colors when something would make this picture come out better, for example a larger version
+  of a small picture, or "Line drawing" for a plan.
 
 ## Settings
 
-- **Colors:** automatic, or a fixed number of colors.
-- **Style:** auto, crisp, blended or photo.
-- **Detail:** low, medium or high.
+- **What kind of picture is it?** Vecto can decide. *Logo, drawing* is for shapes with soft edges, *Pixel art* keeps every
+  pixel a square, *Line drawing* turns lines into real lines (plans, technical drawings, patents), *Photo* gives a
+  poster.
+- **Detail:** simple, balanced or fine.
+- **Colors:** automatic, or a number from 2 to 32.
 
 Vecto remembers your last settings; see [Install](install.md#where-your-settings-live).
 

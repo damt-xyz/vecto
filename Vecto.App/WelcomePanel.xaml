@@ -13,15 +13,15 @@
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="LineHeight" Value="21"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="Foreground" Value="{StaticResource VFgMuted}"/>
+            <Setter Property="Foreground" Value="{DynamicResource VFgMuted}"/>
             <Setter Property="Margin" Value="0,0,0,10"/>
         </Style>
         <Style x:Key="Strong" TargetType="Run">
-            <Setter Property="Foreground" Value="{StaticResource VFg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource VFg}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style x:Key="Picture" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource VCanvas}"/>
+            <Setter Property="Background" Value="{DynamicResource VCanvas}"/>
             <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="Height" Value="150"/>
             <Setter Property="Margin" Value="0,0,0,20"/>
@@ -30,13 +30,13 @@
             <Setter Property="Width" Value="7"/>
             <Setter Property="Height" Value="7"/>
             <Setter Property="Margin" Value="0,0,7,0"/>
-            <Setter Property="Fill" Value="{StaticResource VSurfacePress}"/>
+            <Setter Property="Fill" Value="{DynamicResource VSurfacePress}"/>
         </Style>
     </UserControl.Resources>
 
     <ScrollViewer Background="#B3000000" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
         <Border Width="560" Margin="20" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="14" Padding="28,28,28,20"
-                Background="{StaticResource VSurface}" BorderBrush="{StaticResource VBorder}" BorderThickness="1">
+                Background="{DynamicResource VSurface}" BorderBrush="{DynamicResource VBorder}" BorderThickness="1">
             <DockPanel>
                 <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="0,14,0,0">
                     <StackPanel x:Name="Dots" Orientation="Horizontal" VerticalAlignment="Center">
@@ -57,13 +57,13 @@
                         <Border Style="{StaticResource Picture}">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Image x:Name="Pixels" Width="110" Height="110" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
-                                <TextBlock Text="→" FontSize="30" Margin="32,0" VerticalAlignment="Center" Foreground="{StaticResource VFgFaint}"/>
+                                <TextBlock Text="→" FontSize="30" Margin="32,0" VerticalAlignment="Center" Foreground="{DynamicResource VFgFaint}"/>
                                 <Canvas Width="110" Height="110">
-                                    <Ellipse Width="110" Height="110" Fill="{StaticResource VAccent}"/>
-                                    <Rectangle Width="9" Height="9" Canvas.Left="50.5" Canvas.Top="-4.5" Fill="White" Stroke="{StaticResource VAccent}"/>
-                                    <Rectangle Width="9" Height="9" Canvas.Left="50.5" Canvas.Top="105.5" Fill="White" Stroke="{StaticResource VAccent}"/>
-                                    <Rectangle Width="9" Height="9" Canvas.Left="-4.5" Canvas.Top="50.5" Fill="White" Stroke="{StaticResource VAccent}"/>
-                                    <Rectangle Width="9" Height="9" Canvas.Left="105.5" Canvas.Top="50.5" Fill="White" Stroke="{StaticResource VAccent}"/>
+                                    <Ellipse Width="110" Height="110" Fill="{DynamicResource VAccent}"/>
+                                    <Rectangle Width="9" Height="9" Canvas.Left="50.5" Canvas.Top="-4.5" Fill="White" Stroke="{DynamicResource VAccent}"/>
+                                    <Rectangle Width="9" Height="9" Canvas.Left="50.5" Canvas.Top="105.5" Fill="White" Stroke="{DynamicResource VAccent}"/>
+                                    <Rectangle Width="9" Height="9" Canvas.Left="-4.5" Canvas.Top="50.5" Fill="White" Stroke="{DynamicResource VAccent}"/>
+                                    <Rectangle Width="9" Height="9" Canvas.Left="105.5" Canvas.Top="50.5" Fill="White" Stroke="{DynamicResource VAccent}"/>
                                 </Canvas>
                             </StackPanel>
                         </Border>
@@ -80,8 +80,8 @@
                     <StackPanel>
                         <Border Style="{StaticResource Picture}">
                             <Grid Width="330" Height="106" VerticalAlignment="Center">
-                                <Rectangle RadiusX="10" RadiusY="10" Stroke="{StaticResource VFgFaint}" StrokeThickness="1.5" StrokeDashArray="4 3"/>
-                                <TextBlock TextAlignment="Center" VerticalAlignment="Center" FontSize="14" LineHeight="24" Foreground="{StaticResource VFgMuted}">
+                                <Rectangle RadiusX="10" RadiusY="10" Stroke="{DynamicResource VFgFaint}" StrokeThickness="1.5" StrokeDashArray="4 3"/>
+                                <TextBlock TextAlignment="Center" VerticalAlignment="Center" FontSize="14" LineHeight="24" Foreground="{DynamicResource VFgMuted}">
                                     <Run Style="{StaticResource Strong}" Text="Drop a picture"/><LineBreak/>or paste it with Ctrl + V
                                 </TextBlock>
                             </Grid>
@@ -89,11 +89,11 @@
                         <TextBlock Text="Start with a picture" Style="{StaticResource Heading}"/>
                         <TextBlock Style="{StaticResource Body}">
                             Drop it into this window, paste it, or press <Run Style="{StaticResource Strong}">Open</Run>. Vecto traces it
-                            straight away: the original is on the left, the result on the right.
+                            straight away. Pull the divider across the picture to compare the result with the original.
                         </TextBlock>
                         <TextBlock Style="{StaticResource Body}">
-                            <Run Style="{StaticResource Strong}">Style</Run> tells Vecto what kind of picture it is,
-                            <Run Style="{StaticResource Strong}">Detail</Run> how closely to follow it. Not sure? Keep Auto and Medium.
+                            On the right you say what <Run Style="{StaticResource Strong}">kind of picture</Run> it is and how much
+                            <Run Style="{StaticResource Strong}">detail</Run> you want. Not sure? Let Vecto decide.
                         </TextBlock>
                     </StackPanel>
 
@@ -104,18 +104,18 @@
                                     <ColumnDefinition/>
                                     <ColumnDefinition/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock FontSize="13" LineHeight="23" Foreground="{StaticResource VFgMuted}">
+                                <TextBlock FontSize="13" LineHeight="23" Foreground="{DynamicResource VFgMuted}">
                                     <Run Style="{StaticResource Strong}" Text="Traces well"/><LineBreak/>✓  Logos and icons<LineBreak/>✓  Flat illustrations<LineBreak/>✓  Pixel art<LineBreak/>✓  Smooth color fades
                                 </TextBlock>
-                                <TextBlock Grid.Column="1" FontSize="13" LineHeight="23" Foreground="{StaticResource VFgMuted}">
+                                <TextBlock Grid.Column="1" FontSize="13" LineHeight="23" Foreground="{DynamicResource VFgMuted}">
                                     <Run Style="{StaticResource Strong}" Text="Not so well"/><LineBreak/>✕  Photos<LineBreak/>✕  Soft shadows<LineBreak/>✕  Very small pictures<LineBreak/>✕  Tiny text
                                 </TextBlock>
                             </Grid>
                         </Border>
                         <TextBlock Text="Take the result with you" Style="{StaticResource Heading}"/>
                         <TextBlock Style="{StaticResource Body}">
-                            <Run Style="{StaticResource Strong}">Export SVG</Run> saves a file.
-                            <Run Style="{StaticResource Strong}">Copy SVG</Run> puts the drawing on the clipboard, ready to paste into
+                            Choose SVG, PNG, PDF or DXF and press <Run Style="{StaticResource Strong}">Export</Run>.
+                            <Run Style="{StaticResource Strong}">Copy</Run> puts the drawing on the clipboard, ready to paste into
                             programs that understand SVG.
                         </TextBlock>
                         <TextBlock Style="{StaticResource Body}">

@@ -10,6 +10,14 @@ internal static class VectorRendering
     /// <summary>Vector document → WPF DrawingImage; stays crisp at any zoom because it re-renders as geometry.</summary>
     public static ImageSource ToDrawingImage(VectorDocument doc)
     {
+        var image = new DrawingImage(ToDrawing(doc));
+        image.Freeze();
+        return image;
+    }
+
+    /// <summary>The drawing in picture coordinates, or only what one palette entry paints of it.</summary>
+    public static Drawing ToDrawing(VectorDocument doc, int? only = null)
+    {
         var group = new DrawingGroup
         {
             ClipGeometry = new RectangleGeometry(new Rect(0, 0, doc.Width, doc.Height)),
@@ -19,6 +27,7 @@ internal static class VectorRendering
             Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, doc.Width, doc.Height))));
         foreach (var region in doc.Regions)
         {
+            if (only is { } index && region.PaletteIndex != index) continue;
             var geometry = new StreamGeometry { FillRule = FillRule.Nonzero };
             using (var g = geometry.Open())
             {
@@ -36,7 +45,7 @@ internal static class VectorRendering
         }
         foreach (var stroke in doc.Strokes)
         {
-            if (stroke.Segments.Count == 0) continue;
+            if (stroke.Segments.Count == 0 || (only is { } index && stroke.PaletteIndex != index)) continue;
             var c = doc.Palette[stroke.PaletteIndex].Color;
             var pen = new Pen(new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B)), stroke.Width)
             {
@@ -53,9 +62,7 @@ internal static class VectorRendering
             group.Children.Add(new GeometryDrawing(null, pen, StrokeGeometry(stroke)));
         }
         group.Freeze();
-        var image = new DrawingImage(group);
-        image.Freeze();
-        return image;
+        return group;
 
         static Point P(Vec2 v) => new(v.X, v.Y);
     }
@@ -129,7 +136,9 @@ internal static class VectorRendering
             nodeTotal += StrokeAnchors(stroke).Count();
         }
         outlines.Freeze();
-        var pen = new Pen(new SolidColorBrush(Color.FromRgb(0x8c, 0x8c, 0x8c)), t);
+        var line = new SolidColorBrush(Color.FromRgb(0x0c, 0x8c, 0xe9));
+        line.Freeze();
+        var pen = new Pen(line, t);
         pen.Freeze();
         group.Children.Add(new GeometryDrawing(null, pen, outlines));
 
@@ -137,7 +146,7 @@ internal static class VectorRendering
         if (nodeTotal <= 20_000)
         {
             var markers = new GeometryGroup();
-            double r = 1.5 * t;
+            double r = 2 * t;
             foreach (var region in doc.Regions)
                 foreach (var loop in region.Loops)
                     foreach (var seg in loop)
@@ -146,9 +155,9 @@ internal static class VectorRendering
                 foreach (var anchor in StrokeAnchors(stroke))
                     markers.Children.Add(new RectangleGeometry(new Rect(anchor.X - r, anchor.Y - r, 2 * r, 2 * r)));
             markers.Freeze();
-            var fill = new SolidColorBrush(Color.FromRgb(0x0c, 0x8c, 0xe9));
-            fill.Freeze();
-            group.Children.Add(new GeometryDrawing(fill, null, markers));
+            var edge = new Pen(line, t);
+            edge.Freeze();
+            group.Children.Add(new GeometryDrawing(Brushes.White, edge, markers));
         }
         group.Freeze();
         var image = new DrawingImage(group);
@@ -201,26 +210,6 @@ internal static class VectorRendering
             buf[i + 1] = src[i + 1];
             buf[i + 2] = src[i];
             buf[i + 3] = src[i + 3];
-        }
-        var bmp = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, buf, w * 4);
-        bmp.Freeze();
-        return bmp;
-    }
-
-    public static BitmapSource ToSegmentationBitmap(TraceResult result)
-    {
-        int w = result.Width, h = result.Height;
-        var buf = new byte[w * h * 4];
-        for (int i = 0; i < result.LabelMap.Length; i++)
-        {
-            int l = result.LabelMap[i];
-            if (l < 0) continue;
-            var c = result.Document.Palette[l].Color;
-            int pi = i * 4;
-            buf[pi] = c.B;
-            buf[pi + 1] = c.G;
-            buf[pi + 2] = c.R;
-            buf[pi + 3] = 255;
         }
         var bmp = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, buf, w * 4);
         bmp.Freeze();

@@ -36,14 +36,12 @@ internal static class ExportSmoke
         Require(vm.SuggestedName == "second.svg", "the new image's name is suggested at once");
         Require(!vm.HasResult && vm.Document == null, "the previous drawing is not exportable under the new name");
         Require(resultChanges > 0, "the export buttons are told to switch off");
-        Require(vm.VectorImage == null && vm.SegmentationBitmap == null && vm.RightSource == null
-            && vm.Swatches.Count == 0 && vm.StatsText == "", "nothing of the previous drawing stays on screen");
-        vm.RightMode = 2;
-        Require(vm.RightSource == null, "the nodes view does not bring the previous drawing back");
+        Require(vm.Draw() == null && vm.DrawOutlines(1) == null && vm.Swatches.Count == 0 && vm.Facts == "",
+            "nothing of the previous drawing stays on screen");
 
         WaitForResult(vm);
         Require(Shows(vm, Blue) && !Shows(vm, Red), "the second image's own drawing is exportable");
-        Require(vm.RightSource != null, "the nodes view shows the new drawing");
+        Require(vm.Draw() != null && vm.DrawOutlines(1) != null, "the new drawing is shown");
 
         // changing a setting keeps the drawing of the same image available while it is traced again
         vm.DetailIndex = 2;
@@ -88,7 +86,7 @@ internal static class ExportSmoke
 
     /// <summary>Runs the dispatcher, as the app does, until the trace has landed in the view model.</summary>
     static void WaitForResult(MainViewModel vm) =>
-        PumpUntil(() => vm.HasResult && vm.Status != "Tracing…", "the trace finished", () => vm.Status);
+        PumpUntil(() => vm.HasResult && vm.Work == null, "the trace finished", () => vm.Work ?? "");
 
     static void PumpUntil(Func<bool> done, string what, Func<string>? status = null)
     {
