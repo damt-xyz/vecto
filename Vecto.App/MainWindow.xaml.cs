@@ -57,6 +57,13 @@ public partial class MainWindow : Window
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
+    /// <summary>To the front, out of the taskbar if need be, as large as it was before.</summary>
+    public void ComeForward()
+    {
+        if (WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(this);
+        Activate();
+    }
+
     public void TryLoad(string path)
     {
         if (PdfImport.IsPdf(path))

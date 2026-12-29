@@ -20,10 +20,26 @@ public partial class App : Application
             RunSmoke();
             return;
         }
+        var file = e.Args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
+        if (file != null && !File.Exists(file)) file = null;
+        var one = new OneWindow();
+        if (!one.IsFirst && one.HandOver(file))
+        {
+            Shutdown(0);
+            return;
+        }
+        Exit += (_, _) => one.Dispose();
         var window = new MainWindow();
         window.Show();
-        var file = e.Args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
-        if (file != null && File.Exists(file)) window.TryLoad(file);
+        if (file != null) window.TryLoad(file);
+        one.Listen(picture => Dispatcher.Invoke(() =>
+        {
+            if (!window.IsLoaded) return false;   // closing: the new start opens its own window
+            window.ComeForward();
+            // after the answer: a picture that cannot be opened shows a message and would keep the other one waiting
+            if (picture != null) Dispatcher.BeginInvoke(() => window.TryLoad(picture));
+            return true;
+        }));
     }
 
     /// <summary>Headless self-test (`Vecto.exe --smoke`): trace a generated image, write the SVG, exit 0/11.</summary>
@@ -49,6 +65,7 @@ public partial class App : Application
             }
             RenderingSmoke.Run();
             ExportSmoke.Run();
+            OneWindowSmoke.Run();
             Shutdown(0);
         }
         catch (Exception ex)

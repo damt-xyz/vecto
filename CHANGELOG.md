@@ -26,6 +26,8 @@
   larger than Vecto can hold (about 23,000 x 23,000 pixels) are refused with a clear message too.
 - **Pictures of a few pixels are no longer empty.** A picture with one to three visible pixels, or with nothing but
   single dots on transparency, used to trace to nothing at all.
+- **One window only.** Starting Vecto while it is already running brings the open window to the front instead of
+  opening a second one, and a picture opened from Explorer lands there too.
 - **A slow PDF no longer replaces a newer picture.** In the app, opening a picture while a PDF page was still being
   prepared could end with the PDF on screen. Whatever you open last now stays.
 - **`vecto render` and `vecto bench` never overwrite their own input.** `vecto render drawing.svg -o drawing.svg`
