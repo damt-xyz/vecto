@@ -2,14 +2,29 @@
 
 ## What does it cost?
 
-The Microsoft Store version is a one-time purchase after a 15-day free trial, with no subscription and no ads. It is
-signed, updates itself and supports development. The GitHub downloads and source builds are free and open source
-under AGPL-3.0.
+With the Microsoft Store version you can export 3 different pictures a day for free, for as long as you like. Tracing,
+looking and trying settings are never limited, and exporting a picture again on the same day does not count. If you need
+more, there are two ways to unlimited exports: a monthly subscription, or buying Vecto once. There are no ads. The Store
+version is signed, updates itself and supports development.
+
+The GitHub downloads and source builds have no limit. They are free and open source under AGPL-3.0.
+
+## I bought Vecto before there was a limit. Do I have to pay again?
+
+No. Whoever has bought Vecto has the unlimited version. If Vecto still counts your pictures, open the Microsoft Store with
+the account you bought it with, then choose **Get unlimited → Already bought?** in Vecto.
+
+## How do I cancel the subscription?
+
+On [account.microsoft.com/services](https://account.microsoft.com/services), at any time. Unlimited exports stay until the
+end of the month you have paid for; after that it is 3 pictures a day again. If you buy Vecto once while you have a
+subscription, cancel the subscription yourself: the Store does not do that for you.
 
 ## Is my artwork uploaded anywhere?
 
-Never. Vecto has no account and no network code. Tracing runs entirely on your PC and works with no internet
-connection.
+Never. Tracing runs entirely on your PC and works with no internet connection. The GitHub version has no network code at
+all. The Microsoft Store version asks Windows whether you have bought it, and for the prices when you want to see them; your
+pictures have no part in that.
 
 ## Is it safe to install?
 

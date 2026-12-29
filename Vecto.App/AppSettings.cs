@@ -22,10 +22,12 @@ public sealed class AppSettings
 
     /// <summary>A `portable.txt` beside the exe flips settings to live there too (the
     /// portable ZIP ships it); otherwise %APPDATA%\Vecto as usual.</summary>
-    static string FilePath =>
+    internal static string Folder =>
         File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.txt"))
-            ? Path.Combine(AppContext.BaseDirectory, "settings.json")
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Vecto", "settings.json");
+            ? AppContext.BaseDirectory
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Vecto");
+
+    static string FilePath => Path.Combine(Folder, "settings.json");
 
     public static AppSettings Load()
     {

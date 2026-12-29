@@ -5,7 +5,7 @@ package, not guessed. Listing *text* (description, search terms) is in `LISTING.
 file is the **Properties / requirements / configuration** side.
 
 The short version of "what does it need to run": **a 64-bit Windows 10/11 desktop and about
-250 MB of disk. Nothing else.** It is a self-contained package — no .NET to install, no
+300 MB of disk. Nothing else.** It is a self-contained package — no .NET to install, no
 runtime, no internet, no configuration. That is the honest answer, and it is also a selling
 point.
 
@@ -51,9 +51,9 @@ allowed to differ; if it objects, set both to the reserved name.
 | Support contact info | `https://github.com/damt-xyz/vecto/issues` |
 
 **Product declarations** (checkboxes):
-- Uses the Microsoft commerce platform for purchases — **yes** ($7.99 paid app, Store checkout)
+- Uses the Microsoft commerce platform for purchases — **yes** (paid app with a trial, subscription add-on)
 - Depends on non-Microsoft drivers or NT services — no
-- Accesses, collects, or transmits personal information — **no** (there is no network code)
+- Accesses, collects, or transmits personal information — **no** (the app only asks Windows for its licence and prices)
 - Is a screen reader / accessibility tool — no
 - Uses a Bluetooth/USB peripheral — no
 
@@ -68,13 +68,59 @@ controlled-substance/gambling references. Result: **rated for everyone (3+/E)** 
 ## 4. Pricing and availability
 | Field | Value |
 |-------|-------|
-| Base price | **$7.99 USD** (one-time; no subscription, no free trial) |
+| Base price | **$29 USD**: this is the lifetime purchase (planned: $49 later) |
+| Free trial | **Unlimited**: this is the free version. Not "15 days": then Windows would refuse to start Vecto after them |
 | Market pricing | Set the base once; the Store auto-localizes to comparable local tiers. No per-market/PPP overrides — the free GitHub build covers anyone priced out. Review US/EU/UK/CA/AU in the conversion table before publishing. |
 | Markets | **All markets** |
 | Visibility | **Public** |
 | Discoverability | Available in Store, discoverable |
 | Release schedule | **As soon as it passes certification** |
 | Device families | **Windows 10/11 Desktop** only (the package is Desktop-targeted) |
+
+### How the free and the paid version work
+The Store edition (`build.ps1 -Store`, code in `Vecto.App/Shops/Store.cs`) asks Windows for the licence:
+
+| Licence | Vecto |
+|---|---|
+| app bought, at whatever price and whenever | unlimited. **Everyone who has already paid is in this group**, nothing has to be moved |
+| trial, no subscription | 3 different pictures a day |
+| trial and a running subscription | unlimited |
+| Windows cannot tell | unlimited: nobody who has paid may be held up |
+
+Prices are never written in the app or the docs for users; the purchase window shows what the Store says for the country.
+
+### The monthly subscription (an add-on of the app)
+Partner Center → Vecto → **Add-ons** → Create a new add-on:
+
+| Field | Value |
+|---|---|
+| Product type | **Subscription** (cannot be changed later) |
+| Product ID | `unlimited-monthly` (customers never see it; cannot be changed later) |
+| Subscription period | **Monthly** (cannot be changed later) |
+| Free trial | **No free trial** (cannot be changed later; the free version is the trial) |
+| Content type | Electronic software download |
+| Base price | **$3.99 USD**. The default is *Free*, and a subscription can only ever get **cheaper**, never dearer: check it twice |
+| Visibility | Can be displayed in the parent product's Store listing |
+| Listing title | Vecto unlimited, monthly |
+| Listing description | Export as many pictures as you like. Renews every month until you cancel in your Microsoft account. |
+
+Vecto offers every subscription that belongs to the app; the ID does not have to be entered anywhere.
+
+### Order for the change-over
+The three parts must fit together, or people see a promise that is not kept:
+
+1. Create and publish the add-on. Nothing sells it yet, because no released Vecto knows it.
+2. One app submission with the new package, the new listing text **and** the new price and trial.
+3. When it is live: merge the texts to `main`, which publishes the website.
+
+**Test before step 2 reaches everyone.** Windows has no make-believe Store, so this needs the real one: publish the package
+to a *package flight* for your own accounts, and look at four cases: an account that bought Vecto (no counter), one with
+the trial (counter, both offers with prices), a purchase of the subscription, and its end after cancelling. In a flight
+only the package differs: the lifetime price shown is the one the app has at that moment, and a trial must be switched on.
+To try the window without the Store, build with `-p:Shop=Pretend`.
+
+Do not show a crossed-out "$49" next to $29 while nobody has ever paid $49: Store policy 10.8.7 forbids invented discounts.
+When the price goes up, the app needs no change.
 
 ## 5. System requirements — the real numbers
 In Partner Center these live under Properties → "Minimum hardware" / "Recommended hardware"
@@ -86,11 +132,11 @@ In Partner Center these live under Properties → "Minimum hardware" / "Recommen
 | **Architecture** | **x64 (64-bit)** only — not x86, not ARM | x64 |
 | **Processor** | Any 64-bit x86-64 CPU, 1 GHz+ | Multi-core 2 GHz+ (tracing is parallelized) |
 | **Memory (RAM)** | **4 GB** | 8 GB (for 4K-photo tracing) |
-| **Free disk space** | **250 MB** (installed footprint is ~161 MB, measured; self-contained .NET) | 300 MB |
+| **Free disk space** | **300 MB** (installed footprint is ~215 MB, measured 2026-12-29; self-contained .NET) | 400 MB |
 | **Graphics** | Any; a desktop session (no headless/server core) | — |
 | **Display resolution** | **1280 × 800** (default window is 1280 × 780) | 1920 × 1080 |
 | **DirectX / GPU** | Not required (tracing is pure CPU) | Not required |
-| **Internet** | **Not required** — fully offline | Not required |
+| **Internet** | **Not required** for tracing; prices and purchases need it | Not required |
 | **Runtime prerequisites** | **None** — .NET 8 is bundled | None |
 | **Touch** | Not required (mouse + keyboard app) | — |
 
@@ -119,7 +165,7 @@ simple: the app asks for nothing sensitive.
 ## 7. Configuration required to run — none
 There is nothing to configure. It's a self-contained MSIX:
 - No .NET, Visual C++ redistributable, or any runtime to install — bundled.
-- No account, license key, activation, or first-run setup.
+- No license key, activation, or first-run setup.
 - No environment variables or config files required.
 - Settings the user *chooses* (colors/style/detail, window size) are one JSON file in the
   per-user profile (`%APPDATA%\Vecto\settings.json`); nothing system-wide, nothing that
@@ -147,9 +193,9 @@ the **Submission Options** page. Paste this:
 > application to launch its native executable — it is not a UWP app. The capability is
 > used solely to run the application's own bundled code: opening an image the user selects
 > from local disk, tracing it into vector form on the CPU, and saving or copying the
-> resulting SVG/PNG to a location the user chooses. Vecto makes no network connections,
-> installs no services or drivers, and accesses no data beyond the files the user
-> explicitly opens and saves.
+> resulting SVG/PNG/PDF/DXF to a location the user chooses. Vecto asks Windows for its Store
+> licence and prices, makes no other connections, installs no services or drivers, and
+> accesses no data beyond the files the user explicitly opens and saves.
 
 A human tester reviews this, which can add a little time to certification, but it is
 routinely approved for genuine desktop tools. (You do **not** need this for sideloading —

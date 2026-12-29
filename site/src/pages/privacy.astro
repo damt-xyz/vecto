@@ -4,7 +4,7 @@ import { REPO_URL, SUPPORT_EMAIL } from '../lib/site';
 // English only (the policy text is not part of the i18n tables).
 const title = "Privacy | Vecto";
 const description =
-  "Vecto's privacy policy: the app runs entirely on your device, has no network code, and collects, stores and transmits no personal data.";
+  "Vecto's privacy policy: the app runs entirely on your device, and collects and transmits no personal data.";
 ---
 <BaseLayout title={title} description={description} page="privacy" ogType="article">
   <div class="doc">
@@ -17,19 +17,25 @@ const description =
       <h2>The app</h2>
       <div class="body">
         <p>
-          Vecto runs entirely on your device. It contains <strong>no network code</strong> —
-          it cannot upload, download, phone home, or check for updates. It works with the
-          network cable unplugged.
+          Vecto runs entirely on your device and <strong>never uploads anything</strong>. It works
+          with the network cable unplugged. The version from GitHub contains no network code at
+          all. The version from the Microsoft Store asks Windows whether you have bought it, and
+          for the prices when you want to see them. Windows and the Store handle that and any
+          payment under
+          <a href="https://www.microsoft.com/privacy/privacystatement">Microsoft's privacy statement</a>;
+          we get sales figures from it, not who you are or how you paid, and your pictures have no part in it.
         </p>
         <ul>
           <li>Images you open, and the SVG/PNG files you export, stay on your computer.</li>
-          <li>No account exists, no sign-in, no license activation.</li>
+          <li>Vecto has no accounts of its own and no sign-in.</li>
           <li>No analytics, telemetry, crash reporting, or advertising of any kind.</li>
           <li>
-            The only thing Vecto writes besides your exports is its own settings file
-            (window size, last-used tracing options): <code>%APPDATA%\Vecto\settings.json</code>,
-            or <code>settings.json</code> beside the exe in the portable version. It contains
-            no personal data and you can delete it at any time.
+            Besides your exports, Vecto writes its own settings file (window size, last-used
+            tracing options): <code>%APPDATA%\Vecto\settings.json</code>, or
+            <code>settings.json</code> beside the exe in the portable version. The free version
+            from the Microsoft Store also keeps <code>today.json</code> there: which pictures you
+            have exported today, as check numbers from which no picture can be recovered. Neither
+            leaves your computer, and you can delete both at any time.
           </li>
         </ul>
       </div>

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Free for 3 pictures a day in the Microsoft Store.** The Store version gets a free version without an end, in place of
+  the planned 15-day trial: every feature, and 3 different pictures a day to export. Tracing, looking and trying settings
+  are not limited, and exporting a picture again on the same day does not count. Unlimited exports are a monthly
+  subscription or a one-time purchase. Whoever has already bought Vecto has them, and nobody is held up when the Store does
+  not answer. The downloads from GitHub have no limit and contain none of this.
 - **A new look.** One large picture with a divider you pull across it, instead of two half-size ones; side by side,
   the result alone and the outlines are one click away, and holding the space bar shows the original. The settings
   read from top to bottom in plain words (what kind of picture, how much detail, which colours) and end with one

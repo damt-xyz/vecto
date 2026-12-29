@@ -17,7 +17,9 @@
         powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1
         ... -SkipPublish   reuse existing publish\app-* outputs
         ... -SkipMsix      exe + portable ZIP only
-        ... -Store         Store package; identity comes from the environment:
+        ... -Store         Store package: the edition that sells (three free pictures a
+                           day, see docs\store\SUBMISSION.md). Everything else that is built
+                           stays the free edition. Identity comes from the environment:
                              VECTO_STORE_IDENTITY_NAME      e.g. 12345Publisher.Vecto
                              VECTO_STORE_PUBLISHER          e.g. CN=A1B2C3D4-....
                              VECTO_STORE_PUBLISHER_DISPLAY  publisher display name
@@ -51,8 +53,11 @@ New-Item -ItemType Directory -Path $outDir -Force | Out-Null
 # -- 1. dotnet publish ---------------------------------
 if (-not $SkipPublish) {
     Write-Host "`n--- dotnet publish ---" -ForegroundColor Cyan
-    # folder layout for MSIX (packaged apps want real files, not a self-extractor)
-    dotnet publish Vecto.App -c Release -r win-x64 --self-contained true `
+    # folder layout for MSIX (packaged apps want real files, not a self-extractor);
+    # emptied first, or files of the other edition would stay in it
+    if (Test-Path "$outDir\app-folder") { Remove-Item "$outDir\app-folder" -Recurse -Force }
+    $shop = if ($Store) { "Store" } else { "None" }
+    dotnet publish Vecto.App -c Release -r win-x64 --self-contained true -p:Shop=$shop `
         -p:PublishSingleFile=false -o "$outDir\app-folder" --nologo
     if ($LASTEXITCODE -ne 0) { Write-Error "publish (app folder) failed" }
     # single file for the no-install download
@@ -67,6 +72,11 @@ if (-not $SkipPublish) {
 }
 if (-not (Test-Path "$outDir\app-folder\Vecto.exe")) {
     Write-Error "No publish output -- run without -SkipPublish"
+}
+# only the Store edition carries the Windows interfaces: a free edition must not end up in
+# the Store, nor the one with a limit in a download
+if ((Test-Path "$outDir\app-folder\WinRT.Runtime.dll") -ne [bool]$Store) {
+    Write-Error "app-folder holds the other edition -- run without -SkipPublish"
 }
 
 # -- a package without its native libraries (the tracing engine, PDFium) still builds, and
