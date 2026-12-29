@@ -2,6 +2,7 @@
 //! same public door the app uses.
 
 use crate::color::Lab;
+use crate::geometry::Cubic;
 use crate::image::{Image, Rgba};
 use crate::math;
 use crate::options::Options;
@@ -382,6 +383,138 @@ fn a_fade_to_black_or_white_stays_one_gradient() {
         assert_eq!(t.document.regions.len(), 1, "{w}x{h}: {:?}", t.document.palette);
         assert!(visibly_off(&img, &t) < 0.1);
     }
+}
+
+#[test]
+fn the_holes_of_letters_on_a_gradient_show_the_gradient() {
+    // thick rings: their holes touch nothing of the gradient around them
+    let img = picture(500, 300, |x, y| {
+        let t = x as f64 / 500.0 * 0.4 + y as f64 / 300.0 * 0.6;
+        let back = [20.0 - 10.0 * t, 60.0 - 30.0 * t, 150.0 - 60.0 * t];
+        let ring = (0..16).filter(|k| {
+            let (u, v) = (x as f64 + (k % 4) as f64 / 4.0 + 0.125, y as f64 + (k / 4) as f64 / 4.0 + 0.125);
+            let du = (u - 25.0) % 110.0 - 55.0;
+            (25.0..465.0).contains(&u) && du * du + (v - 150.0) * (v - 150.0) < 1600.0 && du * du + (v - 150.0) * (v - 150.0) / 1.69 > 64.0
+        });
+        let c = ring.count() as f64 / 16.0;
+        let mix = |b: f64, l: f64| (b + (l - b) * c).round() as u8;
+        Rgba::opaque(mix(back[0], 244.0), mix(back[1], 246.0), mix(back[2], 251.0))
+    });
+    let t = run(&img);
+    for x in [80, 190, 300, 410] {
+        let e = &t.document.palette[t.labels[150 * 500 + x] as usize];
+        assert!(e.gradient.is_some(), "the hole at {x} is flat {:?}", e.color);
+    }
+    assert_eq!(t.document.palette.len(), 2, "{:?}", t.document.palette);
+}
+
+#[test]
+fn outlines_run_on_to_where_they_meet() {
+    // discs partly behind a slope: three regions meet off the pixel corners
+    let (sky, sun, hill) = (Rgba::opaque(255, 184, 107), Rgba::opaque(255, 243, 214), Rgba::opaque(75, 42, 110));
+    for (cx, cy, r, turn, off) in [(100.3, 92.7, 41.0, 1.9, 12.0), (91.6, 104.2, 27.5, 5.0, -7.0), (104.8, 99.1, 55.0, 0.4, 20.0)] {
+        let (nx, ny) = (math::cos(turn), math::sin(turn));
+        let img = picture(200, 200, |x, y| {
+            let mut sum = [0u32; 3];
+            for k in 0..64 {
+                let (u, v) = (x as f64 + (k % 8) as f64 / 8.0 + 0.0625 - cx, y as f64 + (k / 8) as f64 / 8.0 + 0.0625 - cy);
+                let c = if u * nx + v * ny > off { hill } else if u * u + v * v < r * r { sun } else { sky };
+                for (s, c) in sum.iter_mut().zip([c.r, c.g, c.b]) {
+                    *s += c as u32;
+                }
+            }
+            Rgba::opaque(((sum[0] + 32) / 64) as u8, ((sum[1] + 32) / 64) as u8, ((sum[2] + 32) / 64) as u8)
+        });
+        let t = run(&img);
+        let disc = t.document.regions.iter().find(|p| t.document.palette[p.palette_index].color == sun).expect("the disc");
+        let outline = &disc.loops[0];
+        assert!(outline.len() <= 6, "{} segments", outline.len());
+        let half = (r * r - off * off).sqrt();
+        for side in [half, -half] {
+            let (x, y) = (cx + nx * off - ny * side, cy + ny * off + nx * side);
+            let miss = outline.iter().map(|c| math::min((c.p0.x - x).abs() + (c.p0.y - y).abs(), 99.0)).fold(99.0, math::min);
+            assert!(miss < 0.6, "the outlines meet {miss:.2} px off at {x:.1}, {y:.1}");
+        }
+    }
+}
+
+#[test]
+fn a_sun_between_the_sky_and_a_mountain_loses_no_pixel() {
+    // near the points where all three meet, the sun was taken for sky: it is no blend of sky and mountain
+    let (sun, hill) = (Rgba::opaque(255, 243, 214), Rgba::opaque(75, 42, 110));
+    let img = picture(300, 240, |x, y| {
+        let mut sum = [0.0; 3];
+        for k in 0..16 {
+            let (u, v) = (x as f64 + (k % 4) as f64 / 4.0 + 0.125, y as f64 + (k / 4) as f64 / 4.0 + 0.125);
+            let t = v / 240.0;
+            let c = if v > 60.0 + 0.95 * u - 40.0 {
+                [75.0, 42.0, 110.0]
+            } else if (u - 170.0) * (u - 170.0) + (v - 130.0) * (v - 130.0) < 3600.0 {
+                [255.0, 243.0, 214.0]
+            } else {
+                [228.0 + 27.0 * t, 87.0 + 97.0 * t, 122.0 - 15.0 * t]
+            };
+            sum = std::array::from_fn(|i| sum[i] + c[i] / 16.0);
+        }
+        Rgba::opaque(sum[0].round() as u8, sum[1].round() as u8, sum[2].round() as u8)
+    });
+    let t = run(&img);
+    assert!(t.document.palette.iter().any(|e| e.gradient.is_some()));
+    for (i, &l) in t.labels.iter().enumerate() {
+        let c = img.get(i % 300, i / 300);
+        if c == sun || c == hill {
+            assert_eq!(t.document.palette[l as usize].color, c, "at {}, {}", i % 300, i / 300);
+        }
+    }
+}
+
+/// A soft-edged shape on a light page; `inside` answers for a point.
+fn shape(w: usize, h: usize, inside: impl Fn(f64, f64) -> bool) -> Image {
+    let (ink, page) = ([40.0, 60.0, 120.0], [250.0, 246.0, 238.0]);
+    picture(w, h, |x, y| {
+        let hit = (0..64).filter(|k| inside(x as f64 + (k % 8) as f64 / 8.0 + 0.0625, y as f64 + (k / 8) as f64 / 8.0 + 0.0625));
+        let t = hit.count() as f64 / 64.0;
+        let mix = |c: usize| (page[c] + (ink[c] - page[c]) * t).round() as u8;
+        Rgba::opaque(mix(0), mix(1), mix(2))
+    })
+}
+
+fn outline_of_the_shape(img: &Image) -> Vec<Cubic> {
+    let t = run(img);
+    let dark = t.document.regions.iter().find(|r| t.document.palette[r.palette_index].color.r < 100).expect("the shape");
+    dark.loops[0].clone()
+}
+
+#[test]
+fn an_ellipse_is_four_curves() {
+    for (a, b, turn) in [(48.0, 30.0, 0.5), (20.0, 14.0, 0.0), (35.0, 33.0, 2.0)] {
+        let (cx, cy) = (71.3, 68.6);
+        let at = |x: f64, y: f64| {
+            let (s, c) = (math::sin(turn), math::cos(turn));
+            let (u, v) = ((x - cx) * c + (y - cy) * s, (y - cy) * c - (x - cx) * s);
+            ((u / a) * (u / a) + (v / b) * (v / b)).sqrt()
+        };
+        let curves = outline_of_the_shape(&shape(140, 140, |x, y| at(x, y) < 1.0));
+        assert_eq!(curves.len(), 4);
+        for c in &curves {
+            for i in 0..=8 {
+                let p = c.eval(i as f64 / 8.0);
+                assert!((at(p.x, p.y) - 1.0).abs() * b < 0.2, "{p:?} is off");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_flat_curve_is_no_straight_line_and_a_straight_side_no_curve() {
+    // the upper side sinks by 1.5 px in the middle over 120 px, the others are straight, one of them sloping
+    let curves = outline_of_the_shape(&shape(160, 100, |x, y| {
+        let t = (x - 20.0) / 120.0;
+        t > 0.0 && t < 1.0 && y > 20.3 + 6.0 * t * (1.0 - t) && y < 80.0 - 7.0 * t
+    }));
+    let straight: Vec<f64> = curves.iter().filter(|c| c.is_line()).map(|c| (c.p3 - c.p0).length()).collect();
+    assert!(curves.len() <= 5, "{} segments", curves.len());
+    assert_eq!(straight.iter().filter(|&&l| l > 40.0).count(), 3, "{straight:?}");
 }
 
 // -------------------------------------------------------------------------------- whole traces

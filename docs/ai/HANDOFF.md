@@ -15,6 +15,11 @@ Current state for the next person or AI agent.
   CI runs the tests on Windows, Linux and macOS and compares the drawings. Not run: the store package, the CAD quality
   matrix, the Python CAD tools' tests, the site build.
 
+- **Open pull requests, in this order:** #11 `feat/rust-engine` → `dev` (contains #7-#10); on top of it, independent of
+  each other: #13 `feat/cleaner-shapes` (new curve fitter, junctions, colour search), #14 `feat/one-window` (one window,
+  welcome pages), #12 `feat/web-engine` (the engine in a web page, experiment). All of them together were merged locally on
+  2026-12-29 without conflicts, and the tests passed.
+
 ## What changed for users (all unreleased, see CHANGELOG)
 
 Colours come out as they are in the picture, up to 32 of them on automatic; thin lines no longer vanish; logos with
@@ -46,6 +51,7 @@ Known weak spots, none scheduled:
 - a gradient under film grain or dithering (about 2 levels of noise and more) is taken for a photo and comes out as bands;
 - the last crumbs of memory: when a thread's stack cannot grow, the system still ends the program. Seen only within a
   few megabytes of the limit, and rarely;
+- a screenshot in front of a grainy gradient gets many small shapes;
 - soft shadows, cone-shaped and layered fades, gradient lettering in JPEGs come out as bands;
 - text under about 12 px, tilted text and text on photos; a word can still break in strongly compressed JPEGs;
 - viewers and browsers show a hair-thin light line where two shapes meet, because both edges are softened over the

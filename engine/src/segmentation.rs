@@ -58,7 +58,8 @@ pub fn settle_close(img: &Image, labels: &mut [i32], centers: &[Lab], ct: Cancel
     par::rows(labels, w, ct, |y, row| {
         for (x, l) in row.iter_mut().enumerate() {
             let i = y * w + x;
-            if *l < 0 || near[*l as usize].len() < 2 || color(i).dist_sq(&centers[*l as usize]) < CERTAIN * CERTAIN {
+            // labels beyond the colours belong to gradients
+            if *l < 0 || near.get(*l as usize).is_none_or(|n| n.len() < 2) || color(i).dist_sq(&centers[*l as usize]) < CERTAIN * CERTAIN {
                 continue;
             }
             let group = &near[*l as usize];

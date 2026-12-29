@@ -13,6 +13,7 @@ use crate::fades;
 use crate::geometry::{Cubic, Vec2, v2};
 use crate::gradient::Gradient;
 use crate::image::{Image, Rgba};
+use crate::junction;
 use crate::math;
 use crate::memory::{self, Running};
 use crate::noise;
@@ -76,13 +77,14 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     report("segmentation", 0.25);
     let clock = Instant::now();
     let mut labels = segmentation::label(img, &centers, ct)?;
-    if !p.exact_palette {
-        segmentation::settle_close(img, &mut labels, &centers, ct)?;
-    }
     let flat_colors = centers.len();
     if let Some(f) = &fades {
         centers.extend(&stand_ins);
         f.claim(&mut labels, &centers, flat_colors as i32);
+    }
+    if !p.exact_palette {
+        // after the gradients have their pixels, often most of the picture
+        segmentation::settle_close(img, &mut labels, &centers[..flat_colors], ct)?;
     }
     // Texture guard: on continuous-tone inputs (photos, textured art, old scans) the thin
     // in-between colour bands are real shading, not fringes, and a high interior noise share is
@@ -105,7 +107,7 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     let speck_cap = (opaque / 4).max(1);
     let min_area = p.min_region_area.min(speck_cap);
     if let Some(f) = &fades {
-        f.absorb_near(source, &mut labels, flat_colors as i32, p.merge_threshold, ct)?;
+        f.absorb_near(source, &mut labels, &centers, flat_colors as i32, p.merge_threshold, ct)?;
     }
     // in a photo neighbouring shades are alike by nature: specks joining their likes would grow
     // into webs instead of disappearing
@@ -166,10 +168,26 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     if ramp_lines {
         p.smooth_clamp = math::max(p.smooth_clamp, RAMP_SMOOTH_CLAMP);
     }
-    let curves = par::map(graph.chains.len(), ct, |c| fit(&graph.chains[c], img, &color_of, &p))?;
-    for (c, curve) in graph.chains.iter_mut().zip(curves) {
-        c.curve = curve;
-        c.points = Vec::new();
+    if p.curve_fitting {
+        let refined = par::map(graph.chains.len(), ct, |c| refine(&graph.chains[c], img, &color_of, &p))?;
+        let mut corners = Vec::with_capacity(refined.len());
+        for (c, (points, at)) in graph.chains.iter_mut().zip(refined) {
+            c.points = points;
+            corners.push(at);
+        }
+        // hard pixel edges meet on pixel corners
+        if p.subpixel_max_shift > HARD_EDGE_SHIFT || p.exclude_edge_samples {
+            junction::relocate(&mut graph.chains, &mut corners, w, h, p.noisy, ct)?;
+        }
+        let curves = par::map(graph.chains.len(), ct, |c| bezier::fit_chain(&graph.chains[c].points, graph.chains[c].closed, &corners[c], p.fit_tolerance_sq))?;
+        for (c, curve) in graph.chains.iter_mut().zip(curves) {
+            c.curve = curve;
+            c.points = Vec::new();
+        }
+    } else {
+        for c in &mut graph.chains {
+            c.curve = chain::simplify(&c.points, p.polygon_epsilon).windows(2).map(|s| Cubic::line(s[0], s[1])).collect();
+        }
     }
     memory::need(text.iter().map(|t| t.labels.len()).sum::<usize>() * LETTER_BYTES)?;
     let letters = par::map(text.len(), ct, |t| trace_text(&text[t], &p, ct))?.into_iter().collect::<Result<Vec<_>, _>>()?;
@@ -212,11 +230,8 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     Ok(Trace { document: Document { width: w, height: h, palette, regions, strokes }, labels, diagnostics })
 }
 
-/// Corners, smoothing, sub-pixel refinement and curve fitting for one chain.
-fn fit(c: &boundary::Chain, img: &Image, color_of: &(dyn Fn(i32) -> Option<Rgba> + Sync), p: &Params) -> Vec<Cubic> {
-    if !p.curve_fitting {
-        return chain::simplify(&c.points, p.polygon_epsilon).windows(2).map(|s| Cubic::line(s[0], s[1])).collect();
-    }
+/// Corners, smoothing and sub-pixel refinement for one chain: its points and which are corners.
+fn refine(c: &boundary::Chain, img: &Image, color_of: &(dyn Fn(i32) -> Option<Rgba> + Sync), p: &Params) -> (Vec<Vec2>, Vec<i32>) {
     let (left, right) = (color_of(c.left), color_of(c.right));
     let process = |pins: &[i32]| -> Vec<Vec2> {
         let mut pts = c.points.clone();
@@ -248,7 +263,7 @@ fn fit(c: &boundary::Chain, img: &Image, color_of: &(dyn Fn(i32) -> Option<Rgba>
         // intersection of its refined flank lines instead
         chain::relocate_corners(&mut pts, c.closed, &corners, p.corner_relocate_max_shift, p.angle_snap_deg);
     }
-    bezier::fit_chain(&pts, c.closed, &corners, p.fit_tolerance_sq)
+    (pts, corners)
 }
 
 /// What tracing the letters takes, per pixel of their fine lattice.
@@ -280,7 +295,11 @@ fn trace_text(patch: &TextPatch, p: &Params, ct: Cancel) -> Result<Letters, Halt
     let color_of = |region: i32| {
         (region >= 0).then(|| if seg.palette[region as usize] == 1 { Rgba::opaque(255, 255, 255) } else { Rgba::opaque(0, 0, 0) })
     };
-    let curves: Vec<_> = graph.chains.iter().map(|c| ct.check().map(|_| fit(c, &patch.coverage, &color_of, &fine))).collect::<Result<_, _>>()?;
+    let letter = |c: &boundary::Chain| {
+        let (points, corners) = refine(c, &patch.coverage, &color_of, &fine);
+        bezier::fit_chain(&points, c.closed, &corners, fine.fit_tolerance_sq)
+    };
+    let curves: Vec<_> = graph.chains.iter().map(|c| ct.check().map(|_| letter(c))).collect::<Result<_, _>>()?;
     for (c, curve) in graph.chains.iter_mut().zip(curves) {
         c.curve = curve;
         c.points = Vec::new();
@@ -574,6 +593,9 @@ const FEW_COLORS: usize = 64;
 /// are soft edges or noise.
 const EXACT_COLORS: i32 = 16;
 
+/// px; see `subpixel_max_shift` in [`resolve`].
+const HARD_EDGE_SHIFT: f64 = 0.35;
+
 fn resolve(o: &Options, img: &Image) -> Params {
     // Auto never selects line art: it is a deliberate mode for scans, and a census of colours is
     // meaningless on a noisy scan
@@ -615,10 +637,11 @@ fn resolve(o: &Options, img: &Image) -> Params {
         corner_keep_deg: 55.0,
         // hard pixel edges, or clean ones with few shades: refinement should only confirm the crack
         // position there, not chase anti-aliasing that isn't there
-        subpixel_max_shift: if soft || matches!(style, Style::Crisp | Style::LineArt) { 0.35 } else { 0.75 },
+        subpixel_max_shift: if soft || matches!(style, Style::Crisp | Style::LineArt) { HARD_EDGE_SHIFT } else { 0.75 },
         corner_relocate_max_shift: 1.5,
         angle_snap_deg: 1.0,
-        fit_tolerance_sq: by_detail((1.0, 0.25, 0.09)),
+        // strokes are measured in whole pixels of ink, not by soft edges: no use in being stricter there
+        fit_tolerance_sq: by_detail(if style == Style::LineArt { (1.0, 0.25, 0.09) } else { (1.0, 0.16, 0.05) }),
         polygon_epsilon: if o.polygon_epsilon >= 0.0 { o.polygon_epsilon } else { by_detail((1.6, 0.8, 0.4)) },
         curve_fitting: o.curve_fitting,
         seed: o.seed,

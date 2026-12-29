@@ -12,6 +12,7 @@ pub mod ffi;
 pub mod geometry;
 pub mod gradient;
 pub mod image;
+mod junction;
 mod math;
 mod memory;
 mod netsort;
