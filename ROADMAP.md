@@ -22,9 +22,9 @@
    faster than the C# engine with the same features; against 0.4.4, which had fewer, about 1.2 times on a typical
    test picture and 2.5 times at 12 megapixels.
 
-**CAD / line-art work is on the back burner**: it has used a lot of effort for a long time without a clear
-result for users. Do not schedule further CAD engine or CAD tooling work unless the owner asks. What is already
-on `dev` stays; nothing is removed.
+5. **Technical drawings** — back on the list (owner, 2026-12-29) and largely solved the same day: lines, arcs, circles
+   and dashes are measured in the grey picture (`engine/src/centerline/ruler.rs`, `dashes.rs`). Next: dashed circles,
+   ellipses as one curve, straightening a crooked page, drawing layers in DXF, speed on pages full of text.
 
 ## Next version (v0.4.5) — MUST
 - [x] **First-launch onboarding** — done 2026-12-29, unreleased (`WelcomePanel`) (owner requirement 2026-10-15, same for Laydown and Eqho). A short, skippable
@@ -67,11 +67,10 @@ Vecto stays in beta: every release is 0.4.x.
 - [x] **Near-identical light tints** (cream #fff6e8 and white became one near-white colour on the Store cat, pale blue
   #f1f6ff clouds likewise) — large flat light fills keep their own colour; small specks of a kept tint are absorbed
   (VEC-44 + VEC-45).
-- **Exact ellipses** (and better small rounded shapes): circles are fitted exactly, but ellipses fall back to Bezier
-  approximations that wobble or flatten at 512 px inputs (cat eyes/cheeks/nose in the Store art); add an ellipse
-  primitive like the circle fit, and check small rounded-triangle shapes.
-- **Partly hidden circles** (a sun behind waves, 512 px) trace as visible polygons instead of arcs — the circle fit
-  must also cover open arcs between junctions.
+- [x] **Exact ellipses**: done 2026-12-29 (unreleased), four curves each, about 0.05 px off instead of 0.45. Still open:
+  small rounded-triangle shapes.
+- [x] **Partly hidden circles** (a sun behind waves, 512 px) trace as visible polygons instead of arcs. Done 2026-12-29
+  (unreleased): the points where outlines meet are no longer stuck to pixel corners (`junction.rs`).
 - [x] **Fork tuning values check** (Archers007/vecto, Detail High: fit tolerance 0.09 -> 0.0225, minimum region area
   3 -> 2). Measured 2026-10-15 at Detail High: wrong pixels drop (main clean 0.38% -> 0.20%, realistic 1.41% -> 1.23%)
   but nodes grow +22% to +83% (main jpeg 240 -> 384, realistic 1482 -> 2203, Mona Lisa 84k -> 154k) and
@@ -92,16 +91,11 @@ Vecto stays in beta: every release is 0.4.x.
   run, Kåsa arcs, junction weld, intersection snap); angle rationalization (VEC-52d: parallel clustering, 15° grid,
   whole degrees); huge-sheet scaling (VEC-53, 14,444×9,632 sheet, 34.5 s measured 2026-10-19); PDF input/export (VEC-47/48b/49) and
   DXF R12 export (VEC-54). See `docs/ai/reviews/2026-10-19-cad-pdf-handoff.md` and CHANGELOG "Unreleased".
-  **Remaining — bounded architecture/evaluation reassessment first** (before another broad classification patch):
-  original-scan role/geometry references, automatic versus oracle-text-mask prototypes, meaningful coherent
-  primitives, and explicit source-ink ownership. The existing two-anchor fitting, angle rationalization and
-  exporters remain useful; no architecture winner, automatic text solution or completion estimate is established.
-  Required outcomes: hatches/linework as coherent two-anchor strokes, true glyphs filled and legible, no fragment
-  explosion, justified circle/arc intent (the 1913 pump sheet: 369 strokes vs 7,079 filled paths, 4.95% by the
-  original path denominator — full-sheet majority remains unachieved as a quality-gated deliverable). Also:
+  **2026-12-29: the front end changed.** Lines, arcs, circles and dashes are found in the grey picture and taken out of
+  it with their ink; the stages above see only what is left. Hatching is solved on the test drawings
+  (`tools/line_drawings`) and looks right on five scanned book pages from before 1923. Also open:
   app-side PDF page picker; steam-engine render for the showcase; perf watch beyond 14k-px sheets. Keeping real
-  glyphs filled and legible is mandatory; the semantic text/graphics discrimination needed for CAD quality is
-  current work. Deskew and OCR/editable-text recognition stay optional/later.
+  glyphs filled and legible stays mandatory. Deskew and OCR/editable-text recognition stay optional/later.
 - ~~**App-owned 15-day Windows trial enforcement**~~ — replaced on 2026-12-29 by 3 free pictures a day (built, not yet
   tried with the real Store; see DECISIONS and `docs/store/SUBMISSION.md`).
 - ~~**Small text in JPEGs**~~ — done on `dev`, see Priorities above.
@@ -155,13 +149,12 @@ Vecto stays in beta: every release is 0.4.x.
   fitter: straight edges → single lines, circles/caps → exact arcs; band test enforces it)
 - ~~Sub-pixel **corner** relocation + angle snapping~~ **done 2026-07-19** (flank-line
   intersection with exact 45°-multiple snap; bench meanΔE −1…−7%, >0.1 tail −4…−10%).
-  **Junction relocation remains** — chain endpoints still pin to the lattice; needs a
-  consistent multi-chain solve (all chains meeting at the junction must agree).
+  ~~Junction relocation remains~~ **done 2026-12-29** (`junction.rs`, all chains of a junction solved together).
 - Chamfered-AA corner detection: a 90° corner whose ~50%-coverage border pixels label
   ambiguously gets chamfered in the raster, and k=3/68° detection misses it → the corner
   rounds. Needs re-detection on refined geometry or multi-scale support (found 2026-07-19).
-- Node economy: ~1.4–1.8× Vector Magic's counts at equal detail — smarter tangent
-  estimation or two-pass fitting could close the rest
+- Node economy: ~1.4–1.8× Vector Magic's counts at equal detail. Two-pass fitting with joints that move
+  (2026-12-29) took off 6 % while the curves got a third closer; not compared with Vector Magic again
 - Centerline/stroke recognition (constant-width shapes → path + stroke weight + round
   caps) — the "Tier 3" mode; big lift, transforms icon output quality
 - Gentle-slope staircases: constrained line detection would beat Laplacian+fit on

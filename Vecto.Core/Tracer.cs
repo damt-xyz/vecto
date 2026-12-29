@@ -26,6 +26,11 @@ public sealed class StrokePath
     /// <summary>Closed ring (a circle stroke): the curve already loops back to its start.</summary>
     public bool Closed { get; init; }
     public required List<CubicBezier> Segments { get; init; }
+    /// <summary>Lengths of dash and gap by turns for a pen with round ends, or empty for a solid line. The ink of a dash is one
+    /// stroke width longer than its number, and the gap after it as much shorter.</summary>
+    public double[] Dash { get; init; } = [];
+    /// <summary>How far into the pattern the line starts.</summary>
+    public double DashOffset { get; init; }
 }
 
 public sealed class VectorDocument

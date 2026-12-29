@@ -213,22 +213,17 @@ public class CenterlineLocalJunctionTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void HatchMemberNeverExtendsAcrossCrossingOrSolid(bool solid)
+    public void HatchMemberRunsThroughWhatLiesOnIt(bool solid)
     {
-        // Every stem is long enough on its own, except that the last one is cut mid-span:
-        // no single uniform span of it reaches the length gate, and it must stay in pieces.
+        // something lies across the middle of the last stem: it is one line behind it
         const int length = 200;
         int mid = HatchTop + length / 2;
         Func<int, int, bool> block = solid
             ? (x, y) => x >= 490 && x < 546 && y >= mid - 28 && y < mid + 28
             : (x, y) => x >= 480 && x < 556 && y >= mid - 4 && y < mid + 5;
         var doc = TraceLineArt(HatchScene(length, [(300, false), (371, false), (442, false), (513, true)], block));
-        foreach (var stroke in StemStrokes(doc, 513))
-            foreach (var g in stroke.Segments)
-            {
-                Assert.True(Math.Max(g.P0.Y, g.P3.Y) <= mid + 2 || Math.Min(g.P0.Y, g.P3.Y) >= mid - 2,
-                    "a member must not run through the interruption");
-            }
+        var g = Assert.Single(Assert.Single(StemStrokes(doc, 513)).Segments);
+        Assert.True(Math.Abs(g.P0.Y - g.P3.Y) > length - 20, $"{g.P0} - {g.P3}");
         var rendered = Rasterizer.Render(doc);
         Assert.True(rendered.GetPixel(517, mid).R < 128);
         if (solid) Assert.True(rendered.GetPixel(495, mid - 20).R < 128);
@@ -255,25 +250,24 @@ public class CenterlineLocalJunctionTests
 
     [Theory]
     [MemberData(nameof(UnsupportedHatchFamilies))]
-    public void SteppedStemWithoutRegularFamilyKeepsItsFill(int[] xs)
+    public void SteppedStemIsOneLineWithoutAFamily(int[] xs)
     {
-        // The last stem is stepped and short-chained. Without spacing evidence it stays as it
-        // was on accepted dev: filled, not stroked, and still fully painted.
+        // The last stem is a pixel wider on one stretch. It is one line all the same, whatever
+        // stands beside it.
         var stems = xs.Select((x, i) => (x, i == xs.Length - 1)).ToArray();
         var doc = TraceLineArt(HatchScene(148, stems));
-        Assert.Empty(StemStrokes(doc, xs[^1]));
+        foreach (int x in xs) Assert.Single(StemStrokes(doc, x));
         var rendered = Rasterizer.Render(doc);
         for (int y = HatchTop + 2; y < HatchTop + 146; y += 7)
             Assert.True(rendered.GetPixel(xs[^1] + 4, y).R < 128);
     }
 
     [Fact]
-    public void AllSteppedFamilyHasNoIndependentPeerAndStaysFilled()
+    public void AFamilyOfSteppedStemsIsOneLineEach()
     {
-        // Spacing alone is not enough: at least two members must pass admission themselves.
         int[] xs = [300, 371, 442, 513];
         var doc = TraceLineArt(HatchScene(148, xs.Select(x => (x, true)).ToArray()));
-        foreach (int x in xs) Assert.Empty(StemStrokes(doc, x));
+        foreach (int x in xs) Assert.Single(StemStrokes(doc, x));
     }
 
     // ---- VEC147: junction-split rail weld ----
@@ -294,6 +288,14 @@ public class CenterlineLocalJunctionTests
         foreach (var stroke in RailStrokes(doc, axisY))
             foreach (var g in stroke.Segments)
                 Assert.False(Math.Min(g.P0.X, g.P3.X) < lo && Math.Max(g.P0.X, g.P3.X) > hi, because);
+    }
+
+    // One stroke from end to end, whatever stands on the rail or crosses it.
+    static void AssertRailRunsThrough(VectorDocument doc, double axisY, double lo, double hi)
+    {
+        var rail = Assert.Single(RailStrokes(doc, axisY));
+        var g = Assert.Single(rail.Segments);
+        Assert.True(Math.Min(g.P0.X, g.P3.X) < lo && Math.Max(g.P0.X, g.P3.X) > hi, $"{g.P0} - {g.P3}");
     }
 
     [Fact]
@@ -327,13 +329,11 @@ public class CenterlineLocalJunctionTests
     }
 
     [Fact]
-    public void JunctionSplitButtCornersKeepUnsupportedOuterQuadrantsWhite()
+    public void RailEndsOnTheAxesOfItsWalls()
     {
         const int length = 148;
         int bottom = HatchTop + length;
         double axisY = bottom + HatchRailWidth / 2.0;
-        // Butt-ended walls stop at the rail axis, just as the rail starts at each
-        // wall axis. Axis ink alone cannot authorize a full round cap at that corner.
         bool Walls(int x, int y) => y >= HatchTop && y < bottom + HatchRailWidth / 2 &&
             ((x >= 92 && x < 108) || (x >= 1492 && x < 1508));
         var image = HatchScene(length, [(300, false), (371, false), (442, false), (513, true)], Walls);
@@ -341,27 +341,18 @@ public class CenterlineLocalJunctionTests
         var rail = Assert.Single(RailStrokes(doc, axisY));
         var line = Assert.Single(rail.Segments);
         Assert.True(line.IsLine(.02));
-        Assert.True(Math.Min(line.P0.X, line.P3.X) > 100);
-        Assert.True(Math.Max(line.P0.X, line.P3.X) < 1500);
+        Assert.InRange(Math.Min(line.P0.X, line.P3.X), 99, 104);
+        Assert.InRange(Math.Max(line.P0.X, line.P3.X), 1490, 1501);
         var rendered = Rasterizer.Render(doc);
-        // These pixels are inside a radius-eight cap placed at the wall/rail axes,
-        // but outside both butt rectangles. Moving to the axes would invent ink.
-        foreach (int x in new[] { 96, 1503 })
-        {
-            Assert.True(image.GetPixel(x, bottom + 12).R > 128);
-            Assert.True(rendered.GetPixel(x, bottom + 12).R > 128);
-        }
         Assert.True(rendered.GetPixel(800, bottom + 8).R < 128);
     }
 
     [Fact]
-    public void JunctionSplitWeldRequiresALongTerminatingStem()
+    public void RailRunsPastAStubAndASmallLoop()
     {
         const int length = 148;
         int bottom = HatchTop + length;
-        // A 40 px stub and a compact glyph loop both end on the bottom rail from above.
-        // Neither is a stroke of its own, so neither authorizes a weld across the rail,
-        // and the loop is too wide for the gap bound: the rail keeps its source fill.
+        // a 40 px stub and a small square loop stand on the bottom rail
         bool Stub(int x, int y) => x >= 700 && x < 709 && y >= bottom - 40 && y < bottom;
         bool Loop(int x, int y)
         {
@@ -372,8 +363,7 @@ public class CenterlineLocalJunctionTests
         var doc = TraceLineArt(HatchScene(length, [(300, false), (371, false), (442, false), (513, true)],
             (x, y) => Stub(x, y) || Loop(x, y)));
         double axisY = bottom + HatchRailWidth / 2.0;
-        AssertRailNotWeldedAcross(doc, axisY, 675, 734, "no rail stroke may span the short stub");
-        AssertRailNotWeldedAcross(doc, axisY, 775, 866, "no rail stroke may span the glyph loop");
+        AssertRailRunsThrough(doc, axisY, 675, 866);
         var rendered = Rasterizer.Render(doc);
         Assert.True(rendered.GetPixel(704, bottom - 20).R < 128);
         Assert.True(rendered.GetPixel(804, bottom - 20).R < 128);
@@ -381,14 +371,14 @@ public class CenterlineLocalJunctionTests
     }
 
     [Fact]
-    public void JunctionSplitWeldDoesNotCrossAStraddlingSolid()
+    public void RailRunsThroughASmallSolid()
     {
         const int length = 148;
         int bottom = HatchTop + length;
         bool Solid(int x, int y) => x >= 700 && x < 724 && y >= bottom - 22 && y < bottom + 38;
         var doc = TraceLineArt(HatchScene(length, [(300, false), (371, false), (442, false), (513, true)], Solid));
         double axisY = bottom + HatchRailWidth / 2.0;
-        AssertRailNotWeldedAcross(doc, axisY, 675, 749, "no rail stroke may run through the solid");
+        AssertRailRunsThrough(doc, axisY, 675, 749);
         var rendered = Rasterizer.Render(doc);
         Assert.True(rendered.GetPixel(712, bottom + 20).R < 128);
     }
@@ -406,40 +396,33 @@ public class CenterlineLocalJunctionTests
     }
 
     [Fact]
-    public void JunctionSplitWeldDoesNotCrossACrossingLine()
+    public void RailAndACrossingLineAreOneLineEach()
     {
         const int length = 148;
         int bottom = HatchTop + length;
-        // A thin line crossing the rail continues on BOTH sides of the axis: its own
-        // chain is transverse stem evidence, but the chord's cross section is polluted
-        // on both halves and the source-ink walk must refuse the weld.
         bool Cross(int x, int y) => x >= 700 && x < 709 && y >= bottom - 100 && y < bottom + HatchRailWidth + 100;
         var doc = TraceLineArt(HatchScene(length, [(300, false), (371, false), (442, false), (513, true)], Cross));
         double axisY = bottom + HatchRailWidth / 2.0;
-        AssertRailNotWeldedAcross(doc, axisY, 675, 734, "no rail stroke may weld across the crossing");
-        Assert.False(doc.Strokes.Any(s => s.Segments.Any(g => g.IsLine(.05) &&
-            Math.Abs(g.P0.X - g.P3.X) < 2 && Math.Abs(g.P0.X - 704.5) < 3 &&
-            Math.Min(g.P0.Y, g.P3.Y) < bottom + HatchRailWidth && Math.Max(g.P0.Y, g.P3.Y) > bottom)),
-            "the crossing must keep its filled appearance");
+        AssertRailRunsThrough(doc, axisY, 675, 734);
+        Assert.Single(doc.Strokes, s => s.Segments.Count == 1 && s.Segments.All(g => g.IsLine(.05) &&
+            Math.Abs(g.P0.X - g.P3.X) < 2 && Math.Abs(g.P0.X - 704.5) < 3 && Math.Abs(g.P0.Y - g.P3.Y) > 190));
         var rendered = Rasterizer.Render(doc);
         Assert.True(rendered.GetPixel(704, bottom + 8).R < 128);
         Assert.True(rendered.GetPixel(704, bottom - 50).R < 128);
     }
 
     [Fact]
-    public void JunctionSplitWeldNeedsOneCleanSideOfTheBand()
+    public void RailRunsPastAStemAndAStub()
     {
         const int length = 148;
         int bottom = HatchTop + length;
-        // A real stem ends on the rail from above while a stub hangs from it below at
-        // the same column: the stem authorizes the junction, but the walk's cross
-        // section is polluted on both sides and the weld must still not fire.
+        // a stem ends on the rail from above and a stub hangs from it below at the same place
         bool StemAndStub(int x, int y) =>
             (x >= 700 && x < 709 && y >= bottom - 100 && y < bottom) ||
             (x >= 700 && x < 709 && y >= bottom + HatchRailWidth && y < bottom + HatchRailWidth + 40);
         var doc = TraceLineArt(HatchScene(length, [(300, false), (371, false), (442, false), (513, true)], StemAndStub));
         double axisY = bottom + HatchRailWidth / 2.0;
-        AssertRailNotWeldedAcross(doc, axisY, 675, 734, "no rail stroke may weld across the polluted band");
+        AssertRailRunsThrough(doc, axisY, 675, 734);
         var rendered = Rasterizer.Render(doc);
         Assert.True(rendered.GetPixel(704, bottom + HatchRailWidth + 20).R < 128);
     }

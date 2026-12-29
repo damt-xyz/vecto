@@ -165,11 +165,36 @@ impl Fades {
 
     /// Regions beside a gradient whose own colour is as close to it as two palette colours may be
     /// before they merge (`merge_distance`, Oklab) join it, specks from further away: JPEG colour
-    /// bleeding, mostly. Known flat shapes stay.
-    pub fn absorb_near(&self, source: &Image, labels: &mut [i32], first: i32, merge_distance: f64, ct: Cancel) -> Result<(), Halt> {
+    /// bleeding, mostly. So does every region inside a gradient's area that shows just its colours,
+    /// as the hole of a letter does whose neighbours are all letter. Known flat shapes stay.
+    pub fn absorb_near(&self, source: &Image, labels: &mut [i32], centers: &[Lab], first: i32, merge_distance: f64, ct: Cancel) -> Result<(), Halt> {
+        let extents = self.extents(source, ct)?;
+        // once a hole is found, the ringing along its edge touches the gradient too
+        if self.absorb_pass(source, labels, centers, first, merge_distance, &extents, ct)? {
+            self.absorb_pass(source, labels, centers, first, merge_distance, &extents, ct)?;
+        }
+        Ok(())
+    }
+
+    /// Returns whether a hole joined.
+    fn absorb_pass(&self, source: &Image, labels: &mut [i32], centers: &[Lab], first: i32, merge_distance: f64, extents: &[Extent], ct: Cancel) -> Result<bool, Halt> {
         const SPECK: i32 = 100;
         const SPECK_REACH: f64 = 1.8;
+        const CRUMB: i32 = 30;
+        const CRUMB_REACH: f64 = 2.6;
         const MAX_ERROR: f64 = 24.0;
+        /// Largest such hole, as a share of the gradient's area.
+        const HOLE_SHARE: i64 = 20;
+        /// What the gradient may be worse than a region's own colour, levels.
+        const NEARER: f64 = 2.0;
+        /// A region whose colour is this far (Oklab) from the gradient at its first pixel is not worth
+        /// measuring.
+        const HOPELESS: f32 = 0.2;
+        /// Edges ring in a JPEG, and a small hole is all edge. Ringing goes both ways: the average
+        /// colour of such a hole still fits, though its pixels are off by this many times more.
+        const RINGING: f64 = 2.5;
+        /// Fewest pixels away from the edge to tell.
+        const INNER: i32 = 6;
         let (w, h) = (source.width, source.height);
         let px = &source.pixels;
         let seg = regions::components(labels, w, h, ct)?;
@@ -179,13 +204,22 @@ impl Fades {
             /// Border with a gradient, and that gradient's label.
             beside: i32,
             next: i32,
+            seen: bool,
             candidate: bool,
             error: f64,
+            /// The same to the colour it has now.
+            label_error: f64,
             shape: i32,
             own: Rgb,
             fade: Rgb,
+            /// Pixels away from its edge, which carry nothing of the neighbours' colours, and their
+            /// colour, minus the gradient's, and error.
+            inner: i32,
+            inner_off: Rgb,
+            inner_error: f64,
         }
         let mut parts = vec![Part::default(); seg.count()];
+        let colors: Vec<Rgb> = centers.iter().map(|c| crate::segmentation::lab_to_rgb(c).map(|v| v as f64)).collect();
         let mut meet = |i: usize, j: usize| {
             let (a, b) = (labels[i], labels[j]);
             if a == b {
@@ -214,8 +248,28 @@ impl Fades {
             }
         }
         ct.check()?;
-        for p in &mut parts {
-            p.candidate = p.beside > 0 && 2 * p.beside >= p.border;
+        // a region that touches none may be a hole: the first pixel says which gradient surrounds it
+        for (i, &r) in seg.id.iter().enumerate() {
+            if r < 0 || labels[i] >= first {
+                continue;
+            }
+            let p = &mut parts[r as usize];
+            if p.beside == 0 && p.next == 0 {
+                p.next = -1;
+                let (x, y) = (i % w, i / w);
+                let inside = |e: &Extent| x > e.x0 && x < e.x1 && y > e.y0 && y < e.y1 && (seg.area[r as usize] as i64) * HOLE_SHARE < e.pixels;
+                let nearest = |k: &usize| largest(sub(pixel(px, i), self.list[*k].gradient.color_at(x as f64 + 0.5, y as f64 + 0.5)));
+                if let Some(k) = (0..extents.len()).filter(|&k| inside(&extents[k])).min_by(|a, b| nearest(a).total_cmp(&nearest(b))) {
+                    p.next = first + k as i32;
+                }
+            }
+            if !p.seen {
+                p.seen = true;
+                p.candidate = p.next >= first && {
+                    let c = self.list[(p.next - first) as usize].gradient.color_at((i % w) as f64 + 0.5, (i / w) as f64 + 0.5);
+                    Lab::from_rgb(c[0] as u8, c[1] as u8, c[2] as u8).dist_sq(&centers[labels[i] as usize]) < HOPELESS * HOPELESS
+                };
+            }
         }
         for (i, &r) in seg.id.iter().enumerate() {
             if r < 0 || !parts[r as usize].candidate {
@@ -228,20 +282,107 @@ impl Fades {
                 p.own[k] += v[k];
                 p.fade[k] += c[k];
             }
-            p.error += largest(sub(v, c));
+            let off = sub(v, c);
+            p.error += largest(off);
+            p.label_error += largest(sub(v, colors[labels[i] as usize]));
             p.shape += self.shapes[i] as i32;
+            let (x, y) = (i % w, i / w);
+            if x > 0 && x + 1 < w && y > 0 && y + 1 < h && [i - 1, i + 1, i - w, i + w].iter().all(|&j| seg.id[j] == r) {
+                p.inner += 1;
+                p.inner_off = std::array::from_fn(|k| p.inner_off[k] + off[k]);
+                p.inner_error += largest(off);
+            }
         }
-        for (p, &n) in parts.iter_mut().zip(&seg.area) {
-            let reach = merge_distance * if n <= SPECK { SPECK_REACH } else { 1.0 };
+        for (r, (p, &n)) in parts.iter_mut().zip(&seg.area).enumerate() {
+            if !p.candidate {
+                continue;
+            }
+            let reach = merge_distance * if n <= CRUMB { CRUMB_REACH } else if n <= SPECK { SPECK_REACH } else { 1.0 };
             let mean = |s: Rgb| Lab::from_rgb((s[0] / n as f64) as u8, (s[1] / n as f64) as u8, (s[2] / n as f64) as u8);
-            p.candidate &= 5 * p.shape < n && p.error <= MAX_ERROR * n as f64 && mean(p.own).dist_sq(&mean(p.fade)) as f64 <= reach * reach;
+            // half of the border, a third of a speck's
+            let beside = p.beside > 0 && if n <= SPECK { 3 * p.beside >= p.border } else { 2 * p.beside >= p.border };
+            let same = extents[(p.next - first) as usize].same_error;
+            let inner = p.inner as f64;
+            let same = p.inner >= INNER && largest(p.inner_off) <= same * inner && p.inner_error <= RINGING * same * inner;
+            let limit = if beside || same { MAX_ERROR } else { 0.0 };
+            // an outline in a dark blue of its own is no part of a dark blue gradient
+            let nearer = p.error <= p.label_error + NEARER * n as f64;
+            p.candidate = nearer && 5 * p.shape < n && p.error <= limit * n as f64 && mean(p.own).dist_sq(&mean(p.fade)) as f64 <= reach * reach;
+            // a crumb of edge pixels that would be drawn in nearly the gradient's colour anyway
+            if n <= CRUMB && p.beside > 0 {
+                p.candidate |= centers[seg.palette[r] as usize].dist_sq(&mean(p.fade)) as f64 <= merge_distance * merge_distance;
+            }
         }
         for (l, &r) in labels.iter_mut().zip(&seg.id) {
             if r >= 0 && parts[r as usize].candidate {
                 *l = parts[r as usize].next;
             }
         }
-        Ok(())
+        Ok(parts.iter().any(|p| p.candidate && p.beside == 0))
+    }
+
+    /// Where every gradient lies and how well its own pixels follow it.
+    fn extents(&self, source: &Image, ct: Cancel) -> Result<Vec<Extent>, Halt> {
+        const SAMPLE: usize = 7; // every so many pixels of a row
+        let w = source.width;
+        let rows = par::map(source.height, ct, |y| {
+            let mut e = vec![Extent::default(); self.list.len()];
+            let mut errors = vec![(0f64, 0u32); self.list.len()];
+            for x in 0..w {
+                let i = y * w + x;
+                let Some(k) = (self.owner[i] as usize).checked_sub(1) else { continue };
+                e[k].add(x, x + 1, y, y + 1, 1);
+                if x % SAMPLE == 0 {
+                    let c = self.list[k].gradient.color_at(x as f64 + 0.5, y as f64 + 0.5);
+                    errors[k].0 += largest(sub(pixel(&source.pixels, i), c));
+                    errors[k].1 += 1;
+                }
+            }
+            (e, errors)
+        })?;
+        let mut all = vec![Extent::default(); self.list.len()];
+        let mut errors = vec![(0f64, 0u32); self.list.len()];
+        for (e, r) in rows {
+            for k in 0..all.len() {
+                if e[k].pixels > 0 {
+                    all[k].add(e[k].x0, e[k].x1, e[k].y0, e[k].y1, e[k].pixels);
+                }
+                errors[k].0 += r[k].0;
+                errors[k].1 += r[k].1;
+            }
+        }
+        for (e, (sum, n)) in all.iter_mut().zip(errors) {
+            e.same_error = same_error(sum / n.max(1) as f64);
+        }
+        Ok(all)
+    }
+}
+
+/// Average error (levels) up to which a small area shows a gradient, given that of the open area:
+/// edges ring in a JPEG, so a small gap is noisier.
+fn same_error(open: f64) -> f64 {
+    math::min(1.5 + 2.5 * open, 8.0)
+}
+
+#[derive(Clone, Copy, Default)]
+struct Extent {
+    x0: usize,
+    y0: usize,
+    x1: usize,
+    y1: usize,
+    pixels: i64,
+    /// Average error (levels) up to which a region is the gradient itself.
+    same_error: f64,
+}
+
+impl Extent {
+    fn add(&mut self, x0: usize, x1: usize, y0: usize, y1: usize, pixels: i64) {
+        if self.pixels == 0 {
+            (self.x0, self.y0) = (x0, y0);
+        }
+        (self.x0, self.y0) = (self.x0.min(x0), self.y0.min(y0));
+        (self.x1, self.y1) = (self.x1.max(x1), self.y1.max(y1));
+        self.pixels += pixels;
     }
 }
 
@@ -1297,6 +1438,17 @@ fn own(img: &Image, g: &Grid, f: &Found, owner: &mut [u8], id: u8, taken: &mut T
         }
     }
 
+    // how well the open area follows the gradient tells how well a small piece has to
+    let (mut sum, mut n) = (0f64, 0u32);
+    for &cell in &f.cells {
+        let i = (cell / g.w * c + c / 2) * w + cell % g.w * c + c / 2;
+        if owner[i] == id {
+            sum += err[(i / w - y0) * bw + i % w - x0] as f64;
+            n += 1;
+        }
+    }
+    let same = same_error(sum / n.max(1) as f64);
+
     let at = |k: usize| (k / bw + y0) * w + k % bw + x0;
     // index of the box pixel r steps from (x, y) in direction d
     let step = |x: usize, y: usize, d: usize, r: i64| -> Option<usize> {
@@ -1355,6 +1507,17 @@ fn own(img: &Image, g: &Grid, f: &Found, owner: &mut [u8], id: u8, taken: &mut T
             }
         }
         if leak * 4 > hard + leak || near * 4 < rays {
+            continue;
+        }
+        // every pixel is about right, but a dark outline beside a dark gradient is off the same way
+        // everywhere
+        let mut off = [0f64; 3];
+        for &k in &piece {
+            let i = at(k);
+            let d = sub(pixel(px, i), gradient.color_at((i % w) as f64 + 0.5, (i / w) as f64 + 0.5));
+            off = std::array::from_fn(|j| off[j] + d[j]);
+        }
+        if largest(off) > same * piece.len() as f64 {
             continue;
         }
         for &k in &piece {
@@ -1470,8 +1633,9 @@ fn flatten(img: &Image, gradients: Vec<Arc<Gradient>>, owner: &[u8], ct: Cancel)
         }
     }
 
-    // what lies on the other side of each rim pixel: another gradient, or the nearby pixel that
-    // differs most from this one
+    // What lies on the other side of each rim pixel: another gradient, or the nearby pixel that differs
+    // most from this one. Where a third area begins, a sun between the sky and a mountain, that can be
+    // the wrong neighbour: then it is the third colour that explains the pixel.
     enum Other {
         Fade(usize),
         Pixel(usize),
@@ -1492,6 +1656,37 @@ fn flatten(img: &Image, gradients: Vec<Arc<Gradient>>, owner: &[u8], ct: Cancel)
                 let e = error(px, j, gradient, w);
                 if e > most {
                     (most, best) = (e, j);
+                }
+            }
+        }
+        /// A blend this good (levels) is not questioned.
+        const EXPLAINED: f64 = 10.0;
+        /// A colour this far from every blend of the gradient and the first neighbour is a third one,
+        /// and no ringing.
+        const THIRD: f64 = 28.0;
+        /// It fills an area, if only nine pixels, within this many levels. What JPEG smears over an
+        /// edge does not.
+        const EVEN: f64 = 6.0;
+        let fills_area = |j: usize| {
+            let (x, y) = (j % w, j / w);
+            let f = pixel(px, j);
+            x > 0 && y > 0 && x + 1 < w && y + 1 < h && (y - 1..=y + 1).all(|yy| (x - 1..=x + 1).all(|xx| largest(sub(pixel(px, yy * w + xx), f)) <= EVEN))
+        };
+        let (v, c) = (pixel(px, i), gradient.color_at(x as f64 + 0.5, y as f64 + 0.5));
+        let first = pixel(px, best);
+        let off = off_blend(v, c, first);
+        if off > EXPLAINED {
+            most = 0.0;
+            for yy in y.saturating_sub(RIM_SEARCH)..=(y + RIM_SEARCH).min(h - 1) {
+                for xx in x.saturating_sub(RIM_SEARCH)..=(x + RIM_SEARCH).min(w - 1) {
+                    let j = yy * w + xx;
+                    if owner[j] == me || px[j * 4 + 3] < OPAQUE {
+                        continue;
+                    }
+                    let (e, f) = (error(px, j, gradient, w), pixel(px, j));
+                    if e > most && off_blend(f, c, first) >= THIRD && 3.0 * off_blend(v, c, f) <= off && fills_area(j) {
+                        (most, best) = (e, j);
+                    }
                 }
             }
         }
@@ -1568,6 +1763,14 @@ fn flatten(img: &Image, gradients: Vec<Arc<Gradient>>, owner: &[u8], ct: Cancel)
         }
     }
     Ok((fades, rim, flat))
+}
+
+/// How far (levels, largest channel) a colour is from every blend of two others.
+fn off_blend(v: Rgb, a: Rgb, b: Rgb) -> f64 {
+    let (u, d) = (sub(b, a), sub(v, a));
+    let uu = u[0] * u[0] + u[1] * u[1] + u[2] * u[2];
+    let t = if uu < 1.0 { 0.0 } else { ((d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / uu).clamp(0.0, 1.0) };
+    largest(std::array::from_fn(|k| d[k] - t * u[k]))
 }
 
 fn mean_color(px: &[u8], owner: &[u8], id: u8) -> Rgba {

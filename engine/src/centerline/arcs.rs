@@ -734,5 +734,5 @@ fn arc_stroke(arc: &Arc, ink: usize) -> StrokePath {
             piece
         })
         .collect();
-    StrokePath { palette_index: ink, width: arc.width, closed: false, segments }
+    StrokePath { palette_index: ink, width: arc.width, closed: false, segments, dash: None }
 }

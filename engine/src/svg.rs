@@ -36,7 +36,20 @@ pub fn write(doc: &Document) -> String {
         hex(&mut s, doc.palette[stroke.palette_index].color);
         s.push_str("\" stroke-width=\"");
         number::fixed(&mut s, stroke.width, 2);
-        s.push_str("\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"1.00\" d=\"");
+        s.push_str("\" stroke-linecap=\"round\" stroke-linejoin=\"round\"");
+        if let Some(dash) = &stroke.dash {
+            s.push_str(" stroke-dasharray=\"");
+            for (i, &v) in dash.pattern.iter().enumerate() {
+                if i > 0 {
+                    s.push(' ');
+                }
+                number::fixed(&mut s, v, 2);
+            }
+            s.push_str("\" stroke-dashoffset=\"");
+            number::fixed(&mut s, dash.offset, 2);
+            s.push('"');
+        }
+        s.push_str(" opacity=\"1.00\" d=\"");
         // Z only closes true rings: an open stroke must not gain a closing chord
         path(&mut s, &stroke.segments, stroke.closed);
         s.push_str("\" />\n");

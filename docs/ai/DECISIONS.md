@@ -127,6 +127,16 @@ counts: hatches/linework as coherent two-anchor strokes, true glyphs filled and 
 fragment explosion, justified circle/arc intent — full-sheet majority stroke recovery
 remains unachieved as a quality-gated deliverable.
 
+**Lines are measured in the grey picture, not in a black-and-white one (2026-12-29).** The reassessment above ended with
+this: find a line first, then take its ink away. A threshold breaks a faint 1.5 px line into crumbs that look like
+lettering, and no later rule can tell them apart again; in the grey scan the same line is one unbroken ridge. So the
+order is turned round: lettering is set aside, lines, arcs and circles are hypotheses that the picture has to confirm
+along their whole length, and only the remaining ink goes through the older stages. Measured on 714 known lines, arcs
+and circles (`tools/line_drawings`): found 58 → 99 %, one clean stroke 29 → 98 %, scanned hatching 0 of 200 → 198 of 200.
+Consequences that differ from the older rules on purpose: a line is one stroke through whatever crosses it or lies on
+it; a circle with a line through it is a circle; an angle is rounded only as long as no end moves visibly, so a long
+line keeps its measured 62.7°.
+
 ## Genuine text stays filled — mandatory protection, not optional text separation
 
 Keeping real glyphs filled and legible is a mandatory acceptance condition of the CAD arc —

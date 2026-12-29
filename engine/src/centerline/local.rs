@@ -316,7 +316,7 @@ pub fn separate_primitives(strokes: &mut Vec<StrokePath>, local: &[bool], s: &Sh
             result.push(stroke);
             continue;
         }
-        let part = |segments: Vec<Cubic>, width: f64| StrokePath { palette_index: stroke.palette_index, width, closed: false, segments };
+        let part = |segments: Vec<Cubic>, width: f64| StrokePath { palette_index: stroke.palette_index, width, closed: false, segments, dash: None };
         for run in stroke.segments.chunk_by(|a, b| !primitive(a) && !primitive(b)) {
             if primitive(&run[0]) {
                 result.push(part(run.to_vec(), width_along(&run[0], stroke.width, &is_local, s)));

@@ -266,6 +266,7 @@ fn stroke_of(c: &Circle, ink: usize) -> StrokePath {
         palette_index: ink,
         width: c.width,
         closed: true,
+        dash: None,
         segments: vec![
             Cubic::new(east, east + v2(0.0, k), north + v2(k, 0.0), north),
             Cubic::new(north, north - v2(k, 0.0), west + v2(0.0, k), west),

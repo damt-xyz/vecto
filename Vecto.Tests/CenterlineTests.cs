@@ -703,7 +703,7 @@ public class CenterlineTests
     public void NoisyStraightLine_ExactlyTwoAnchors_EndpointsWithin1Px()
     {
         // 5-px stroke along y≈40 with a ±1 px scan wobble (a gentle sine, like real scan
-        // wobble): ONE 2-anchor path whose endpoints sit within 1 px of the true tips,
+        // wobble): ONE 2-anchor path whose round ends reach the true tips within 1 px,
         // not a chain of cubics following the wobble point-by-point
         var img = Make(160, 80, (x, y) =>
         {
@@ -715,8 +715,9 @@ public class CenterlineTests
         Assert.False(stroke.Closed);
         var seg = Assert.Single(stroke.Segments);
         Assert.True(seg.IsLine(0.05), "a straight stroke must be one line, not a curve");
-        Assert.True(Math.Abs(seg.P0.X - 10.5) <= 1.0, $"head x {seg.P0.X:0.00} vs 10.5");
-        Assert.True(Math.Abs(seg.P3.X - 149.5) <= 1.0, $"tail x {seg.P3.X:0.00} vs 149.5");
+        double head = Math.Min(seg.P0.X, seg.P3.X) - stroke.Width / 2, tail = Math.Max(seg.P0.X, seg.P3.X) + stroke.Width / 2;
+        Assert.True(Math.Abs(head - 10) <= 1.0, $"head x {head:0.00} vs 10");
+        Assert.True(Math.Abs(tail - 150) <= 1.0, $"tail x {tail:0.00} vs 150");
         Assert.True(Math.Abs(seg.P0.Y - 40.5) <= 1.0 && Math.Abs(seg.P3.Y - 40.5) <= 1.0,
             $"endpoints off the line: {seg.P0.Y:0.00}..{seg.P3.Y:0.00}");
     }

@@ -15,6 +15,11 @@ Current state for the next person or AI agent.
   CI runs the tests on Windows, Linux and macOS and compares the drawings. Not run: the store package, the CAD quality
   matrix, the Python CAD tools' tests, the site build.
 
+- **Open pull requests, in this order:** #11 `feat/rust-engine` → `dev` (contains #7-#10); on top of it, independent of
+  each other: #13 `feat/cleaner-shapes` (new curve fitter, junctions, colour search), #14 `feat/one-window` (one window,
+  welcome pages), `feat/line-drawings` (on #13), #12 `feat/web-engine` (the engine in a web page, experiment). All of them together were merged locally on
+  2026-12-29 without conflicts, and the tests passed.
+
 ## What changed for users (all unreleased, see CHANGELOG)
 
 Colours come out as they are in the picture, up to 32 of them on automatic; thin lines no longer vanish; logos with
@@ -49,15 +54,17 @@ Known weak spots, none scheduled:
 - a gradient under film grain or dithering (about 2 levels of noise and more) is taken for a photo and comes out as bands;
 - the last crumbs of memory: when a thread's stack cannot grow, the system still ends the program. Seen only within a
   few megabytes of the limit, and rarely;
+- a screenshot in front of a grainy gradient gets many small shapes;
 - soft shadows, cone-shaped and layered fades, gradient lettering in JPEGs come out as bands;
 - text under about 12 px, tilted text and text on photos; a word can still break in strongly compressed JPEGs;
 - viewers and browsers show a hair-thin light line where two shapes meet, because both edges are softened over the
   page behind them. The shapes do touch. Painting larger shapes under smaller ones would hide it, at the price of
   overlapping shapes; that is a decision for the maintainer.
 
-**CAD / line-art work is on the back burner.** It has taken a lot of resources for a long time without a clear
-result for users. Do not start the arc-end trim, the CAD drawing corpus, vector-PDF import or further CAD tooling
-unless the maintainer asks. What is already on `dev` stays.
+**Technical drawings** are wanted again (maintainer, 2026-12-29). `feat/line-drawings` finds lines, arcs, circles and
+dashes in the grey picture first. Known weak spots there: ellipses and free curves become several arcs; dashed circles
+stay single dashes; a thick line under about eight widths long beside a solid can stay filled; pages full of text take
+3 to 5 seconds for 10 megapixels. Measure with `tools/line_drawings` and look at real scans, not only at the numbers.
 
 Measure tracing changes on real JPEG inputs before and after, and show the pictures side by side.
 
@@ -74,7 +81,7 @@ ship (marked experimental) or stay hidden?
 
 ## Evidence limits
 
-The CAD figures (25/27 lines present, 15/27 strict two-anchor, 1/1 circle, 3/3 arcs) come from **one** computer-generated reference. They are not a success rate.
+The figures for technical drawings (99 % found, 98 % as one clean stroke) come from three drawings made by a program, each clean and with scan noise. On real scans the result was only looked at, not measured.
 
 ## Known issues from review (not filed yet)
 
