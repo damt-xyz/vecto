@@ -17,6 +17,9 @@
 2. ~~**Real gradient fills**~~ — **done 2026-12-27** (unreleased): linear, radial and elliptical fades become real
    gradients in SVG and PDF. Still open: soft shadows, conic and layered gradients, gradient letters in JPEGs.
 
+3. ~~**Truer colours**~~ — **done 2026-12-28** (unreleased): colours that fill an area come out exactly.
+4. ~~**A Rust engine**~~ — **done 2026-12-28** (unreleased, owner decision): `engine/`, four to six times faster.
+
 **CAD / line-art work is on the back burner**: it has used a lot of effort for a long time without a clear
 result for users. Do not schedule further CAD engine or CAD tooling work unless the owner asks. What is already
 on `dev` stays; nothing is removed.
@@ -133,8 +136,8 @@ Vecto stays in beta: every release is 0.4.x.
 - Code signing (SmartScreen) — costs money, decide separately
 
 ## Phase 5 — Cross-platform (Linux + macOS)
-- Quick win: publish `vecto` CLI for linux-x64 / osx-x64 / osx-arm64 (Core+Cli are already
-  cross-platform; three `dotnet publish -r` commands) and attach to Releases
+- `vecto` CLI for linux-x64 / osx-x64 / osx-arm64: the "Command-line builds" workflow makes all of them, each on its
+  own system because of the native engine; attach them to Releases by hand
 - Port the app WPF → Avalonia UI (single codebase for Win/Linux/macOS; Core reused 100%,
   ViewModel ~90%, theme translates style-for-style). MAUI ruled out — no Linux support
 - GitHub Actions release matrix (build all targets on tag push); macOS needs notarization

@@ -2,9 +2,12 @@
 
 Thanks for helping. Start at [`AGENTS.md`](AGENTS.md) → [`docs/ai/START_HERE.md`](docs/ai/START_HERE.md).
 
+- You need the .NET 8 SDK and Rust; see [Build from source](docs/development/build-from-source.md).
 - The build must stay at 0 warnings / 0 errors (`dotnet build -c Release`), and `dotnet test` must pass.
+- The tracing engine is in `engine/`: `cargo test --release` and `cargo clippy --release --all-targets -- -D warnings`
+  must pass there. It uses no third-party crates.
 - Engine changes: check the result with `vecto trace <img> --check` and `vecto bench` before and after.
-- Results must stay identical on Windows, Linux and macOS.
+- Results must stay identical on Windows, Linux and macOS. CI traces the same pictures on all of them and compares.
 
 ## License of contributions
 

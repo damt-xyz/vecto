@@ -4,23 +4,52 @@
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- "publish -r linux-x64" must reach this project: the engine is a different file there -->
+    <IsRidAgnostic>false</IsRidAgnostic>
   </PropertyGroup>
 
   <!-- The tracing engine is a Rust library (engine/). Building this project builds it with cargo and
-       puts it next to the program. To use a library built elsewhere (another platform), pass
-       -p:EnginePath=<file>; nothing is compiled then. -->
+       puts it next to the program. A library for another system cannot be built here; build it there
+       and pass it with -p:EnginePath=<file>. Nothing is compiled then. -->
   <PropertyGroup>
     <EngineDir>$(MSBuildThisFileDirectory)..\engine\</EngineDir>
-    <EngineFile>libvecto_engine.so</EngineFile>
-    <EngineFile Condition="$([MSBuild]::IsOSPlatform('OSX'))">libvecto_engine.dylib</EngineFile>
-    <EngineFile Condition="$([MSBuild]::IsOSPlatform('Windows'))">vecto_engine.dll</EngineFile>
-    <BuildEngine Condition="'$(EnginePath)' == ''">true</BuildEngine>
-    <EnginePath Condition="'$(EnginePath)' == ''">$(EngineDir)target\release\$(EngineFile)</EnginePath>
+
+    <HostOs>linux</HostOs>
+    <HostOs Condition="$([MSBuild]::IsOSPlatform('OSX'))">osx</HostOs>
+    <HostOs Condition="$([MSBuild]::IsOSPlatform('Windows'))">win</HostOs>
+    <HostArch>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</HostArch>
+    <EngineRid>$(RuntimeIdentifier)</EngineRid>
+    <EngineRid Condition="'$(EngineRid)' == ''">$(HostOs)-$(HostArch)</EngineRid>
+    <EngineOs>$(EngineRid.Split('-')[0])</EngineOs>
+
+    <EngineFile Condition="'$(EngineOs)' == 'win'">vecto_engine.dll</EngineFile>
+    <EngineFile Condition="'$(EngineOs)' == 'linux'">libvecto_engine.so</EngineFile>
+    <EngineFile Condition="'$(EngineOs)' == 'osx'">libvecto_engine.dylib</EngineFile>
+
+    <!-- only another processor type of the same system needs a target of its own -->
+    <CargoTarget Condition="'$(EngineRid)' == 'win-x64'">x86_64-pc-windows-msvc</CargoTarget>
+    <CargoTarget Condition="'$(EngineRid)' == 'win-arm64'">aarch64-pc-windows-msvc</CargoTarget>
+    <CargoTarget Condition="'$(EngineRid)' == 'linux-x64'">x86_64-unknown-linux-gnu</CargoTarget>
+    <CargoTarget Condition="'$(EngineRid)' == 'linux-arm64'">aarch64-unknown-linux-gnu</CargoTarget>
+    <CargoTarget Condition="'$(EngineRid)' == 'osx-x64'">x86_64-apple-darwin</CargoTarget>
+    <CargoTarget Condition="'$(EngineRid)' == 'osx-arm64'">aarch64-apple-darwin</CargoTarget>
+    <KnownEngineRid Condition="'$(CargoTarget)' != ''">true</KnownEngineRid>
+    <CargoTarget Condition="'$(EngineRid)' == '$(HostOs)-$(HostArch)'"></CargoTarget>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(EnginePath)' != ''">
+    <EngineLibrary>$([MSBuild]::NormalizePath('$(MSBuildStartupDirectory)', '$(EnginePath)'))</EngineLibrary>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(EnginePath)' == ''">
+    <EngineLibrary>$(EngineDir)target\release\$(EngineFile)</EngineLibrary>
+    <EngineLibrary Condition="'$(CargoTarget)' != ''">$(EngineDir)target\$(CargoTarget)\release\$(EngineFile)</EngineLibrary>
+    <CargoArguments>build --release --locked --lib</CargoArguments>
+    <CargoArguments Condition="'$(CargoTarget)' != ''">$(CargoArguments) --target $(CargoTarget)</CargoArguments>
     <CargoHome>$(CARGO_HOME)</CargoHome>
-    <CargoHome Condition="'$(CargoHome)' == ''">$([System.Environment]::GetFolderPath(SpecialFolder.UserProfile))\.cargo</CargoHome>
+    <CargoHome Condition="'$(CargoHome)' == ''">$([System.Environment]::GetFolderPath(SpecialFolder.UserProfile))/.cargo</CargoHome>
     <Cargo>cargo</Cargo>
-    <Cargo Condition="Exists('$(CargoHome)\bin\cargo.exe')">"$(CargoHome)\bin\cargo.exe"</Cargo>
     <Cargo Condition="Exists('$(CargoHome)/bin/cargo')">"$(CargoHome)/bin/cargo"</Cargo>
+    <Cargo Condition="Exists('$(CargoHome)/bin/cargo.exe')">"$(CargoHome)/bin/cargo.exe"</Cargo>
   </PropertyGroup>
 
   <!-- EngineDoorTests reads the messages for a missing or foreign library -->
@@ -32,16 +61,33 @@
 
   <ItemGroup>
     <EngineSource Include="$(EngineDir)src\**\*.rs;$(EngineDir)Cargo.toml;$(EngineDir)Cargo.lock" />
-    <None Include="$(EnginePath)" Link="$([System.IO.Path]::GetFileName('$(EnginePath)'))" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(EngineLibrary)" Link="$(EngineFile)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
-  <Target Name="BuildEngine" Condition="'$(BuildEngine)' == 'true'" BeforeTargets="BeforeBuild;GetCopyToOutputDirectoryItems" Inputs="@(EngineSource)" Outputs="$(EnginePath)">
-    <Exec Command="$(Cargo) build --release --locked --lib" WorkingDirectory="$(EngineDir)" StandardOutputImportance="low" ContinueOnError="true">
+  <Target Name="CheckEngine" BeforeTargets="BuildEngine;BeforeBuild;GetCopyToOutputDirectoryItems">
+    <PropertyGroup>
+      <GivenExtension>$([System.IO.Path]::GetExtension('$(EngineLibrary)'))</GivenExtension>
+      <NeededExtension>$([System.IO.Path]::GetExtension('$(EngineFile)'))</NeededExtension>
+    </PropertyGroup>
+    <Error Condition="'$(EngineFile)' == ''" Text="Vecto has no tracing engine for '$(EngineRid)'." />
+    <Error Condition="'$(EnginePath)' != '' and !Exists('$(EngineLibrary)')" Text="EnginePath: '$(EngineLibrary)' does not exist." />
+    <Error Condition="'$(EnginePath)' != '' and '$(GivenExtension)' != '$(NeededExtension)'"
+           Text="EnginePath: '$(EngineLibrary)' is not a library for '$(EngineRid)', which needs $(EngineFile)." />
+    <Error Condition="'$(EnginePath)' == '' and ('$(EngineOs)' != '$(HostOs)' or '$(KnownEngineRid)' != 'true')"
+           Text="The tracing engine for '$(EngineRid)' cannot be built on this system ($(HostOs)-$(HostArch)). Build engine/ there with 'cargo build --release' and pass the library with -p:EnginePath=&lt;path of $(EngineFile)&gt;, or run the 'Command-line builds' workflow on GitHub." />
+  </Target>
+
+  <Target Name="BuildEngine" Condition="'$(EnginePath)' == ''" BeforeTargets="BeforeBuild;GetCopyToOutputDirectoryItems"
+          DependsOnTargets="CheckEngine" Inputs="@(EngineSource)" Outputs="$(EngineLibrary)">
+    <Exec Command="$(Cargo) $(CargoArguments)" WorkingDirectory="$(EngineDir)" StandardOutputImportance="low" IgnoreExitCode="true">
       <Output TaskParameter="ExitCode" PropertyName="CargoExitCode" />
     </Exec>
-    <Error Condition="'$(CargoExitCode)' != '0'" Text="The tracing engine did not build. It needs Rust 1.88 or newer: https://rustup.rs" />
+    <PropertyGroup>
+      <TargetHint Condition="'$(CargoTarget)' != ''"> For '$(EngineRid)' also run: rustup target add $(CargoTarget)</TargetHint>
+    </PropertyGroup>
+    <Error Condition="'$(CargoExitCode)' != '0'" Text="The tracing engine did not build. It needs Rust 1.88 or newer: https://rustup.rs$(TargetHint)" />
     <!-- cargo leaves the file alone when nothing changed -->
-    <Touch Files="$(EnginePath)" />
+    <Touch Files="$(EngineLibrary)" />
   </Target>
 
 </Project>

@@ -1,4 +1,4 @@
-# Handoff — 2026-12-28
+# Handoff — 2026-12-29
 
 Current state for the next person or AI agent.
 
@@ -9,9 +9,11 @@ Current state for the next person or AI agent.
   The C# engine is deleted.
 - `dev` is at `f34de47`. Pull requests #7 (licence), #8 (small text), #9 (export fix) and #10 (gradients) are open;
   `feat/rust-engine` contains all four. `main` and releases untouched; the last release is v0.4.4.
-- Checks on the branch: Release build 0 warnings / 0 errors, 412 .NET tests, 26 Rust tests, the
-  app's self-test. 227 of 227 drawings were identical on Windows and Linux after the speed work. Not run: macOS,
-  packaging, the CAD quality matrix, the Python CAD tools' tests, the site build.
+- Checks on the branch: Release build 0 warnings / 0 errors, 415 .NET tests, 31 Rust tests, clippy, the app's
+  self-test, and `packaging/windows/build.ps1 -SkipMsix`, which now runs every program alone from an empty folder.
+  An independent review on 2026-12-28 found ten problems; all are fixed except 1 px wide diagonal lines (below).
+  CI runs the tests on Windows, Linux and macOS and compares the drawings. Not run: the store package, the CAD quality
+  matrix, the Python CAD tools' tests, the site build.
 
 ## What changed for users (all unreleased, see CHANGELOG)
 
@@ -39,6 +41,9 @@ input.
 Known weak spots, none scheduled:
 
 - lines 1 px wide at 45 degrees disappear;
+- a gradient under film grain or dithering (about 2 levels of noise and more) is taken for a photo and comes out as bands;
+- the last crumbs of memory: when a thread's stack cannot grow, the system still ends the program. Seen only within a
+  few megabytes of the limit, and rarely;
 - soft shadows, cone-shaped and layered fades, gradient lettering in JPEGs come out as bands;
 - text under about 12 px, tilted text and text on photos; a word can still break in strongly compressed JPEGs;
 - viewers and browsers show a hair-thin light line where two shapes meet, because both edges are softened over the
@@ -55,7 +60,8 @@ Measure tracing changes on real JPEG inputs before and after, and show the pictu
 
 - v0.4.5 must-haves: first-run onboarding, and one running window that receives files.
 - Trial enforcement (15 days) for the Store build.
-- Release builds: the library for Linux and macOS has to be built on those systems (see GOTCHAS).
+- Release builds: run `packaging/windows/build.ps1` for Windows and the "Command-line builds" workflow for the
+  command line on all systems.
 - Before a release: input size limits, and the move to .NET 10 (.NET 8 is out of support since November 2026).
 
 Open question for the maintainer: when the next release happens, do the CAD, PDF and DXF features already on `dev`

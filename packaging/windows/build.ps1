@@ -61,12 +61,34 @@ if (-not $SkipPublish) {
         -o "$outDir\app-single" --nologo
     if ($LASTEXITCODE -ne 0) { Write-Error "publish (app single) failed" }
     dotnet publish Vecto.Cli -c Release -r win-x64 --self-contained true `
-        -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o "$outDir\cli-single" --nologo
+        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
+        -o "$outDir\cli-single" --nologo
     if ($LASTEXITCODE -ne 0) { Write-Error "publish (cli) failed" }
 }
 if (-not (Test-Path "$outDir\app-folder\Vecto.exe")) {
     Write-Error "No publish output -- run without -SkipPublish"
 }
+
+# -- a package without its native libraries (the tracing engine, PDFium) still builds, and
+# fails only on the user's machine: run each program alone, away from its build output --
+Write-Host "`n--- self-check ---" -ForegroundColor Cyan
+if (-not (Test-Path "$outDir\app-folder\vecto_engine.dll")) { Write-Error "app-folder has no vecto_engine.dll" }
+$checkDir = "$outDir\self-check"
+if (Test-Path $checkDir) { Remove-Item $checkDir -Recurse -Force }
+New-Item -ItemType Directory -Path "$checkDir\cli" | Out-Null
+Copy-Item "$outDir\cli-single\vecto.exe" "$checkDir\cli\"
+Copy-Item "$outDir\app-single\Vecto.exe" $checkDir
+& "$checkDir\cli\vecto.exe" samples "$checkDir\samples" | Out-Null
+& "$checkDir\cli\vecto.exe" trace "$checkDir\samples\blended.png" "$checkDir\samples\cad.pdf" --out-dir "$checkDir\out" --check
+if ($LASTEXITCODE -ne 0) { Write-Error "self-check: the command-line tool cannot trace on its own" }
+foreach ($exe in @("$checkDir\Vecto.exe", "$outDir\app-folder\Vecto.exe")) {
+    $app = Start-Process $exe --smoke -PassThru
+    $null = $app.Handle
+    if (-not $app.WaitForExit(120000)) { $app.Kill(); Write-Error "self-check: $exe did not finish" }
+    if ($app.ExitCode -ne 0) { Write-Error "self-check: $exe failed, see $env:TEMP\vecto-smoke-error.log" }
+}
+Remove-Item $checkDir -Recurse -Force
+Write-Host "[ok] app and command-line tool run on their own" -ForegroundColor Green
 
 Copy-Item "$outDir\app-single\Vecto.exe" "$outDir\Vecto-$version.exe" -Force
 Write-Host "[ok] $outDir\Vecto-$version.exe" -ForegroundColor Green

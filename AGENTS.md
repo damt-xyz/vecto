@@ -9,8 +9,13 @@
   `codegraph explore "..."`). Trust it; don't grep-loop.
 - Intent / why / gotchas → the right file in docs/ai/ (map below).
 - Do NOT hand-maintain a file map — CodeGraph owns structure.
-- After editing code, run `codegraph sync` — this project lives on `/mnt/d` under WSL,
-  so the index does not auto-refresh (see GOTCHAS).
+- After editing code, run `codegraph sync` when the project lives on a Windows drive under WSL: the index does not
+  refresh itself there (see GOTCHAS).
+
+## Where things are
+- `engine/` — the tracing engine, Rust, no third-party crates. Everything that decides what a drawing looks like.
+- `Vecto.Core` — picture and drawing types, SVG/PDF/DXF writers, `NativeEngine.cs` (the door to the engine).
+- `Vecto.App` (WPF), `Vecto.Cli`, `Vecto.Tests`.
 
 ## docs/ai/ map
 | File | Owns |
@@ -23,15 +28,18 @@
 
 ## Workflow
 - Plan → implement → build → test → summarize in one go. Milestone-sized steps.
-- Every change: `dotnet.exe build -c Release` must stay at 0 warnings / 0 errors
-  (TreatWarningsAsErrors is on), `dotnet.exe test` green, plus a CHANGELOG.md entry.
+- Every change: `dotnet build -c Release` must stay at 0 warnings / 0 errors (TreatWarningsAsErrors is on; it
+  builds the engine too), `dotnet test` green, and in `engine/` `cargo test --release` and
+  `cargo clippy --release --all-targets -- -D warnings`, plus a CHANGELOG.md entry.
+- Results must be the same on every system and with any number of threads: no maths from the system library in the
+  engine (use `math.rs`), nothing that depends on the order of a hash map. CI compares the drawings of all systems.
 - The engine has a self-check: `vecto trace <img> --check` verifies the planar
   partition (region areas must tile the opaque canvas). Use it after engine changes.
 
 ## Commit & push
 - Work on `dev`; merge to `main` only on an explicit release request.
-- Commit format: short imperative summary + body, co-author line:
-  `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>`
+- Work reaches `dev` through a pull request; merge it only when the maintainer says so.
+- Commit format: short imperative summary + body; an AI agent adds its own co-author line.
 - Push from WSL: `cmd.exe /c "git push origin dev"` (credentials live on the Windows side).
 
 ## Documentation upkeep

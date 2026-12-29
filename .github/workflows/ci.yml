@@ -23,6 +23,13 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: Engine - lints and tests
+        working-directory: engine
+        run: |
+          cargo clippy --release --locked --all-targets -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cargo test --release --locked
+
       - name: Build (no audit override, CI must catch dependency advisories)
         run: dotnet build Vecto.sln -c Release
 
@@ -39,8 +46,56 @@ jobs:
             throw "app smoke failed with exit code $($app.ExitCode)"
           }
 
-      - name: CLI smoke - generate sample images
-        run: ./Vecto.Cli/bin/Release/net8.0/vecto.exe samples _bench/check
+      - name: Trace all pictures
+        shell: bash
+        run: tools/ci/drawings.sh "$PWD/Vecto.Cli/bin/Release/net8.0/vecto.exe" "$PWD/_drawings"
 
-      - name: CLI smoke - trace samples with planarity check
-        run: ./Vecto.Cli/bin/Release/net8.0/vecto.exe trace _bench/check/crisp.png _bench/check/blended.png _bench/check/transparent.png --out-dir _bench/check/out --check
+      - uses: actions/upload-artifact@v7
+        with:
+          name: drawings-windows-latest
+          path: _drawings
+
+  # the command line, on the systems it is published for
+  other-systems:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, macos-latest, macos-15-intel ]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Engine - tests
+        working-directory: engine
+        run: cargo test --release --locked
+
+      - name: Test
+        run: dotnet test Vecto.Tests -c Release
+
+      - name: Trace all pictures
+        run: tools/ci/drawings.sh "$PWD/Vecto.Cli/bin/Release/net8.0/vecto" "$PWD/_drawings"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: drawings-${{ matrix.os }}
+          path: _drawings
+
+  # the same picture gives the same drawing on every system, byte for byte
+  same-drawings:
+    needs: [ build-test, other-systems ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: drawings-*
+
+      - name: Compare
+        run: |
+          ls drawings-windows-latest | wc -l
+          for other in drawings-*; do
+            [ "$other" = drawings-windows-latest ] || diff -rq drawings-windows-latest "$other"
+          done
