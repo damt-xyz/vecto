@@ -4,6 +4,7 @@
 
 use crate::bezier;
 use crate::centerline;
+use crate::clock::Clock;
 use crate::boundary::{self, ChainUse, Graph};
 use crate::chain;
 use crate::color::Lab;
@@ -28,7 +29,6 @@ use std::borrow::Cow;
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::time::Instant;
 
 /// The stages, in order.
 pub const STAGES: [&str; 6] = ["palette", "segmentation", "centerline", "boundaries", "curves", "emit"];
@@ -40,7 +40,7 @@ const PIXEL_BYTES: usize = 20;
 pub type Progress<'a> = &'a (dyn Fn(&str, f64) + Sync);
 
 pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Progress>) -> Result<Trace, Halt> {
-    let total = Instant::now();
+    let total = Clock::start();
     let _running = Running::new()?;
     memory::need(image.pixels.len() * PIXEL_BYTES / 4)?;
     let report = |stage: &str, done: f64| {
@@ -58,7 +58,7 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     let (w, h) = (source.width, source.height);
 
     report("palette", 0.0);
-    let clock = Instant::now();
+    let clock = Clock::start();
     // smooth fades: from here on the picture has one flat colour in their place, and the gradients
     // themselves are painted onto the finished regions at the end
     let wanted = options.gradients && options.palette_mode == PaletteMode::Auto && !p.exact_palette;
@@ -71,10 +71,10 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
         None => palette::build(img, &edges, &p, &[], ct)?,
     };
     let mut centers: Vec<Lab> = colors.iter().map(|c| c.lab).collect();
-    let palette_ms = clock.elapsed().as_millis() as u64;
+    let palette_ms = clock.ms();
 
     report("segmentation", 0.25);
-    let clock = Instant::now();
+    let clock = Clock::start();
     let mut labels = segmentation::label(img, &centers, ct)?;
     if !p.exact_palette {
         segmentation::settle_close(img, &mut labels, &centers, ct)?;
@@ -151,15 +151,15 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     // tiles the canvas exactly
     let strokes = if p.style == Style::LineArt { centerline::extract(&mut labels, &palette, &p, w, h, ct)? } else { Vec::new() };
     let seg = regions::components(&labels, w, h, ct)?;
-    let segment_ms = clock.elapsed().as_millis() as u64;
+    let segment_ms = clock.ms();
 
     report("boundaries", 0.45);
-    let clock = Instant::now();
+    let clock = Clock::start();
     let mut graph = boundary::trace(&seg.id, w, h, seg.count(), ct)?;
-    let boundary_ms = clock.elapsed().as_millis() as u64;
+    let boundary_ms = clock.ms();
 
     report("curves", 0.6);
-    let clock = Instant::now();
+    let clock = Clock::start();
     let color_of = |region: i32| (region >= 0).then(|| palette[seg.palette[region as usize] as usize].color);
     // kept ramp lines are 1-2 px wide and low-contrast: sub-pixel refinement can't hold their
     // staircase, so let the smoothing move them further
@@ -173,7 +173,7 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     }
     memory::need(text.iter().map(|t| t.labels.len()).sum::<usize>() * LETTER_BYTES)?;
     let letters = par::map(text.len(), ct, |t| trace_text(&text[t], &p, ct))?.into_iter().collect::<Result<Vec<_>, _>>()?;
-    let fit_ms = clock.elapsed().as_millis() as u64;
+    let fit_ms = clock.ms();
 
     report("emit", 0.9);
     let mut order: Vec<usize> = (0..seg.count()).collect();
@@ -207,7 +207,7 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
         segment_ms,
         boundary_ms,
         fit_ms,
-        total_ms: total.elapsed().as_millis() as u64,
+        total_ms: total.ms(),
     };
     Ok(Trace { document: Document { width: w, height: h, palette, regions, strokes }, labels, diagnostics })
 }

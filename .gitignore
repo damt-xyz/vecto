@@ -13,3 +13,6 @@ site/node_modules/
 site/.astro/
 site/dist/
 site/src/env.d.ts
+
+# The browser page, built by web/build.mjs
+web/dist/

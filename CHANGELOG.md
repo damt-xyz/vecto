@@ -34,6 +34,9 @@
   file alone.
 - **A clearer hint when `--seg-png` clashes.** If the segmentation picture would land on the same file as another
   result, the message now says to choose another `--seg-png` name instead of telling you to rename the input.
+- **Vecto in a browser tab (experiment, not published).** `web/` holds a page that traces pictures with the same engine
+  inside the browser: drop or paste a picture, compare it with the drawing, download the SVG. Nothing is uploaded. It
+  is one file that opens with a double click; build it with `node web/build.mjs`.
 - **Building from source needs Rust (developers).** `dotnet build` builds the engine in `engine/` along the way;
   see [Build from source](docs/development/build-from-source.md).
 - **Licence: AGPL-3.0.** The development branch now carries the same licence as `main` (it still said

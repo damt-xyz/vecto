@@ -4,6 +4,7 @@ mod bezier;
 mod boundary;
 mod centerline;
 mod chain;
+mod clock;
 pub mod color;
 mod corner;
 pub mod document;
@@ -27,6 +28,8 @@ mod segmentation;
 mod smalltext;
 pub mod svg;
 mod tracer;
+#[cfg(target_family = "wasm")]
+pub mod web;
 
 pub use document::{Document, Trace};
 pub use image::{Image, Rgba};

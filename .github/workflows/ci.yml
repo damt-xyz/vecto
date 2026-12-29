@@ -84,6 +84,18 @@ jobs:
           name: drawings-${{ matrix.os }}
           path: _drawings
 
+  # the engine as a web page; the result is a download of the run, nothing is deployed
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup target add wasm32-unknown-unknown
+      - run: node web/build.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vecto-browser-page
+          path: web/dist/vecto.html
+
   # the same picture gives the same drawing on every system, byte for byte
   same-drawings:
     needs: [ build-test, other-systems ]
