@@ -13,10 +13,14 @@ public sealed class RasterImage
     {
         if (width < 1 || height < 1)
             throw new ArgumentOutOfRangeException(nameof(width), "image must be at least 1×1");
+        // a .NET array holds 2 GB: about 23,000 pixels square
+        long bytes = (long)width * height * 4;
+        if (bytes > Array.MaxLength)
+            throw new ArgumentOutOfRangeException(nameof(width), $"the image is too large: {width}×{height} pixels");
         Width = width;
         Height = height;
-        Pixels = pixels ?? new byte[width * height * 4];
-        if (Pixels.Length != width * height * 4)
+        Pixels = pixels ?? new byte[bytes];
+        if (Pixels.Length != bytes)
             throw new ArgumentException("pixel buffer must be width*height*4 bytes", nameof(pixels));
     }
 

@@ -18,14 +18,18 @@ public static class SvgWriter
         sb.Append("<svg width=\"").Append(doc.Width).Append("pt\" height=\"").Append(doc.Height)
           .Append("pt\" viewBox=\"0 0 ").Append(doc.Width).Append(' ').Append(doc.Height)
           .Append("\" version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\">\n");
+        AppendGradients(sb, doc.Palette);
         foreach (var region in doc.Regions)
         {
             var c = doc.Palette[region.PaletteIndex].Color;
-            sb.Append("<path fill=\"#")
-              .Append(c.R.ToString("x2", CultureInfo.InvariantCulture))
-              .Append(c.G.ToString("x2", CultureInfo.InvariantCulture))
-              .Append(c.B.ToString("x2", CultureInfo.InvariantCulture))
-              .Append("\" opacity=\"1.00\" d=\"");
+            if (doc.Palette[region.PaletteIndex].Gradient != null)
+                sb.Append("<path fill=\"url(#").Append(GradientId(region.PaletteIndex)).Append(')');
+            else
+                sb.Append("<path fill=\"#")
+                  .Append(c.R.ToString("x2", CultureInfo.InvariantCulture))
+                  .Append(c.G.ToString("x2", CultureInfo.InvariantCulture))
+                  .Append(c.B.ToString("x2", CultureInfo.InvariantCulture));
+            sb.Append("\" opacity=\"1.00\" d=\"");
             foreach (var loop in region.Loops) AppendLoop(sb, loop);
             sb.Append("\" />\n");
         }
@@ -43,6 +47,37 @@ public static class SvgWriter
         }
         sb.Append("</svg>\n");
         return sb.ToString();
+    }
+
+    static string GradientId(int paletteIndex) => "gradient-" + (paletteIndex + 1).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>Gradient definitions in image coordinates; nothing at all for a document without gradients.</summary>
+    static void AppendGradients(StringBuilder sb, List<PaletteEntry> palette)
+    {
+        if (palette.All(e => e.Gradient == null)) return;
+        sb.Append("<defs>\n");
+        for (int i = 0; i < palette.Count; i++)
+        {
+            if (palette[i].Gradient is not { } g) continue;
+            var tag = g.Radial ? "radialGradient" : "linearGradient";
+            sb.Append('<').Append(tag).Append(" id=\"").Append(GradientId(i)).Append("\" gradientUnits=\"userSpaceOnUse\" ");
+            if (!g.Radial)
+                sb.Append("x1=\"").Append(F(g.Start.X)).Append("\" y1=\"").Append(F(g.Start.Y))
+                  .Append("\" x2=\"").Append(F(g.End.X)).Append("\" y2=\"").Append(F(g.End.Y)).Append("\">\n");
+            else if (g.RadiusX == g.RadiusY)
+                sb.Append("cx=\"").Append(F(g.Start.X)).Append("\" cy=\"").Append(F(g.Start.Y))
+                  .Append("\" r=\"").Append(F(g.RadiusX)).Append("\">\n");
+            else   // an ellipse is a unit circle, stretched and moved into place
+                sb.Append("cx=\"0\" cy=\"0\" r=\"1\" gradientTransform=\"matrix(").Append(F(g.RadiusX)).Append(" 0 0 ").Append(F(g.RadiusY))
+                  .Append(' ').Append(F(g.Start.X)).Append(' ').Append(F(g.Start.Y)).Append(")\">\n");
+            foreach (var stop in g.Stops)
+                sb.Append("<stop offset=\"").Append(stop.Offset.ToString("0.####", CultureInfo.InvariantCulture)).Append("\" stop-color=\"#")
+                  .Append(stop.Color.R.ToString("x2", CultureInfo.InvariantCulture))
+                  .Append(stop.Color.G.ToString("x2", CultureInfo.InvariantCulture))
+                  .Append(stop.Color.B.ToString("x2", CultureInfo.InvariantCulture)).Append("\" />\n");
+            sb.Append("</").Append(tag).Append(">\n");
+        }
+        sb.Append("</defs>\n");
     }
 
     static void AppendLoop(StringBuilder sb, List<CubicBezier> loop)

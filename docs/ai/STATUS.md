@@ -1,7 +1,12 @@
-# STATUS — Vecto (snapshot 2026-11-04)
+# STATUS — Vecto (release, Store and CAD facts; snapshot 2026-11-04, engine and CAD notes updated 2026-12-28)
 
-Point-in-time status for any agent picking up Vecto. Living orientation is in
-`START_HERE.md`; this file is "where things stand right now."
+Release, Store and packaging facts, and the CAD measurements. The current state of the code is in
+[`HANDOFF.md`](HANDOFF.md), orientation in `START_HERE.md`. Dated entries below are history unless
+marked otherwise.
+
+**Since the snapshot:** the tracing engine moved from C# to Rust (`engine/`, 2026-12-28, branch
+`feat/rust-engine`). CAD work is on the back burner by the owner's decision of 2026-12-07; VEC-143
+(hatch recovery) was delivered to `dev` before that. The intended trial period is 15 days.
 
 ## Shipped / live
 - **v0.4.4 — last locally verified release (as of 2026-11-04)**: released 2026-10-15
@@ -34,22 +39,22 @@ Point-in-time status for any agent picking up Vecto. Living orientation is in
   **All of it is unreleased.**
 
 ## Next
-- **Modern CAD line/hatch gap — current engine priority (issue #1 stays OPEN as a whole
-  goal)**: the quality gate is now the controlled **vector-original CAD references** rendered
+- **Modern CAD line/hatch gap — on the back burner since 2026-12-07 (issue #1 stays OPEN as a
+  whole goal)**: the quality gate is now the controlled **vector-original CAD references** rendered
   at controlled DPI (see DECISIONS.md, 2026-11-04). Measured state on the primary clean600
   reference: **23/27 measured lines present, 14/27 clean two-anchor strokes, 1/1 exact
   circle, 3/3 analytic arcs in DXF**, with text and solid marks staying filled. These are
   measured counts on one controlled case, not a general success rate. The remaining gap:
   hatch grids and dense connected ink still trace as fill (roughly half the lines are still
-  not clean two-anchor), and that is the next worker's target. **VEC-143 (modern CAD hatch
-  recovery) is an active worker task, not a delivered feature.** VEC-140 (2026-11-04, merged
+  not clean two-anchor). Later work on `dev` brought the reference to 25/27 lines present and
+  15/27 two-anchor (CHANGELOG "Unreleased"). VEC-140 (2026-11-04, merged
   in 52e78fe) recovered the attached line beside a continued arc on a separate fixture while
   leaving clean600 counts byte-identical. For history: the 1913 pump sheet (a non-CAD-style
   sample, not the CAD gate) measured 369 strokes vs 7,079 filled paths, 4.95% by the original
   7,448-path denominator — a 2026-10 conservatism measurement, not a current rate.
 - **In-app "rate on the Store" prompt** — link `ms-windows-store://review/?productid=9PM61P4NC8J2`, shown once after a couple of successful traces (never on first launch). Highest-leverage post-launch item; not built yet.
 - **App-owned 24-hour trial enforcement** — see the trial section below.
-- Engine: sub-pixel junction/corner relaxation (top quality lever — see ROADMAP); Phase 4 UX (palette editor, tracing wizard).
+- Engine: sub-pixel junction relaxation (see ROADMAP); Phase 4 UX (palette editor, tracing wizard).
 
 ## Owner decisions pending / in flight
 - **`TraceDiagnostics.StrokeCount` in CLI `--stats` — shipped to `dev`** (VEC-57, merged in
@@ -59,8 +64,7 @@ Point-in-time status for any agent picking up Vecto. Living orientation is in
 - **Secure TIFF**: scope requested and delivered; the actual hardening (decode bounds,
   first-page limits, preflight, allocator caps) has **not shipped**. No claim of general
   security or no-vulnerabilities is warranted.
-- **`Centerline.Enabled`** master switch: test-only escape hatch, unchanged — no removal
-  or exposure authorized.
+- **`Centerline.Enabled`** (a test-only switch) went away with the C# engine on 2026-12-28.
 - **OCR / editable text recognition**: remains proposed work (see ROADMAP), not shipped —
   current CAD output keeps glyphs as filled geometry; no text-to-string feature is claimed.
 - **TIFF today**: the CLI already decodes TIFF via the pinned ImageSharp 4.1.3
@@ -71,17 +75,16 @@ Point-in-time status for any agent picking up Vecto. Living orientation is in
 ## Known issues
 - The **2026-10-07 build break** (five unpatched ImageSharp 3.1.x advisories via a floating version) is **resolved** (2026-10-12, VEC-01): the CLI pins ImageSharp 4.1.3 with the free community key committed at `Vecto.Cli/sixlabors.lic`; the weekly CI audit catches future advisories.
 - The **v0.4.1** portable ZIP on GitHub Releases is broken: a case-insensitive filename collision shipped the CLI (`vecto.exe`) in place of the app. Fixed in **v0.4.2** (CLI now lives in `cli\`). The v0.4.1 release asset itself is unchanged.
-- Engine limits (ROADMAP): junctions where 3+ regions meet still pin to the pixel lattice; chamfered-AA corners can escape k=3 corner detection.
+- Engine limits (ROADMAP): junctions where 3+ regions meet still pin to the pixel lattice.
 - **CAD line/hatch gap**: hatch grids and dense connected scans still trace as filled
-  regions (14/27 two-anchor on the clean600 gate is the current bar to beat). The response
-  is the VEC-143 hatch-recovery pass (active worker task, pending), keeping the exact
-  primitives and text/solid protection of the gate — the main remaining quality gap of the
-  CAD arc.
+  regions (15/27 two-anchor on the clean600 gate is the current bar to beat), the main
+  remaining quality gap of the CAD arc.
 - **Bench/validation trap**: `SvgReader` skips `fill="none"` stroked paths, so round trips
   through it are unreliable for stroke fidelity — use `Rasterizer.Render` directly or a
   faithful independent SVG renderer (details in ALGORITHM_INDEX.md).
 
 ## App-owned 24-hour trial enforcement (backlog need, owner-reported 2026-10-19)
+*(The owner has since set the intended period to 15 days; the need to enforce it in the app stands.)*
 The owner reports that the Store-configured one-day trial still allows use after 24 hours.
 This is an owner observation, not an independently diagnosed Store-platform defect. The app
 must enforce the intended trial period itself: check expiry at launch, during a session that
@@ -99,5 +102,5 @@ current Store policy/price/status is asserted beyond the owner report.
 - The site's free-vs-paid presentation is gated by `const storeLive` in `site/src/pages/index.astro` — currently `true` (Store-first). Set `false` to revert to the free-download-first layout.
 
 ## Release mechanics (see also GOTCHAS.md + CHANGELOG.md)
-- Version lives in `Directory.Build.props` — bump it there; `build.ps1` reads it. Run `build.ps1` from **Windows PowerShell, not WSL**. Cross-platform CLI: `dotnet publish Vecto.Cli -r <rid>` separately.
+- Version lives in `Directory.Build.props` — bump it there; `build.ps1` reads it. Bump `engine/Cargo.toml` (and `Cargo.lock`) to match. Run `build.ps1` from **Windows PowerShell, not WSL**. The command line for Linux and macOS needs the engine library built on that system, or passed with `-p:EnginePath=<file>`; a plain `dotnet publish Vecto.Cli -r <rid>` from Windows is no longer enough.
 - A "failed" Pages deploy is often a job **cancelled while queued** for a runner (empty step list) — just re-run: `gh workflow run deploy.yml --repo danielmevit/vecto --ref main`. Verify the live flip by page content, not HTTP status.

@@ -23,8 +23,8 @@ vecto samples out/                                # write test images
 |---|---|
 | `vecto trace <images...> [options]` | Vectorize images (also `vecto <image>`). Wildcards work. PDF input is rasterized in memory (PDFium) and traced page by page. |
 | `vecto samples [dir]` | Write procedural test images. |
-| `vecto render <svg> [-o png] [--scale s]` | Rasterize an SVG made of M/L/H/V/C/Z paths. |
-| `vecto bench <svg...> [--scale s] [--out-dir d] [trace options]` | Ground-truth round trip: rasterize the original vector, trace it and compare the result. |
+| `vecto render <svg> [-o png] [--scale s]` | Rasterize an SVG made of M/L/H/V/C/Z paths. Refuses to write over its input. |
+| `vecto bench <svg...> [--scale s] [--out-dir d] [trace options]` | Ground-truth round trip: rasterize the original vector, trace it and compare the result. Writes next to each input or into `--out-dir`, never over an input. |
 | `vecto --version` | Print the version. |
 
 ## Trace options
@@ -34,9 +34,10 @@ vecto samples out/                                # write test images
 | `-o, --out <file>` | Output path, single input only: `.pdf` writes a vector PDF, `.dxf` an ASCII DXF R12 (CAD linework), anything else SVG (default: the input name with `.svg`) |
 | `--out-dir <dir>` | Output folder for batches (default: next to each input) |
 | `--colors <n\|auto>` | Fixed palette size, or automatic (default `auto`) |
-| `--max-colors <n>` | Cap for the automatic palette (default 16) |
+| `--max-colors <n>` | Cap for the automatic palette (default 32) |
 | `--detail <level>` | `low`, `medium` or `high` (default `medium`) |
 | `--style <style>` | `auto`, `crisp`, `blended`, `photo` or `lineart` (default `auto`) |
+| `--flat` | Flat colors only: smooth fades become bands instead of gradients. A fixed `--colors` number does the same |
 | `--polygons` | Skip curve fitting and write simplified polygons |
 | `--epsilon <px>` | Polygon simplification tolerance (0 = exact pixel lattice) |
 | `--seed <n>` | Random seed for palette clustering (default 1) |

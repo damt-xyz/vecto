@@ -333,7 +333,8 @@ public static class TraceOutputPlan
                     Add($"-o and --seg-png both name {Quote(plan[i].Path)}", "give them different file names");
                 else
                     Add($"{plan[i].Writer} and {plan[j].Writer} would both write {Quote(plan[i].Path)}",
-                        "rename one input or run them separately");
+                        plan[i].Writer == "--seg-png" || plan[j].Writer == "--seg-png"
+                            ? "choose another --seg-png file name" : "rename one input or run them separately");
             }
         }
 

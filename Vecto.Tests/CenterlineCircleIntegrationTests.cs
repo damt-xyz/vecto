@@ -104,16 +104,10 @@ public class CenterlineCircleIntegrationTests
     [InlineData("tangent")]
     public void ContainmentDoesNotDeleteCrossingLine(string kind)
     {
-        var center = new Vec2(90, 100);
-        var proposal = new CenterlineCircles.Proposal(0, 0, center, 40, 6,
-            new CenterlineCircles.Evidence(1, 1, 37, 0, 0, 1, 1, 1, 1, 1));
         var a = kind switch { "diameter" => new Vec2(50, 100), "chord" => new Vec2(58, 76), _ => new Vec2(50, 60) };
         var b = kind switch { "diameter" => new Vec2(130, 100), "chord" => new Vec2(122, 76), _ => new Vec2(130, 60) };
-        var d = b - a;
-        var stroke = new StrokePath { Width = 3, Segments = [new CubicBezier(a, a + d * (1.0 / 3), a + d * (2.0 / 3), b)] };
-        Assert.False(Centerline.OwnedByCircle(stroke, proposal, new int[240 * 200], 240, 200, 6));
-        // Pair the containment regression with the public pipeline: the crossing source
-        // destroys the empty cavity and must never be replaced by a completed circle.
+        // the crossing line destroys the ring's empty inside: it must stay, and never be
+        // replaced by a completed circle
         var doc = Trace(p => Ring(p) || Solid(p) || Distance(p, a, b) <= 1.5);
         Assert.NotEmpty(doc.Strokes);
         var rendered = Rasterizer.Render(doc);

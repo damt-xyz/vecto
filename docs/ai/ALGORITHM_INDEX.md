@@ -1,35 +1,44 @@
-# Algorithm index — Vecto.Core pipeline
+# Algorithm index — the tracing engine (`engine/`)
 
-Orchestrator: `Tracer.Trace` (Vecto.Core/Tracer.cs). Stages run in order; every stage is
-deterministic for a given input + options + seed. All tuning constants are resolved in one
-place: `Tracer.Resolve` → `EffectiveParams` (dumped by `vecto trace --stats`).
+The engine is a Rust library without dependencies. Orchestrator: `trace` in `engine/src/tracer.rs`; the app and the
+command line reach it through `Tracer.Trace` (`Vecto.Core/Tracer.cs`) → `NativeEngine.cs` → `engine/src/ffi.rs`.
+Stages run in order; every stage is deterministic for a given input + options + seed, whatever the number of
+threads. Tuning constants that depend on the options are resolved in one place, `resolve` → `Params` (dumped by
+`vecto trace --stats`); the rest are `const`s at the top of each file, with the reason next to them.
+
+File names below are relative to `engine/src/`. Stage 12b-12c and the preview renderer are still C#.
 
 | # | Stage | Algorithm | Key params | Anchor (file · symbol) |
 |---|-------|-----------|------------|------------------------|
-| 1 | Style resolve | unique-color census → Crisp/Blended heuristic | ≤64 unique → Crisp | Tracer.cs · `Tracer.Resolve` |
-| 2 | Prefilter (Photo only) | 3×3 per-channel median | — | Preprocess.cs · `Preprocess.Median3x3` |
-| 2b | Scan binarize (LineArt only) | luminance → Sauvola via integral images → ink/paper raster → 8→4 diagonal bridging (LineArt style only; Auto never selects it) | window 31, k 0.42, R 128; threshold floor 31 after alpha-to-paper normalization guarantees opaque luminance ≤30 is ink; no guarantee for noisy black >30 or arbitrary gray fills; very dark backgrounds may change | ScanPreprocess.cs · `ScanPreprocess.ToInkPaper` / `InkMask` / `BridgeDiagonalContacts` |
-| 3 | Palette | exact unique colors, or weighted k-means++ in Oklab over a color histogram; Auto mode merges clusters agglomeratively | `KMeansK` (≤64), `MergeThreshold` 0.055 (0.03 photo), edge-excluded sampling (Δchannel > 24) | PaletteBuilder.cs · `PaletteBuilder.Build` |
-| 4 | Labeling | nearest palette color in Oklab; alpha < 128 → transparent (-1) | `Segmenter.OpaqueThreshold` | Segmentation.cs · `Segmenter.Label` |
-| 5 | Absorption | regions < MinRegionArea relabeled to longest-border neighbor (iterated ≤10 passes); eats AA fringes and dust | `MinRegionArea` per Detail/Style (2–24 px) | Segmentation.cs · `Segmenter.AbsorbSmallRegions` |
-| 5b | Centerline extraction (LineArt only) | ink-mask 4-connected components → exact squared EDT → medial ridge → skeleton cleanup → junction-split chains (ridge bridge reconnects staircase breaks) → spur pruning → per-chain width (2·DT−1, even-width twin correction); whole components require thin AND long AND not a text-row glyph; before either admission, repeated similar-size row components are protected using the existing global glyph scale plus a compact (aspect ≤ 4) component-ridge-median glyph scale, so hairlines cannot make larger glyph rows bypass protection; new local candidates additionally use component-centre row directions at arbitrary angles (four similar-size peers within 4 × component maximum dimension, transverse error ≤ 0.25 × smaller component maximum dimension); own ridge-median/EDT-maximum scale with intrinsic principal-axis compactness ≤ 4 excludes diagonal hatches, and a 64-neighbour hypothesis cap conservatively preserves fill in crowded contexts. Uniform thin circular annuli (box aspect ≤ 1.1, radial thickness ≤ 0.25 × mean radius) retain CAD admission; round O/C-like letters remain ambiguous. The annulus exception also bounds the added component-scale horizontal guard above the original global glyph scale, preserving CAD circle rows; the original global glyph rule remains intact. VEC107/109: new local admission of any compact component (intrinsic extent ≤ 20 × (own median ridge width + parity slack)) requires positive primitive evidence — currently only an isolated full rectangular frame (own-frame band coverage ≥ 95 % ink, every side ≥ 90 % inked) around exactly one counter with no similar-scale compact neighbour within 4 × its extent; all other compact marks (open E/F/H/L, numerals, B/8, rectangle rows) stay filled; thin annuli keep their own path. The neighbour scan runs only for that rare rectangle case and exits on the first hit. Mixed-width components beyond the global size gate may emit long locally thin runs with near-uniform 10th–90th percentile widths (0.6–1.4 × run median). Nonuniform rejected runs get one partition by width bands around their median, median-filtered with radius ceil(global median width), min 2 px; each part must independently pass the original support/length/uniformity checks. Source-supported complete circular cavities in explicitly non-text local-eligible mixed components emit one measured, closed four-quarter cubic stroke; original-ink coverage rejects gaps/occlusion, and only fragments whose entire painted band is contained by the accepted ring are removed. Whole-component rings retain their existing path. DXF recovers analytic bulges and measured width; SVG retains the cubic approximation. Local source ink is released only within the final emitted round stroke band (width/2 + 0.5 px), after fitting, welding, angle and junction movement; solid/uncovered ink stays filled | `ThinFactor` 2.0, `ThinSlack` 0.75, `LongFactor` 8.0, `TextMaxFactor` 20.0, `TextPeerMin` 4, `BridgeDist` 4.5 px, `BridgeMaxAngleDeg` 45°, `LocalUniformLow/High` 0.6/1.4 | Centerline.cs + CenterlineLocal.cs · `Centerline.Extract` / `EdtSq` / `Ridge` / `Cleanup` / `BuildStroke` |
-| 5c | CAD regularization (LineArt only) | corner-split runs: total-least-squares straight-line hypothesis at a width-derived tolerance (45°-multiple snap) → else the fitter's arc/Bezier path (Kåsa arcs; clean supported rings can come out canonical/exact); junction weld merges collinear pieces a crossing split; endpoints snap to true line-line intersections; mixed-component exact fitted straight segments at least 8 × their width become individual editable paths before angle rationalization, using nearest ridge samples along each primitive interior (exclude 2 × chain width at either end; search radius ceil(line tolerance + 1 px), require ≥ 8 × chain width samples and the same 0.6–1.4 uniformity check) for its own weight (closed rings/curved portions stay coherent; straight remnants shorter than 2 × width retain fill instead of becoming cap/spur objects); angle rationalization: wrap-aware near-parallel clustering → 15°-grid snap → whole-degree rest | `FitWidthFactor` 0.5 (clamp 0.25–1.5 px), `CadAngleSnapDeg` 1.5°, `JunctionMergeGap` 4.5 px, `AngleClusterTolDeg` 1.0°, `AngleGridStepDeg` 15°, `AngleGridSnapDeg` 1.5° | Centerline.cs · `FitCadPrimitives` / `StraightRunLine` / `MergeCollinearAcrossJunctions` / `SnapEndsToIntersections` / `RationalizeLineAngles` |
-| 6 | Components | 4-connected flood fill (4-conn is required for a planar crack graph) | — | Segmentation.cs · `Segmenter.ConnectedComponents` |
-| 7 | Boundary graph | crack-following on the pixel-corner lattice; maximal chains between junctions traced once, shared by both regions; left-turn preference pinches checkerboard points instead of crossing | `TurnOrder` | BoundaryGraph.cs · `BoundaryTracer.Run` / `.Walk` / `.Assemble` |
-| 8 | Corners | turn angle over k-vertex support on the raw staircase, greedy non-max suppression; then **validation**: re-measured on refined sub-pixel geometry (≥55° survives), demotions reprocess the chain — kills quantization-spike corners on small circles | k=3, threshold 68° (must exceed 63.4° — see comment at `Tracer.Resolve`) | ChainGeometry.cs · `ChainGeometry.DetectCorners` / `TurnAngleAt`; Tracer.cs · chain loop |
-| 9 | Smoothing | clamped Laplacian (Jacobi), corners + junctions pinned to lattice, λ damped within 2 vertices of pins (protects thin-tip flanks) | 8 iters, λ 0.55, clamp 0.6 px | ChainGeometry.cs · `ChainGeometry.SmoothInPlace` |
-| 9b | Sub-pixel refine | slide each point along its normal to the 50% coverage crossing of the two region colors (bilinear-sampled from the source) — recovers the edge position that anti-aliasing encodes; alpha channel used against transparent sides | `SubpixelMaxShift` 0.75 px (0.35 crisp) | ChainGeometry.cs · `ChainGeometry.SubpixelRefine` |
-| 9c | Jitter pass | 3 more clamped-Laplacian iterations relative to the *refined* positions — per-point estimates jitter; this trades <0.25 px for ~20% fewer nodes | λ 0.5, clamp 0.25 px | Tracer.cs · call site in `Tracer.Trace` |
-| 9d | Corner relocation | each validated corner moves from its lattice pin to the intersection of least-squares flank lines fitted to the refined geometry (full run when straight ≤0.4 px — both corners of a shared side then use the *identical* line; else the 4 nearest); flank directions within 1° of a 45° multiple snap exactly, so axis/diagonal sides come out mathematically straight; the AA-contaminated shoulder vertices are projected onto the flank lines. Junctions stay pinned (multi-chain solve — ROADMAP) | `CornerRelocateMaxShift` 1.0 px, `AngleSnapDeg` 1.0° | ChainGeometry.cs · `ChainGeometry.RelocateCorners` |
-| 10 | Curve fitting | simplest-model-first per range: straight chord (`TryLine`) → circle arc on long spans (`TryArc`, Kåsa fit, ≤90° pieces that preserve the shared endpoints exactly — clean supported rings come out canonical circles, while noisy rims whose endpoint radii differ stay near-circular generic cubic pieces) → greedy straight-run prefix/suffix extraction (`LongestLinePrefix/Suffix`, 0.35× tol, min 16 pts) → Schneider least-squares cubic (Graphics Gems 1990) → arc fallback → recursive split; finally collinear line merge (`MergeCollinearLines`) heals seam/split-divided sides | `FitToleranceSq` 0.09/0.25/1.0 px² by Detail | BezierFitter.cs · `BezierFitter.FitCubic` / `FitChain` |
-| 10b | Polygon mode | Douglas–Peucker per chain (debug/tests; ε=0 → exact lattice) | `PolygonEpsilon` | ChainGeometry.cs · `ChainGeometry.SimplifyDp` |
-| 11 | Assembly | region loops concatenate shared chain curves (reversed for the right-hand region — identical geometry both sides) | — | Tracer.cs · `Tracer.BuildLoop` |
-| 12 | Emit (SVG) | VM-style SVG: one path per region, holes as subpaths, plus one `fill="none"` stroked path per centerline stroke (round caps/joins, stroke-width = measured weight); 2-decimal invariant coords, near-straight cubics → `L` | `CubicBezier.IsLine` tol 0.02 | SvgWriter.cs · `SvgWriter.Write` / `AppendStroke` |
-| 12b | Emit (PDF) | hand-written, zero-dependency: true vector path operators (not a raster inside a PDF), holes as subpaths, stroked centerlines with round caps/joins, 1 px = 1 pt, byte-deterministic output | — | PdfWriter.cs · `PdfWriter.Write` / `AppendStroke` |
-| 12c | Emit (DXF, ASCII R12) | hand-written R12 (`$ACADVER` AC1009): contours as POLYLINE/VERTEX with bulges, stroke weight as polyline global width, exact zero-width full circles as CIRCLE entities, one LAYER per palette colour (nearest ACI), 1 image pixel per drawing unit, lower-left origin (Y flipped); never SPLINE; filled regions and text become unfilled closed contours | `ApproxTolerance` 0.1 px (bounded subdivision, explicit failure if unmeetable) | DxfWriter.cs · `DxfWriter.Write` / `WriteContour` / `TryConstruction` |
+| 1 | Style resolve | unique-colour census; few colours → Crisp, unless the edges are soft: at least 3 shades that lie exactly on the line between the two colours on either side mean anti-aliasing → Blended. Forced Crisp with soft edges leaves edge pixels out of the sampling | `FEW_COLORS` 64, `OFF_LINE` 1.5 levels, `MIN_SHADES` 3 | tracer.rs · `resolve` / `has_soft_edges` |
+| 2 | Prefilter (Photo only) | 3×3 per-channel median | — | preprocess.rs · `median3x3` |
+| 2b | Scan binarize (LineArt only) | luminance → Sauvola via integral images → ink/paper raster → 8→4 diagonal bridging (LineArt style only; Auto never selects it) | window 31, k 0.42, R 128; threshold floor 31 after alpha-to-paper normalization guarantees opaque luminance ≤30 is ink; no guarantee for noisy black >30 or arbitrary gray fills; very dark backgrounds may change | scan.rs · `to_ink_paper` / `ink_mask` / `bridge_diagonal_contacts` |
+| 2c | Gradients (Blended/Crisp, automatic palette) | cell means → smooth areas (small second differences) → best shape per area: linear by direction search, or radial/elliptical by centre search + coordinate descent, scored by a trimmed colour profile → fewest stops by least squares → pixel ownership (smooth cells, edge-bounded pieces, creep under shadows and ringing) → **flattening**: the fade is subtracted and one stand-in colour put in its place, also under the anti-aliased rim of shapes. Stages 3-10 trace that flat picture; stage 11 paints the gradient on. Fades of a mostly textured picture are dropped again | `MAX_MEDIAN_ERROR` 1.8, `MAX_TAIL_ERROR` 5.5 levels, `MIN_CHANGE` 0.055, `MAX_STOPS` 8, `MAX_PLATEAU` 0.55 | fades.rs · `find` / `flatten`; gradient.rs |
+| 3 | Palette | (a) at most 16 exact colours in a hard-edged picture: taken as they are. Otherwise (b) **solid colours**: tight groups of exact colours that fill level areas and stand out from the shades around them, or are one pure exact colour; each keeps its own entry and is drawn exactly like that. (c) What no solid colour explains is grouped with weighted k-means++ in Oklab; in automatic mode close groups merge, and a group joins a solid colour only from nearer by, because a solid colour does not move. Colours that stand in for a gradient get no second entry. (d) **Thin lines**: every pixel of a line up to about 3 px wide lies at an edge, so its colour is missing from the flat samples; edge pixels that are the crest of something thin, not a step from one side to the other, are looked at separately, and a colour found there that no known colour or mixture of two explains gets an entry (the strongest tenth of the pixels stands for it). Known limit: 1 px lines at 45° still disappear | `max_colors` (default 32, ≤64), `SOLID_SHARE` 0.2 % of the flat pixels, `SOLID_RADIUS` 0.012, `SOLID_PEAK` 1.5, `SOLID_APART` 0.025 and 6 levels, `SOLID_PICTURE` 0.4, `PURE_SHARE` 0.6, `LEVEL_DELTA` 3, `MAX_GROUPS` 16, `merge_threshold` 0.055 (0.03 photo), `TO_SOLID` 0.65 (0.8 noisy, 1.0 when edges are sampled), edge = Δchannel > 24, `THIN_DIST` 0.12, `THIN_MIXTURE` 0.05, at least 12 px and one per 20,000 | palette.rs · `build` / `solid_colors` / `kmeans` / `merge_close` / `add_thin_colors` |
+| 4 | Labeling | nearest palette colour in Oklab; alpha < 128 → transparent (-1) | `OPAQUE` | segmentation.rs · `label` |
+| 4b | Close colours | where two palette colours are near each other, a pixel that is not clearly one of them takes the colour nearest to the mean of the pixels of those colours around it, so noise does not flicker between two dark greys | `CLOSE` 0.06, `CERTAIN` 0.005, 5×5 window | segmentation.rs · `settle_close` |
+| 4c | Fringe relabel (not exact, not textured) | a pixel whose colour is a blend of two neighbouring palette colours goes to one of them, by the side of the sRGB midpoint; solid regions with a handful of candidates, and colours that would be washed out, keep theirs; kept again where a low-contrast ramp is a line of its own | `FRINGE_MAX_RESIDUAL` 0.08, `RAMP_STEP` 0.1 | segmentation.rs · `relabel_fringe`; tracer.rs · `keep_ramp_lines` |
+| 5 | Absorption | regions smaller than `min_region_area` join a neighbour; the longest shared border wins, weighted by how alike the colours are (border only in textured pictures). Regions are found once as runs; the rounds (≤10) work on the network of touching regions, not on pixels. Then the display colours are computed, near-identical ones united (never two solid ones), and on confirmed JPEG noise a second, larger clean-up follows | `min_region_area` per detail/style (2–24 px, 14 when noisy), `LIKENESS` 0.03, `DISPLAY_MERGE_THRESHOLD` 0.05, `NOISY_SHARE` 0.03, `TEXTURED_SHARE` 0.4 | regions.rs · `absorb_small`; tracer.rs · `compact_palette` / `merge_similar_displays`; noise.rs |
+| 5a | Small text (Blended, curve mode, not textured) | marks = 8-connected pixels that are outside every region ≥ 400 px or off their region's colour, split where only weak ringing pixels join them → rows of ≥ 3 letter-sized marks (or 2 close ones, or one joined run) on a single background, where shades up to `SAME_BACK` apart count as one background; solid blocks (8×8 px of ink) and marks with several colours are left alone → ink colour per word (mean of the 8 % of pixels farthest from the background; reuses a palette colour on the same line) → ink coverage per pixel, Catmull-Rom ×4, cut at 45 % → stages 6-11 on that patch's own lattice. The marks are erased from the label map before stage 6, so the rest traces as if the text were absent; the letter outlines become holes of the enclosing region and share their curves with it | `SCALE` 4, `MAX_LETTER_HEIGHT` 28 px, `MARK_DIST` 0.07, `MARK_PEAK` 0.13, `SAME_BACK` 0.06, `HALO` 2 px, `EDGE_COVERAGE` 0.45, `BLOCK_SIZE` 8, `FIT_TOLERANCE_SHARE` 0.36 | smalltext.rs · `extract` / `find_rows` / `build`; tracer.rs · `trace_text` / `set_text` |
+| 5b | Centerline extraction (LineArt only) | ink-mask 4-connected components → exact squared EDT → medial ridge → skeleton cleanup → junction-split chains (ridge bridge reconnects staircase breaks) → spur pruning → per-chain width (2·DT−1, even-width twin correction); whole components require thin AND long AND not a text-row glyph; before either admission, repeated similar-size row components are protected using the existing global glyph scale plus a compact (aspect ≤ 4) component-ridge-median glyph scale, so hairlines cannot make larger glyph rows bypass protection; new local candidates additionally use component-centre row directions at arbitrary angles (four similar-size peers within 4 × component maximum dimension, transverse error ≤ 0.25 × smaller component maximum dimension); own ridge-median/EDT-maximum scale with intrinsic principal-axis compactness ≤ 4 excludes diagonal hatches, and a 64-neighbour hypothesis cap conservatively preserves fill in crowded contexts. Uniform thin circular annuli (box aspect ≤ 1.1, radial thickness ≤ 0.25 × mean radius) retain CAD admission; round O/C-like letters remain ambiguous. The annulus exception also bounds the added component-scale horizontal guard above the original global glyph scale, preserving CAD circle rows; the original global glyph rule remains intact. VEC107/109: new local admission of any compact component (intrinsic extent ≤ 20 × (own median ridge width + parity slack)) requires positive primitive evidence — currently only an isolated full rectangular frame (own-frame band coverage ≥ 95 % ink, every side ≥ 90 % inked) around exactly one counter with no similar-scale compact neighbour within 4 × its extent; all other compact marks (open E/F/H/L, numerals, B/8, rectangle rows) stay filled; thin annuli keep their own path. The neighbour scan runs only for that rare rectangle case and exits on the first hit. Mixed-width components beyond the global size gate may emit long locally thin runs with near-uniform 10th–90th percentile widths (0.6–1.4 × run median). Nonuniform rejected runs get one partition by width bands around their median, median-filtered with radius ceil(global median width), min 2 px; each part must independently pass the original support/length/uniformity checks. Source-supported complete circular cavities in explicitly non-text local-eligible mixed components emit one measured, closed four-quarter cubic stroke; original-ink coverage rejects gaps/occlusion, and only fragments whose entire painted band is contained by the accepted ring are removed. Whole-component rings retain their existing path. DXF recovers analytic bulges and measured width; SVG retains the cubic approximation. Local source ink is released only within the final emitted round stroke band (width/2 + 0.5 px), after fitting, welding, angle and junction movement; solid/uncovered ink stays filled | `THIN_FACTOR` 2.0, `THIN_SLACK` 0.75, `LONG_FACTOR` 8.0, `TEXT_MAX_FACTOR` 20.0, `TEXT_PEER_MIN` 4, `BRIDGE_DIST` 4.5 px, `BRIDGE_MAX_ANGLE_DEG` 45°, `UNIFORM_LOW/HIGH` 0.6/1.4 | centerline/mod.rs · `extract` / `build_stroke`; centerline/skeleton.rs · `distance_sq` / `ridge` / `cleanup`; centerline/walk.rs · `Walker`; centerline/text.rs; centerline/circles.rs; centerline/local.rs |
+| 5c | CAD regularization (LineArt only) | corner-split runs: total-least-squares straight-line hypothesis at a width-derived tolerance (45°-multiple snap) → else the fitter's arc/Bezier path (Kåsa arcs; clean supported rings can come out canonical/exact); junction weld merges collinear pieces a crossing split; endpoints snap to true line-line intersections; mixed-component exact fitted straight segments at least 8 × their width become individual editable paths before angle rationalization, using nearest ridge samples along each primitive interior (exclude 2 × chain width at either end; search radius ceil(line tolerance + 1 px), require ≥ 8 × chain width samples and the same 0.6–1.4 uniformity check) for its own weight (closed rings/curved portions stay coherent; straight remnants shorter than 2 × width retain fill instead of becoming cap/spur objects); angle rationalization: wrap-aware near-parallel clustering → 15°-grid snap → whole-degree rest | `FIT_WIDTH_FACTOR` 0.5 (clamp 0.25–1.5 px), `ANGLE_SNAP_DEG` 1.5°, `MERGE_GAP` 4.5 px, `CLUSTER_TOL_DEG` 1.0°, `GRID_STEP_DEG` 15°, `GRID_SNAP_DEG` 1.5° | centerline/mod.rs · `fit_primitives` / `straight_line`; centerline/junctions.rs · `weld_collinear` / `snap_ends` / `rationalize_angles`; centerline/local.rs · `separate_primitives` |
+| 6 | Components | 4-connected regions, built from horizontal runs and numbered by their first pixel (4-conn is required for a planar crack graph) | — | regions.rs · `components` |
+| 7 | Boundary graph | crack-following on the pixel-corner lattice; maximal chains between junctions traced once, shared by both regions; left-turn preference pinches checkerboard points instead of crossing | `TURN_ORDER` | boundary.rs · `trace` / `walk` / `assemble` |
+| 8 | Corners | optimal polygon of the lattice chain (Potrace-style: fewest straight runs inside a ½-px band), then a turn test per polygon vertex on its own two edges; then **validation** on the refined sub-pixel geometry: the turn must hold, the picture must fill the corner, and an acute tip must fit a sharp wedge better than a round one. Demotions reprocess the chain | 45° on the lattice, 55° to stay | corner.rs · `optimal_polygon` / `corners` / `validate` / `round_tip`; tracer.rs · `fit` |
+| 9 | Smoothing | clamped Laplacian (Jacobi), corners + junctions pinned to lattice, λ damped within 2 vertices of pins (protects thin-tip flanks) | 8 iters, λ 0.55, clamp 0.6 px; 32 iters, 1.5 px on JPEG noise | chain.rs · `smooth` |
+| 9b | Sub-pixel refine | slide each point along its normal to the 50% coverage crossing of the two region colors (bilinear-sampled from the source) — recovers the edge position that anti-aliasing encodes; alpha channel used against transparent sides | `subpixel_max_shift` 0.75 px (0.35 crisp and line art) | chain.rs · `subpixel_refine` |
+| 9c | Jitter pass | 3 more clamped-Laplacian iterations relative to the *refined* positions — per-point estimates jitter; this trades <0.25 px for ~20% fewer nodes | λ 0.5, clamp 0.25 px | tracer.rs · `fit` |
+| 9d | Straight runs (JPEG noise only) | a run between two pins that is straight within the ringing is projected onto one least-squares line | `STRAIGHT_RUN_MAX_DEV` 1.0 px, `STRAIGHT_RUN_MAX_SAG` 0.25 px | chain.rs · `straighten_runs` |
+| 9e | Corner relocation | each validated corner moves from its lattice pin to the intersection of least-squares flank lines fitted to the refined geometry (full run when straight ≤0.4 px — both corners of a shared side then use the *identical* line; else the 4 nearest); flank directions within 1° of a 45° multiple snap exactly, so axis/diagonal sides come out mathematically straight; the AA-contaminated shoulder vertices are projected onto the flank lines; the short end of a thin bar runs square to its long side. Junctions stay pinned (multi-chain solve — ROADMAP) | `corner_relocate_max_shift` 1.5 px, `angle_snap_deg` 1.0°, `SHORT_RUN` 6 | chain.rs · `relocate_corners` |
+| 10 | Curve fitting | simplest-model-first per range: straight chord (`line_fits`) → circle arc on long spans (`try_arc`, Kåsa fit, ≤90° pieces that preserve the shared endpoints exactly — clean supported rings come out canonical circles, while noisy rims whose endpoint radii differ stay near-circular generic cubic pieces) → greedy straight-run prefix/suffix extraction (`longest_line_prefix/suffix`, 0.35× tol, min 16 pts) → Schneider least-squares cubic (Graphics Gems 1990) → arc fallback → recursive split; finally collinear line merge (`merge_collinear`) heals seam/split-divided sides | `fit_tolerance_sq` 0.09/0.25/1.0 px² by detail | bezier.rs · `fit_cubic` / `fit_chain` |
+| 10b | Polygon mode | Douglas–Peucker per chain (debug/tests; ε=0 → exact lattice) | `polygon_epsilon` | chain.rs · `simplify` |
+| 11 | Assembly | region loops concatenate shared chain curves (reversed for the right-hand region — identical geometry both sides) | — | tracer.rs · `build_loop` |
+| 12 | Emit (SVG) | VM-style SVG: one path per region, holes as subpaths, plus one `fill="none"` stroked path per centerline stroke (round caps/joins, stroke-width = measured weight); 2-decimal invariant coords, near-straight cubics → `L`. The app and the command line use the C# writer; the engine carries the same writer for its own tests and other hosts, byte for byte | line tolerance 0.02 px | SvgWriter.cs · `SvgWriter.Write` / `AppendStroke`; svg.rs · `write`; number.rs |
+| 12b | Emit (PDF, C#) | hand-written, zero-dependency: true vector path operators (not a raster inside a PDF), holes as subpaths, stroked centerlines with round caps/joins, 1 px = 1 pt, byte-deterministic output | — | PdfWriter.cs · `PdfWriter.Write` / `AppendStroke` |
+| 12c | Emit (DXF, ASCII R12, C#) | hand-written R12 (`$ACADVER` AC1009): contours as POLYLINE/VERTEX with bulges, stroke weight as polyline global width, exact zero-width full circles as CIRCLE entities, one LAYER per palette colour (nearest ACI), 1 image pixel per drawing unit, lower-left origin (Y flipped); never SPLINE; filled regions and text become unfilled closed contours | `ApproxTolerance` 0.1 px (bounded subdivision, explicit failure if unmeetable) | DxfWriter.cs · `DxfWriter.Write` / `WriteContour` / `TryConstruction` |
 
 Huge-sheet scaling (VEC-53): the 5c weld and snap passes find candidates through spatial
-hashes — an endpoint grid with `JunctionMergeGap` cells for the weld, an 8-px
+hashes — an endpoint grid with `MERGE_GAP` cells for the weld, an 8-px
 segment-crossing grid for the snap — instead of O(n²) scans. On the 14,444×9,632 bridge
 sheet this went from >20 min to 34.5 s with equivalent output (VEC-53 measurement, dated
 2026-10-19 — a historical figure, not a guaranteed current runtime).
@@ -55,9 +64,17 @@ perspective ellipse is not forced to a circle, and no real rim is claimed to be 
 without support.
 
 ## Color space
-sRGB → Oklab (Ottosson), LUT-accelerated: OklabColor.cs · `Oklab.FromRgb`. Distances in
-Oklab; display colors stay sRGB — palette entries average only flat (non-edge) pixels so AA
-fringes can't tint fills (Tracer.cs · `Tracer.CompactPalette`).
+sRGB → Oklab (Ottosson), LUT-accelerated: color.rs · `Lab::from_rgb`. Distances in Oklab;
+display colors stay sRGB. A solid colour is drawn as the mean of its own tight core; every
+other palette entry averages only flat (non-edge) pixels, so AA fringes can't tint fills
+(tracer.rs · `compact_palette`). `Vecto.Core/OklabColor.cs` keeps a C# copy for the ΔE figures
+of `vecto bench`.
+
+## Speed
+Whole traces on a 16-core PC, engine only (2026-12-28): 512×512 icon 0.06 s, 1600×900 banner
+about 0.4 s, 12 megapixels 1.7 s. The C# engine it replaced took 0.37, 1.2 and 7.7 s. `--stats`
+prints the time per stage group. Rows are handed out to threads by `par.rs`; sums of floats
+are formed in blocks of a fixed size, so the result never depends on the machine.
 
 ## Evaluation harness (ground-truth round trip)
 `Rasterizer` (Core) renders any `VectorDocument` to pixels (nonzero scanline, supersampled);
@@ -76,6 +93,9 @@ stored showcase PNG, a CLI re-render, or a `vecto bench` round trip that goes th
 faithful independent SVG renderer.
 
 ## Invariants the tests enforce (Vecto.Tests/TracerTests.cs)
+The .NET tests drive the engine through `Tracer.Trace`, the same door the app uses. Tests of single stages
+(circles, junctions, scan clean-up, regions, colours, maths, odd pictures, cancelling) are Rust tests in
+`engine/src/tests.rs` and `engine/src/centerline/tests.rs`.
 - Planar partition: Σ region areas == opaque pixel count (exact in polygon mode,
   ≤0.5% in curve mode; boundary shifts cancel between neighbors).
 - Corners of axis-aligned rectangles stay exact lattice points in both modes.
@@ -84,31 +104,31 @@ faithful independent SVG renderer.
 - An anti-aliased axis-aligned box with sub-pixel borders traces to exactly 4 lines that
   are *exactly* horizontal/vertical (1e-6) at the encoded sub-pixel positions (±0.2 px).
 
-VEC143 fragmented hatch members (`Centerline.ProposeHatchMembers`, LineArt local path only): a
+VEC143 fragmented hatch members (`centerline/hatch.rs` · `propose`, LineArt local path only): a
 one-pixel source width step leaves no ridge local maximum, so a drawn line can trace as crumb,
 main chain and crumb, and the main chain alone can miss the unchanged length gate
-(`LongFactor` × global median). A chain at least `LongFactor` × its own width, straight within
-1.5 px and uniform (`LocalUniformLow/High`) walks source cross-sections along its axis; the walk
+(`LONG_FACTOR` × global median). A chain at least `LONG_FACTOR` × its own width, straight within
+1.5 px and uniform (`UNIFORM_LOW/HIGH`) walks source cross-sections along its axis; the walk
 ends at paper, a solid, a wall or a crossing because the section leaves the uniform band. The
-measured span must itself pass the length gate and reach `HatchMinAspect` (12) own widths. It is
-then recovered only inside a regular parallel family: same direction (`HatchAngleTolDeg` 1°),
-width within 0.75–1.33×, span within `HatchSpanTol` (30 %), overlapping at least half, adjacent
-gaps within `HatchPitchTol` (12 %) of the nearest gap, pitch at least 2.5 widths, at least
-`TextPeerMin` (4) members of which at least two passed admission independently. More than
-`HatchMaxMembers` (256) straight candidates in a component keeps every fill. Ends grow into the
+measured span must itself pass the length gate and reach `MIN_ASPECT` (12) own widths. It is
+then recovered only inside a regular parallel family: same direction (`ANGLE_TOL_DEG` 1°),
+width within 0.75–1.33×, span within `SPAN_TOL` (30 %), overlapping at least half, adjacent
+gaps within `PITCH_TOL` (12 %) of the nearest gap, pitch at least 2.5 widths, at least
+`TEXT_PEER_MIN` (4) members of which at least two passed admission independently. More than
+`MAX_MEMBERS` (256) straight candidates in a component keeps every fill. Ends grow into the
 component's own ink (same limit as chain tips); a line already emitted is never redrawn; the
 existing angle, junction and ink-release passes then run unchanged.
 VEC146: family overlap and deduplication align the peer signed walk interval to the seed
 direction: a negative direction dot product maps `[Lo,Hi]` to `[-Hi,-Lo]`, including the
 near-vertical PCA seam. Source walks, endpoints and family thresholds are unchanged.
 
-VEC147/149/151 junction-split chain weld (`Centerline.WeldJunctionSplitChains`, LineArt local
+VEC147/149/151 junction-split chain weld (`centerline/local.rs` · `weld_split_chains`, LineArt local
 path only, before arc recovery and admission): a stem terminating on a line raises the distance
 transform on the line's axis, so the ridge drops there and the line traces as facing fragments.
 Two facing chain ends weld when the gap is at most 2 × global median; both end pieces (2 × median
-pixels) are thin, long enough for a straightness test (`StraightRunMinPoints`) and pass the
-residual and bow gates; they are collinear within `JunctionMergeAngleDeg` and laterally within
-`LineTol`; a third open chain of at least half the admission length ends transversely within
+pixels) are thin, long enough for a straightness test (`STRAIGHT_MIN_POINTS`) and pass the
+residual and bow gates; they are collinear within `MERGE_ANGLE_DEG` and laterally within
+`line_tol`; a third open chain of at least half the admission length ends transversely within
 2 × median of the gap; and every half-step of the chord is this component's ink whose cross
 section stays uniform or, for at most 2 × line width, keeps the line's half band on one side.
 Far ends may not touch (no ring). The first weldable sorted end pair wins and the scan restarts,
@@ -120,7 +140,7 @@ Endpoint limit: a weld never moves the merged chain's outer ends. The frozen 600
 fitted ends are about 8 px inside the theoretical corner axes. The source corners are butt
 joints, so a round cap at those axes would paint paper; the grader and tolerances are unchanged.
 
-VEC114 local junction finishing (`CenterlineLocalJunctions.cs`): after legacy final
+VEC114 local junction finishing (`centerline/junctions.rs` · `repair`): after legacy final
 snapping, before local ink release, spatially indexed same-component painted
 line/circle bands may shorten finite local line endpoints to their centerline.
 Original component cross-sections and the complete removed centerline interval
@@ -134,9 +154,10 @@ branch sections may be omitted, but the attachment must contain continuous sourc
 ink. Tangent estimates require a coherent central population (interquartile spread
 ≤2 px along the circle). Only a verified tangent permits a width-long endpoint
 section contaminated by the attachment; interior gaps retain the strict section
-check. Output angles use DetMath. Final curved ownership releases only the painted
+check. Output angles use `math.rs`. Final curved ownership releases only the painted
 half-width, retaining boundary source ink as fill instead of using the straight
-line's extra 0.5 px release margin. Anchors: `RecoverLocalArcs`, `ReleaseLocalInk`.
+line's extra 0.5 px release margin. Anchors: `centerline/arcs.rs` · `recover`,
+`centerline/local.rs` · `release_ink`.
 
 VEC122 local curve ownership retains the half-pixel raster release margin in
 curve interiors and closed loops. Beyond an open curved endpoint's tangent
@@ -168,7 +189,7 @@ accepted fit), invented paper ≤1% of the added sweep's band samples, and newly
 explained far ink − 2 × invented ≥ 10 × width. Bridged intervals replace the thin
 section requirement with an inked centreline in sweep validation. Gaps, walls,
 transverse crossings, parallel sides, different radii and tangent stops keep
-fill. Anchors: `RecoverLocalArcs` · `Continue` / `Attempt` / `Walk` / `Painted`.
+fill. Anchors: `centerline/arcs.rs` · `go_on` / `attempt` / `far_run` / `painted`.
 VEC134 ownership: a walk that ends still thin at its bound keeps stepping thin
 sections on the confirmed circle to its own source end (total sweep ≤1.85π).
 After a bridged arc is accepted, any open ridge chain lying wholly inside its
@@ -185,9 +206,10 @@ support and continuous inward source ink qualify; open ends remain unchanged.
 Search advances inward in quarter-pixel steps and accepts the first supported
 position, bounded by the original half-width. Released source ownership is still
 computed after final geometry, preserving uncovered filled-wall ink. Nonfinite
-lengths/widths are rejected. Anchor: `RepairLocalJunctions` / `FitCap`.
+lengths/widths are rejected. Anchor: the second half of
+`centerline/junctions.rs` · `repair`.
 
-VEC140 attached side (`RecoverAttachedSides`): only for an accepted arc holding a
+VEC140 attached side (`centerline/sides.rs` · `recover`): only for an accepted arc holding a
 VEC133 bridge, the merged band's straight side is explained as the other half of a
 line+arc union. Hypotheses come from source ink beyond the arc band (seeds within
 one `sqrt(2rw)` of the bridge; 8-connected flood bounded by `2^14` px and
@@ -204,5 +226,5 @@ outside the arc band, and must touch the arc band with a crossing of at most abo
 last full section. ≤ 1 % of the band may be paper. A ridge running along the side
 and on past what the union explains rejects it, so nothing is retraced; otherwise
 all ridges inside the union are owned and the side is one two-anchor stroke.
-Rejected sides leave chains and fill exactly as they were. `RationalizeLineAngles`
+Rejected sides leave chains and fill exactly as they were. `rationalize_angles`
 still applies, so the direction is the drafting angle within its 1.5° grid snap.

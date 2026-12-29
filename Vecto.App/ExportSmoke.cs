@@ -1,0 +1,111 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Vecto.Core;
+
+namespace Vecto.App;
+
+/// <summary>
+/// Drives the real view model without a window: what can be exported must always belong to the
+/// image whose name is suggested, also in the moment after a new image is opened.
+/// </summary>
+internal static class ExportSmoke
+{
+    static readonly Rgba32 Red = new(200, 30, 30, 255);
+    static readonly Rgba32 Blue = new(20, 60, 200, 255);
+
+    internal static void Run()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "vecto-export-smoke");
+        Directory.CreateDirectory(folder);
+        var first = SaveDisc(folder, "first.png", Red);
+        var second = SaveDisc(folder, "second.png", Blue);
+
+        var vm = new MainViewModel();
+        int resultChanges = 0;
+        vm.PropertyChanged += (_, e) => resultChanges += e.PropertyName == nameof(vm.HasResult) ? 1 : 0;
+
+        vm.LoadFile(first);
+        WaitForResult(vm);
+        Require(vm.SuggestedName == "first.svg" && Shows(vm, Red), "first image is exportable under its own name");
+
+        // no dispatcher turn between these two lines: the second trace cannot have finished yet
+        resultChanges = 0;
+        vm.LoadFile(second);
+        Require(vm.SuggestedName == "second.svg", "the new image's name is suggested at once");
+        Require(!vm.HasResult && vm.Document == null, "the previous drawing is not exportable under the new name");
+        Require(resultChanges > 0, "the export buttons are told to switch off");
+        Require(vm.VectorImage == null && vm.SegmentationBitmap == null && vm.RightSource == null
+            && vm.Swatches.Count == 0 && vm.StatsText == "", "nothing of the previous drawing stays on screen");
+        vm.RightMode = 2;
+        Require(vm.RightSource == null, "the nodes view does not bring the previous drawing back");
+
+        WaitForResult(vm);
+        Require(Shows(vm, Blue) && !Shows(vm, Red), "the second image's own drawing is exportable");
+        Require(vm.RightSource != null, "the nodes view shows the new drawing");
+
+        // changing a setting keeps the drawing of the same image available while it is traced again
+        vm.DetailIndex = 2;
+        vm.Retrace(immediate: true);
+        Require(vm.HasResult && Shows(vm, Blue), "a retrace of the same image keeps its drawing");
+
+        // a PDF page takes longer to open than a picture: the picture opened after it stays
+        var pdf = Path.Combine(folder, "slow.pdf");
+        File.WriteAllBytes(pdf, PdfWriter.Write(vm.Document!));
+        var opening = vm.LoadPdf(pdf);
+        vm.LoadFile(first);
+        PumpUntil(() => opening.IsCompleted, "the PDF was read");
+        WaitForResult(vm);
+        Require(vm.SuggestedName == "first.svg" && Shows(vm, Red), "a late PDF does not replace the newer picture");
+        opening = vm.LoadPdf(pdf);
+        PumpUntil(() => opening.IsCompleted, "the PDF was read again");
+        WaitForResult(vm);
+        Require(vm.SuggestedName == "slow.svg" && Shows(vm, Blue), "a PDF opened last is shown");
+    }
+
+    static bool Shows(MainViewModel vm, Rgba32 color) => vm.Document!.Palette.Any(p =>
+        Math.Abs(p.Color.R - color.R) < 12 && Math.Abs(p.Color.G - color.G) < 12 && Math.Abs(p.Color.B - color.B) < 12);
+
+    static string SaveDisc(string folder, string name, Rgba32 color)
+    {
+        var img = new RasterImage(96, 96);
+        for (int y = 0; y < 96; y++)
+        {
+            for (int x = 0; x < 96; x++)
+            {
+                bool inside = (x - 48) * (x - 48) + (y - 48) * (y - 48) < 900;
+                img.SetPixel(x, y, inside ? color : new Rgba32(255, 255, 255, 255));
+            }
+        }
+        var path = Path.Combine(folder, name);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(ImageInterop.ToBitmapSource(img)));
+        using var file = File.Create(path);
+        encoder.Save(file);
+        return path;
+    }
+
+    /// <summary>Runs the dispatcher, as the app does, until the trace has landed in the view model.</summary>
+    static void WaitForResult(MainViewModel vm) =>
+        PumpUntil(() => vm.HasResult && vm.Status != "Tracing…", "the trace finished", () => vm.Status);
+
+    static void PumpUntil(Func<bool> done, string what, Func<string>? status = null)
+    {
+        var clock = Stopwatch.StartNew();
+        while (!done())
+        {
+            Require(clock.Elapsed.TotalSeconds < 30, $"{what} in time {status?.Invoke()}");
+            var frame = new DispatcherFrame();
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(10) };
+            timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
+            timer.Start();
+            Dispatcher.PushFrame(frame);
+        }
+    }
+
+    static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException("Export smoke: " + message);
+    }
+}

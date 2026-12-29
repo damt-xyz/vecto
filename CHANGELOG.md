@@ -2,7 +2,54 @@
 
 ## Unreleased
 
+- **Colours are much closer to the original.** Vecto used to group similar colours and draw the average of each
+  group, so cream lettering could turn peach, a grey label navy, and two different dark panels become one. A colour
+  that really fills an area is now drawn exactly as it is in the picture, light or dark, in clean files and in
+  JPEGs; only the shades that are left over are still grouped. On the 47 test pictures the average colour error is
+  cut in half. Edges in strongly compressed JPEGs come out smoother as well, because a crumb of noise now joins the
+  colour it looks like. Most pictures therefore trace a little differently than before.
+- **Up to 32 colours on automatic.** The automatic palette used to stop at 16, which was not enough for screenshots
+  and detailed illustrations. Simple pictures still get only the colours they have. On the command line,
+  `--max-colors 16` brings the old limit back.
+- **Thin lines no longer vanish.** A smooth line up to about 3 px wide could disappear completely when its colour
+  appeared nowhere else in the picture, for example a 2 px line at 45 degrees. Vecto now also learns the colours that
+  occur only in thin lines. Lines 1 px wide at 45 degrees still get lost.
+- **Simple logos with soft edges trace cleaner.** A logo with few colours but smoothed edges was often taken for
+  pixel art, and the in-between shades along its edges came out as thin shapes of their own. Vecto now recognises
+  smoothed edges and gives such logos fewer shapes and points. Real pixel art is still traced pixel by pixel.
+- **A new engine, faster with large pictures.** The part of Vecto that turns pixels into shapes has been rewritten in Rust. Before
+  anything was improved, it gave exactly the same drawing as the old engine in all 473 test traces. Compared with
+  0.4.4 on a 16-core PC, a 12-megapixel picture takes about 1.7 instead of 4.1 seconds. Small pictures take about as
+  long as before, some a few hundredths of a second longer, because Vecto now also looks for gradients, small text and
+  thin lines. The app and the command line look and work as before.
+- **Too little memory is a message now, not a crash.** When the computer runs out of memory while a picture is being
+  traced, the trace stops and Vecto tells you so. The app and everything open in it stay as they are. Pictures
+  larger than Vecto can hold (about 23,000 x 23,000 pixels) are refused with a clear message too.
+- **Pictures of a few pixels are no longer empty.** A picture with one to three visible pixels, or with nothing but
+  single dots on transparency, used to trace to nothing at all.
+- **A slow PDF no longer replaces a newer picture.** In the app, opening a picture while a PDF page was still being
+  prepared could end with the PDF on screen. Whatever you open last now stays.
+- **`vecto render` and `vecto bench` never overwrite their own input.** `vecto render drawing.svg -o drawing.svg`
+  and a benchmark whose result would land on one of its input files now stop with an `error:` line and leave the
+  file alone.
+- **A clearer hint when `--seg-png` clashes.** If the segmentation picture would land on the same file as another
+  result, the message now says to choose another `--seg-png` name instead of telling you to rename the input.
+- **Building from source needs Rust (developers).** `dotnet build` builds the engine in `engine/` along the way;
+  see [Build from source](docs/development/build-from-source.md).
+- **Licence: AGPL-3.0.** The development branch now carries the same licence as `main` (it still said
+  Apache 2.0). Versions up to 0.4.3 stay MIT.
 - **Handoff notes for developers** added in `docs/ai/`. No change to the app.
+- **Small text comes out readable.** Letters up to about 28 px high used to break into fragments, and pale
+  captions could vanish, in JPEGs and in clean PNGs. Vecto now finds rows of small text on a flat background and
+  traces just those at four times the resolution, in their own colour. On the test pictures the error around
+  small text drops by 55-85 %. Files with a lot of small text get bigger,
+  because the letters are now really there (about ten curves per letter). Very small text (under about 12 px) is
+  legible but not perfect.
+- **Smooth colour fades become real gradients.** They used to come out as bands of flat colour with ragged borders.
+  Vecto now recognises linear, round and oval fades, also in JPEGs, and writes them as real gradients in SVG and
+  PDF, one shape each; the preview and PNG export show them too. Small text and edges on a fade come out cleaner
+  as well. This works with automatic colours; a fixed number of colours, or `--flat` on the command line, still
+  gives flat colours only. Soft shadows, cone-shaped fades and photos still come out as bands.
 - **A measuring tool for the CAD mode (developers).** `tools/cad_reference/diagnostics.py`
   explains, line by line, why a reference drawing's lines miss the strict single-line
   check. Tracing output is unchanged.
@@ -11,6 +58,9 @@
   line when two results would land on one file (such as `a.png` and `a.jpg` in one
   batch) or an output would replace any input, including through symbolic links or
   another spelling of the same path. Valid runs keep the same file names and bytes.
+- **Exports always match the open image.** In the app, exporting right after opening a new image could save
+  the previous drawing under the new image's name, and kept doing so if the new image failed to trace. The old
+  drawing is now cleared as soon as another image opens, and the export buttons stay off until the new one is ready.
 - **A broken CAD line can rejoin across a real junction.** Line art mode now
   checks straightness, a terminating branch, and source ink before welding
   separated line fragments. On the controlled 600-DPI CAD reference, line
@@ -119,8 +169,8 @@
 ## v0.4.4 — 2026-10-15
 
 New app icon, friendlier tips, pastel colours kept, and a new licence: Vecto is AGPL-3.0 from this version
-(0.4.3 and earlier stay MIT), with commercial licences available. (Update, December 2026: Vecto is now licensed under
-Apache 2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE).)
+(0.4.3 and earlier stay MIT), with commercial licences available. (Update, December 2026: the source was under
+Apache 2.0 from 2 to 13 December and is AGPL-3.0 again; see [LICENSE](LICENSE) and [NOTICE](NOTICE).)
 
 - **Licence: AGPL-3.0 from this version.** Vecto stays open source; anyone who ships it, or runs it as a
   service, must share their source code. Companies that want Vecto in a closed product can buy a commercial

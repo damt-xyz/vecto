@@ -1,0 +1,55 @@
+name: Command-line builds
+
+# The vecto command line for all systems, as downloads of the workflow run. Publishes nothing.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [ '.github/workflows/cli.yml', 'Vecto.Core/Vecto.Core.csproj', 'engine/Cargo.*' ]
+
+permissions:
+  contents: read
+
+jobs:
+  cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, os: windows-latest }
+          - { rid: linux-x64, os: ubuntu-22.04 }   # the oldest one, so the tool runs on older systems too
+          - { rid: osx-arm64, os: macos-latest }
+          - { rid: osx-x64, os: macos-15-intel }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Publish one file
+        run: >
+          dotnet publish Vecto.Cli -c Release -r ${{ matrix.rid }} --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+          -o publish
+
+      # a file without its native parts (the tracing engine, PDFium) builds, and fails only later
+      - name: Run it alone in an empty folder
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          name=vecto-$version-${{ matrix.rid }}
+          mkdir -p "$RUNNER_TEMP/alone" upload
+          if [ "${{ matrix.rid }}" = win-x64 ]; then name=$name.exe; cp publish/vecto.exe "upload/$name"; else cp publish/vecto "upload/$name"; fi
+          cp "upload/$name" "$RUNNER_TEMP/alone/"
+          cd "$RUNNER_TEMP/alone"
+          "./$name" samples pictures
+          "./$name" trace pictures/blended.png pictures/cad.pdf --out-dir out --check
+          ls -l . out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vecto-${{ matrix.rid }}
+          path: upload

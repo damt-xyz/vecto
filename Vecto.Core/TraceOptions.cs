@@ -22,11 +22,16 @@ public sealed class TraceOptions
 {
     public PaletteMode PaletteMode { get; set; } = PaletteMode.Auto;
     /// <summary>Upper bound on inferred colors when <see cref="PaletteMode.Auto"/>.</summary>
-    public int MaxColors { get; set; } = 16;
+    public int MaxColors { get; set; } = 32;
     /// <summary>Exact color count when <see cref="PaletteMode.FixedCount"/>.</summary>
     public int ColorCount { get; set; } = 12;
     public ImageStyle Style { get; set; } = ImageStyle.Auto;
     public DetailLevel Detail { get; set; } = DetailLevel.Medium;
+    /// <summary>
+    /// Paint smooth colour fades as real gradients instead of bands of flat colour. Automatic
+    /// palette only: a fixed number of colours asks for flat fills.
+    /// </summary>
+    public bool Gradients { get; set; } = true;
     /// <summary>false → emit simplified polygons instead of fitted curves (debug/inspection).</summary>
     public bool CurveFitting { get; set; } = true;
     /// <summary>Polygon-mode simplification tolerance; negative → derive from Detail, 0 → exact lattice polygons.</summary>
@@ -40,7 +45,7 @@ public sealed class EffectiveParams
     public ImageStyle Style;
     public bool ExactPalette;
     public bool ExcludeEdgeSamples;
-    public int KMeansK;
+    public int MaxColors;             // upper bound on the palette (automatic), or its size
     public bool MergeClusters;
     public double MergeThreshold;     // Oklab distance (black↔white ≈ 1.0)
     public int MinRegionArea;         // px; smaller regions are absorbed into a neighbor

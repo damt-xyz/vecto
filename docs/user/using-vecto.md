@@ -15,9 +15,9 @@
 - **Views of the result:** the vector itself, the segmentation (which pixels went to which color), and the nodes view,
   which draws every path outline with its nodes.
 - **Palette swatches:** the colors Vecto found in the image.
-- **Tips:** a small picture (under 256 px on a side) gets a tip to use a bigger version, and a picture with smooth
-  color fades gets a note that fades come out as bands of color. One line in the status bar; the result never
-  changes.
+- **Tips:** a small picture (under 256 px on a side) gets a tip to use a bigger version. A picture with color fades
+  gets a note when they come out as bands: because a fixed number of colors is set, or because they are too irregular
+  for a gradient. One line in the status bar; the result never changes.
 
 ## Settings
 
@@ -29,6 +29,7 @@ Vecto remembers your last settings; see [Install](install.md#where-your-settings
 
 ## Speed
 
-A 250 px logo traces in about 60 ms, and a 4K photo is posterized in about 4.5 s, so you can tune by eye.
+A 512 px picture traces in about 0.06 seconds and a 12-megapixel one in about 1.7 seconds on a 16-core PC, so you can
+tune by eye.
 
 For what works best, see [Best results](best-results.md).

@@ -12,8 +12,15 @@
 
 ## Priorities (owner, 2026-12-07)
 
-1. **Better small text in JPEGs** — thin letters keep their shape, faint captions survive.
-2. **Real gradient fills** — emit SVG gradients instead of colour bands.
+1. ~~**Better small text in JPEGs**~~ — **done 2026-12-27** (unreleased): small text rows are traced on their own
+   4× lattice. Still open: text under about 12 px, text on photos, slanted lines of text.
+2. ~~**Real gradient fills**~~ — **done 2026-12-27** (unreleased): linear, radial and elliptical fades become real
+   gradients in SVG and PDF. Still open: soft shadows, conic and layered gradients, gradient letters in JPEGs.
+
+3. ~~**Truer colours**~~ — **done 2026-12-28** (unreleased): colours that fill an area come out exactly.
+4. ~~**A Rust engine**~~ — **done 2026-12-28** (unreleased, owner decision): `engine/`. Four to six times
+   faster than the C# engine with the same features; against 0.4.4, which had fewer, about 1.2 times on a typical
+   test picture and 2.5 times at 12 megapixels.
 
 **CAD / line-art work is on the back burner**: it has used a lot of effort for a long time without a clear
 result for users. Do not schedule further CAD engine or CAD tooling work unless the owner asks. What is already
@@ -52,9 +59,9 @@ Vecto stays in beta: every release is 0.4.x.
   Done 2026-10-15: navy plate (#0f1f45) with the white pixel-V, chosen by the owner from real-context mockups
   (store-images/icon-options); larger V at 16-32 px; brand logo `Vecto_Logo_1024x1024.png` stays transparent, app
   icon master is `assets/Vecto_Icon_1024x1024.png`.
-- [x] **Relicense to AGPL-3.0-only** (owner decision 2026-10-14, dual licensing; v0.4.3 and earlier stay MIT) — done;
-  superseded in December 2026: Vecto is now Apache-2.0
-  in 0.4.4, see docs/ai/DECISIONS.md and NOTICE.
+- [x] **Relicense to AGPL-3.0-only** (owner decision 2026-10-14, dual licensing; v0.4.3 and earlier stay MIT) — done
+  in 0.4.4, see docs/ai/DECISIONS.md and NOTICE. (Apache-2.0 from 2 to 13 December 2026, then AGPL-3.0 again;
+  confirmed by the owner 2026-12-27.)
 
 ### M2 — Tracing fixes
 - [x] **Near-identical light tints** (cream #fff6e8 and white became one near-white colour on the Store cat, pale blue
@@ -72,7 +79,7 @@ Vecto stays in beta: every release is 0.4.x.
   "Detail: Maximum" level using these values, for users who want the closest match and accept bigger files.
 
 ### M3 — In-app tips
-- [x] Gentle tip when an image has smooth gradients (they trace as bands of colour).
+- [x] Gentle tip when an image has smooth gradients that trace as bands of colour (no tip when they became gradients).
 - [x] Tip when an image is small (around 128 px or less): suggest the largest version available.
   (VEC-46: status-bar tip; gradient check fires on the gradient logos and on none of the flat bench images)
 
@@ -102,10 +109,10 @@ Vecto stays in beta: every release is 0.4.x.
   start event, authoritative time source, persisted state scope, offline policy, clock rollback/timezone,
   reinstall/state-reset, practical tamper limits. No hosted service, deployment or account collection assumed;
   nothing implemented or released.
-- **Small text in JPEGs** (thin letters deform, faint captions vanish) — text-aware tracing.
+- ~~**Small text in JPEGs**~~ — done on `dev`, see Priorities above.
 - **JPEG tile patterns** (pattern-tiles-style JPEGs): noisy smoothing per chain (fewer passes on curved chains) to
   recover the last realistic regression vs 0.4.2.
-- **Gradient fills** — detect smooth gradients and emit SVG gradients instead of colour bands.
+- ~~**Gradient fills**~~ — done on `dev`, see Priorities above.
 
 ## Phase 4 — VM-fashion UX
 - Wizard flow: fully-automatic vs basic (image type → detail → colors) vs advanced
@@ -131,8 +138,8 @@ Vecto stays in beta: every release is 0.4.x.
 - Code signing (SmartScreen) — costs money, decide separately
 
 ## Phase 5 — Cross-platform (Linux + macOS)
-- Quick win: publish `vecto` CLI for linux-x64 / osx-x64 / osx-arm64 (Core+Cli are already
-  cross-platform; three `dotnet publish -r` commands) and attach to Releases
+- `vecto` CLI for linux-x64 / osx-x64 / osx-arm64: the "Command-line builds" workflow makes all of them, each on its
+  own system because of the native engine; attach them to Releases by hand
 - Port the app WPF → Avalonia UI (single codebase for Win/Linux/macOS; Core reused 100%,
   ViewModel ~90%, theme translates style-for-style). MAUI ruled out — no Linux support
 - GitHub Actions release matrix (build all targets on tag push); macOS needs notarization

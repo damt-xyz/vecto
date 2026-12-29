@@ -1,0 +1,45 @@
+[package]
+name = "vecto-engine"
+version = "0.4.4"
+edition = "2024"
+rust-version = "1.88"
+description = "Vecto's image-to-vector tracing engine"
+license = "AGPL-3.0-only"
+repository = "https://github.com/damt-xyz/vecto"
+publish = false
+
+[lib]
+name = "vecto_engine"
+crate-type = ["rlib", "cdylib"]
+
+# No dependencies on purpose: the engine takes raw pixels and returns text and numbers.
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+# what ships carries no symbols and no paths of the machine it was built on
+strip = true
+
+# cargo build --profile profiling: the same code with line numbers, for a profiler
+[profile.profiling]
+inherits = "release"
+debug = 1
+strip = false
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+# published constants are written as published
+excessive_precision = "allow"
+# half of pi is split in two there, for an exact reduction
+approx_constant = "allow"
+# !(x > 0) also catches NaN, on purpose
+neg_cmp_op_on_partial_ord = "allow"
+# needs a newer Rust than rust-version
+chunks_exact_to_as_chunks = "allow"
+too_many_arguments = "allow"
+needless_range_loop = "allow"
+type_complexity = "allow"

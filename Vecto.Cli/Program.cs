@@ -20,6 +20,8 @@ internal static class Program
         }
         catch (Exception ex)
         {
+            // "The type initializer for ... threw an exception" says nothing; the reason is inside
+            while (ex is TypeInitializationException { InnerException: { } reason }) ex = reason;
             Console.Error.WriteLine("error: " + ex.Message);
             return 1;
         }
@@ -97,6 +99,9 @@ internal static class Program
                     break;
                 case "--style":
                     opt.Style = Enum.Parse<ImageStyle>(Next(args, ref i), true);
+                    break;
+                case "--flat":
+                    opt.Gradients = false;
                     break;
                 case "--polygons":
                     opt.CurveFitting = false;
@@ -206,6 +211,8 @@ internal static class Program
         }
         if (input == null) throw new ArgumentException("no input SVG given");
         output ??= Path.ChangeExtension(input, ".png");
+        if (PathIdentity.ForHost().Same(input, output))
+            throw new ArgumentException($"'{output}' is the input itself; choose another -o file name");
         var doc = SvgReader.ReadFile(input);
         var img = Rasterizer.Render(doc, scale);
         ImageIo.SavePng(img, output);
@@ -258,15 +265,21 @@ internal static class Program
             }
         }
         if (files.Count == 0) throw new ArgumentException("no ground-truth SVG files given");
+        string BasePath(string f) => Path.Combine(outDir ?? Path.GetDirectoryName(Path.GetFullPath(f)) ?? ".",
+            FormattableString.Invariant($"{Path.GetFileNameWithoutExtension(f)}-x{scale:0.##}"));
+        var paths = PathIdentity.ForHost();
+        foreach (var f in files)
+            foreach (var input in files)
+                if (paths.Same(BasePath(f) + ".out.svg", input))
+                    throw new ArgumentException($"the result for '{f}' would overwrite the input '{input}'; use --out-dir");
         if (outDir != null) Directory.CreateDirectory(outDir);
         Console.WriteLine("name                              size      meanDE  rmsDE   >JND    >0.1    nodes(gt)  regions  ms");
         foreach (var f in files)
         {
             var ground = SvgReader.ReadFile(f);
             var raster = Rasterizer.Render(ground, scale);
-            var dir = outDir ?? (Path.GetDirectoryName(Path.GetFullPath(f)) ?? ".");
-            var tag = FormattableString.Invariant($"{Path.GetFileNameWithoutExtension(f)}-x{scale:0.##}");
-            var basePath = Path.Combine(dir, tag);
+            var basePath = BasePath(f);
+            var tag = Path.GetFileName(basePath);
             ImageIo.SavePng(raster, basePath + ".in.png");
 
             var res = Tracer.Trace(raster, opt);
@@ -371,11 +384,11 @@ internal static class Program
         var d = res.Diagnostics;
         var p = d.Params;
         Console.WriteLine(FormattableString.Invariant(
-            $"  style={p.Style} exactPalette={p.ExactPalette} k={p.KMeansK} merge={(p.MergeClusters ? p.MergeThreshold : 0):0.###} minArea={p.MinRegionArea}"));
+            $"  style={p.Style} exactPalette={p.ExactPalette} k={p.MaxColors} merge={(p.MergeClusters ? p.MergeThreshold : 0):0.###} minArea={p.MinRegionArea}"));
         Console.WriteLine(FormattableString.Invariant(
             $"  fitTol={Math.Sqrt(p.FitToleranceSq):0.##}px corner={p.CornerThresholdDeg}deg clamp={p.SmoothClamp}px noise={p.NoiseShare:F4} noisy={(p.Noisy ? "true" : "false")} textured={(p.Textured ? "true" : "false")}"));
         Console.WriteLine(FormattableString.Invariant(
-            $"  chains={d.ChainCount} regions={d.RegionCount} strokes={d.StrokeCount} nodes={d.NodeCount} palette={res.Document.Palette.Count}"));
+            $"  chains={d.ChainCount} regions={d.RegionCount} strokes={d.StrokeCount} textRows={d.TextRows} gradients={d.GradientCount} nodes={d.NodeCount} palette={res.Document.Palette.Count}"));
         Console.WriteLine(FormattableString.Invariant(
             $"  timings: palette {d.PaletteMs} ms, segment {d.SegmentMs} ms, boundaries {d.BoundaryMs} ms, curves {d.FitMs} ms, total {d.TotalMs} ms"));
     }
@@ -409,9 +422,11 @@ internal static class Program
                                     input with .svg), single input only
               --out-dir <dir>       output directory for batches (default: next to each input)
               --colors <n|auto>     fixed palette size, or automatic (default auto)
-              --max-colors <n>      cap for automatic palette (default 16)
+              --max-colors <n>      cap for automatic palette (default 32)
               --detail <level>      low | medium | high (default medium)
               --style <style>       auto | crisp | blended | photo | lineart (default auto)
+              --flat                flat colors only: smooth fades become bands, not gradients
+                                    (a fixed --colors number does the same)
               --polygons            skip curve fitting, emit simplified polygons
               --epsilon <px>        polygon simplification tolerance (0 = exact lattice)
               --seed <n>            random seed for palette clustering (default 1)

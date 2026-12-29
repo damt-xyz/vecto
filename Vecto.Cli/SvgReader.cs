@@ -6,8 +6,9 @@ namespace Vecto.Cli;
 
 /// <summary>
 /// Minimal SVG reader for benchmark ground truth: flat `path` elements with hex fills and
-/// M/L/H/V/C/Z data (absolute or relative). Covers Vector Magic's and Vecto's own output;
-/// anything fancier (transforms, arcs, quadratics, gradients) throws with a clear message.
+/// M/L/H/V/C/Z data (absolute or relative), plus gradients the way <see cref="SvgWriter"/> writes them.
+/// Covers Vector Magic's and Vecto's own output; anything fancier (transforms, arcs, quadratics,
+/// other gradients) throws with a clear message.
 /// </summary>
 public static class SvgReader
 {
@@ -19,15 +20,30 @@ public static class SvgReader
         var palette = new List<PaletteEntry>();
         var colorIndex = new Dictionary<uint, int>();
         var regions = new List<RegionPath>();
+        var gradients = root.Descendants().Where(e => e.Name.LocalName is "linearGradient" or "radialGradient")
+            .ToDictionary(e => (string?)e.Attribute("id") ?? "", ReadGradient);
+        var gradientIndex = new Dictionary<string, int>();
         foreach (var el in root.Descendants(ns + "path"))
         {
             if (el.Attribute("transform") != null)
                 throw new NotSupportedException("SVG transforms are not supported");
             var fill = (string?)el.Attribute("fill") ?? "#000000";
             if (fill.Equals("none", StringComparison.OrdinalIgnoreCase)) continue;
+            int idx;
+            if (fill.StartsWith("url(#", StringComparison.Ordinal) && gradients.TryGetValue(fill[5..].TrimEnd(')'), out var gradient))
+            {
+                if (!gradientIndex.TryGetValue(fill, out idx))
+                {
+                    gradientIndex[fill] = idx = palette.Count;
+                    palette.Add(new PaletteEntry { Color = gradient.Stops[0].Color, PixelCount = 0, Gradient = gradient });
+                }
+                var shape = ParsePathData((string?)el.Attribute("d") ?? "");
+                if (shape.Count > 0) regions.Add(new RegionPath { PaletteIndex = idx, Area = 0, Loops = shape });
+                continue;
+            }
             var color = ParseColor(fill);
             uint key = (uint)(color.R << 16 | color.G << 8 | color.B);
-            if (!colorIndex.TryGetValue(key, out int idx))
+            if (!colorIndex.TryGetValue(key, out idx))
             {
                 idx = palette.Count;
                 colorIndex[key] = idx;
@@ -44,6 +60,29 @@ public static class SvgReader
             Palette = palette,
             Regions = regions,
         };
+    }
+
+    static Gradient ReadGradient(XElement e)
+    {
+        double A(string name) => Num((string?)e.Attribute(name) ?? throw new NotSupportedException($"gradient without {name}"));
+        if ((string?)e.Attribute("gradientUnits") != "userSpaceOnUse")
+            throw new NotSupportedException("only gradients in user space are supported");
+        var stops = e.Elements().Where(s => s.Name.LocalName == "stop")
+            .Select(s => new GradientStop(Num((string?)s.Attribute("offset") ?? "0"), ParseColor((string?)s.Attribute("stop-color") ?? "#000000"))).ToList();
+        if (stops.Count < 2) throw new NotSupportedException("a gradient needs at least two stops");
+        var transform = (string?)e.Attribute("gradientTransform");
+        if (e.Name.LocalName == "linearGradient")
+            return transform == null ? new Gradient { Start = new(A("x1"), A("y1")), End = new(A("x2"), A("y2")), Stops = stops }
+                : throw new NotSupportedException("gradientTransform is not supported here");
+        double cx = A("cx"), cy = A("cy"), r = A("r"), rx = r, ry = r;
+        if (transform != null)
+        {
+            var m = transform.StartsWith("matrix(", StringComparison.Ordinal)
+                ? transform[7..].TrimEnd(')').Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries).Select(Num).ToArray() : [];
+            if (m.Length != 6 || m[1] != 0 || m[2] != 0) throw new NotSupportedException("unsupported gradientTransform: " + transform);
+            (cx, cy, rx, ry) = (m[0] * cx + m[4], m[3] * cy + m[5], m[0] * r, m[3] * r);
+        }
+        return new Gradient { Radial = true, Start = new(cx, cy), End = new(cx, cy), RadiusX = rx, RadiusY = ry, Stops = stops };
     }
 
     static (double W, double H) Dimensions(XElement root)

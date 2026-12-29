@@ -26,7 +26,10 @@ public static class PdfWriter
         {
             if (!region.Loops.Any(l => l.Count > 0)) continue;
             var c = doc.Palette[region.PaletteIndex].Color;
-            content.Append(C(c.R)).Append(' ').Append(C(c.G)).Append(' ').Append(C(c.B)).Append(" rg\n");
+            if (doc.Palette[region.PaletteIndex].Gradient != null)
+                content.Append("/Pattern cs\n/").Append(PatternName(region.PaletteIndex)).Append(" scn\n");
+            else
+                content.Append(C(c.R)).Append(' ').Append(C(c.G)).Append(' ').Append(C(c.B)).Append(" rg\n");
             foreach (var loop in region.Loops)
                 AppendLoop(content, loop, doc.Height);
             content.Append("f\n");
@@ -43,23 +46,54 @@ public static class PdfWriter
 
         var stream = Compress(Encoding.Latin1.GetBytes(content.ToString()));
         using var pdf = new MemoryStream();
-        var offsets = new long[4];
+        var gradients = Enumerable.Range(0, doc.Palette.Count).Where(i => doc.Palette[i].Gradient != null).ToList();
+        var resources = gradients.Count == 0 ? "<< >>"
+            : "<< /Pattern << " + string.Concat(gradients.Select((g, k) => FormattableString.Invariant($"/{PatternName(g)} {5 + k} 0 R "))) + ">> >>";
+        var offsets = new long[4 + gradients.Count];
         void Put(string s) => pdf.Write(Encoding.Latin1.GetBytes(s));
         Put("%PDF-1.4\n%\u00E2\u00E3\u00CF\u00D3\n");
         offsets[0] = pdf.Position; Put("1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n");
         offsets[1] = pdf.Position; Put("2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n");
         offsets[2] = pdf.Position; Put(FormattableString.Invariant(
-            $"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 {doc.Width} {doc.Height}] /Resources << >> /Contents 4 0 R >> endobj\n"));
+            $"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 {doc.Width} {doc.Height}] /Resources {resources} /Contents 4 0 R >> endobj\n"));
         offsets[3] = pdf.Position; Put(FormattableString.Invariant(
             $"4 0 obj << /Filter /FlateDecode /Length {stream.Length} >> stream\n"));
         pdf.Write(stream);
         Put("\nendstream endobj\n");
+        for (int k = 0; k < gradients.Count; k++)
+        {
+            offsets[4 + k] = pdf.Position;
+            Put(FormattableString.Invariant($"{5 + k} 0 obj {Pattern(doc.Palette[gradients[k]].Gradient!, doc.Height)} endobj\n"));
+        }
         long xref = pdf.Position;
-        Put("xref\n0 5\n0000000000 65535 f \n");
+        Put(FormattableString.Invariant($"xref\n0 {offsets.Length + 1}\n0000000000 65535 f \n"));
         foreach (var o in offsets)
             Put(FormattableString.Invariant($"{o:D10} 00000 n \n"));
-        Put(FormattableString.Invariant($"trailer << /Size 5 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"));
+        Put(FormattableString.Invariant($"trailer << /Size {offsets.Length + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"));
         return pdf.ToArray();
+    }
+
+    static string PatternName(int paletteIndex) => "P" + (paletteIndex + 1).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// A gradient as an axial or radial shading pattern. Coordinates are the image's own; the
+    /// pattern matrix flips y (and stretches the circle of an elliptical gradient).
+    /// </summary>
+    static string Pattern(Gradient g, int height)
+    {
+        static string N(double v) => v.ToString("0.####", CultureInfo.InvariantCulture);
+        static string Rgb(Rgba32 c) => $"{C(c.R)} {C(c.G)} {C(c.B)}";
+        // the function covers offsets 0-1: constant up to the first stop and beyond the last
+        var stops = g.Stops.ToList();
+        if (stops[0].Offset > 0) stops.Insert(0, new(0, stops[0].Color));
+        if (stops[^1].Offset < 1) stops.Add(new(1, stops[^1].Color));
+        var parts = stops.Skip(1).Select((s, k) => $"<< /FunctionType 2 /Domain [0 1] /C0 [{Rgb(stops[k].Color)}] /C1 [{Rgb(s.Color)}] /N 1 >>").ToList();
+        var function = parts.Count == 1 ? parts[0]
+            : $"<< /FunctionType 3 /Domain [0 1] /Functions [{string.Join(" ", parts)}] /Bounds [{string.Join(" ", stops.Skip(1).SkipLast(1).Select(s => N(s.Offset)))}] /Encode [{string.Join(" ", parts.Select(_ => "0 1"))}] >>";
+        var (matrix, coords, type) = g.Radial
+            ? ($"{N(g.RadiusX)} 0 0 {N(-g.RadiusY)} {N(g.Start.X)} {N(height - g.Start.Y)}", "0 0 0 0 0 1", 3)
+            : ($"1 0 0 -1 0 {height.ToString(CultureInfo.InvariantCulture)}", $"{N(g.Start.X)} {N(g.Start.Y)} {N(g.End.X)} {N(g.End.Y)}", 2);
+        return $"<< /Type /Pattern /PatternType 2 /Matrix [{matrix}] /Shading << /ShadingType {type.ToString(CultureInfo.InvariantCulture)} /ColorSpace /DeviceRGB /Coords [{coords}] /Extend [true true] /Function {function} >> >>";
     }
 
     /// <summary>One loop as one subpath: move, line/curve operators, close. y is flipped

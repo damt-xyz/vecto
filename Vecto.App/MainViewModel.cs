@@ -188,12 +188,15 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// background thread and traces it like any image. Failures (unreadable, no pages, over the
     /// pixel cap) land in the status line and leave the previously loaded image untouched.
     /// </summary>
-    public async void LoadPdf(string path)
+    public async Task LoadPdf(string path)
     {
         Status = "Rendering PDF…";
+        int load = ++_loads;
         try
         {
             var page = await Task.Run(() => PdfImport.LoadFirstPage(path));
+            // a page takes a while to render: whatever was opened in the meantime wins
+            if (load != _loads) return;
             // display-only conversion: the pipeline consumes the rasterized page
             // directly, never round-tripped through WPF pixel formats
             AdoptLoaded(page.Image, ImageInterop.ToBitmapSource(page.Image), path);
@@ -203,9 +206,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            Status = "Could not open PDF: " + ex.Message;
+            if (load == _loads) Status = "Could not open PDF: " + ex.Message;
         }
     }
+
+    /// <summary>Counts what the user opened, to tell a late arrival from the latest.</summary>
+    int _loads;
 
     public void LoadBitmap(BitmapSource bmp, string? path = null)
     {
@@ -218,13 +224,29 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// <summary>Shared adopt path; the pipeline always consumes the raster directly.</summary>
     void AdoptLoaded(RasterImage raster, BitmapSource display, string? path)
     {
+        _loads++;
         _sourcePath = path;
         _sourceNote = null;
         _raster = raster;
+        ClearResult();
         SourceBitmap = display;
         Raise(nameof(WindowTitle));
         FitRequested?.Invoke();
         Retrace(immediate: true);
+    }
+
+    /// <summary>
+    /// A drawing belongs to the image it was traced from. Dropping it as soon as another image is
+    /// adopted keeps it from being exported under the new name, also when the new trace fails.
+    /// </summary>
+    void ClearResult()
+    {
+        _result = null;
+        _wireframeImage = null;
+        VectorImage = null;
+        SegmentationBitmap = null;
+        Swatches = new();
+        StatsText = "";
     }
 
     public void Retrace(bool immediate = false)
@@ -262,18 +284,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
             SegmentationBitmap = VectorRendering.ToSegmentationBitmap(result);
             _wireframeImage = null;
             if (_rightMode == 2) RefreshWireframe();
-            Swatches = result.Document.Palette.Select(p =>
+            Swatches = result.Document.Palette.Select(p => new PaletteSwatch
             {
-                var brush = new SolidColorBrush(Color.FromRgb(p.Color.R, p.Color.G, p.Color.B));
-                brush.Freeze();
-                return new PaletteSwatch
-                {
-                    Brush = brush,
-                    Tooltip = $"#{p.Color.R:x2}{p.Color.G:x2}{p.Color.B:x2} — {p.PixelCount:N0} px",
-                };
+                Brush = VectorRendering.ToSwatchBrush(p),
+                Tooltip = (p.Gradient is { } g ? $"Gradient {Hex(g.Stops[0].Color)} → {Hex(g.Stops[^1].Color)}" : Hex(p.Color)) + $" — {p.PixelCount:N0} px",
             }).ToList();
             var d = result.Diagnostics;
-            Status = $"Traced in {d.TotalMs} ms — {result.Document.Palette.Count} colors, {d.RegionCount} regions, {d.NodeCount} nodes" + HintText(hint) + _sourceNote;
+            Status = $"Traced in {d.TotalMs} ms — {result.Document.Palette.Count} colors, {d.RegionCount} regions, {d.NodeCount} nodes" + HintText(hint, d.GradientCount > 0, options.PaletteMode == PaletteMode.Auto) + _sourceNote;
             StatsText = $"style {d.Params.Style}   detail {(DetailLevel)_detailIndex}\n" +
                         $"regions {d.RegionCount}   chains {d.ChainCount}   nodes {d.NodeCount}\n" +
                         $"palette {d.PaletteMs} ms   segment {d.SegmentMs} ms\n" +
@@ -284,14 +301,19 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
+            if (cts.IsCancellationRequested) return;   // a newer trace owns the status line
             Status = "Error: " + ex.Message;
         }
     }
 
-    static string HintText(ImageHints.Result h) => h.Hint switch
+    static string Hex(Rgba32 c) => $"#{c.R:x2}{c.G:x2}{c.B:x2}";
+
+    static string HintText(ImageHints.Result h, bool hasGradients, bool autoColors) => h.Hint switch
     {
         ImageHint.SmallPicture => $"\nTip: this picture is small ({h.ContentWidth} × {h.ContentHeight}). A bigger version gives a cleaner result.",
-        ImageHint.SmoothGradients => "\nTip: smooth colour fades come out as bands of colour. Flat colours trace best.",
+        ImageHint.SmoothGradients when hasGradients => "",
+        ImageHint.SmoothGradients when !autoColors => "\nTip: with a fixed number of colours, smooth fades come out as bands. Automatic colors turns them into gradients.",
+        ImageHint.SmoothGradients => "\nTip: the colour fades here are too irregular for a gradient and come out as bands of colour.",
         _ => "",
     };
 

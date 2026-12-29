@@ -1,5 +1,9 @@
 # Decisions — Vecto
 
+Entries before 2026-12-28 name the C# classes of the old engine. The engine is Rust now;
+[`ALGORITHM_INDEX.md`](ALGORITHM_INDEX.md) says which file holds which stage. The reasons still apply unless an entry
+is marked as superseded.
+
 **Planar shared-boundary architecture (the core decision).**
 Vector Magic's own sample SVGs show adjacent regions carrying *literally identical* Bezier
 control points on shared boundaries (one side reversed) — the image is a planar partition,
@@ -8,13 +12,15 @@ structurally: boundaries are traced once as chains between junctions, fitted onc
 reused by both regions. Consequence: any smoothing/fitting must operate per chain, never
 per region — per-region processing would break the guarantee.
 
-**Engine written from scratch in C#, not wrapped.**
+**Engine written from scratch in C#, not wrapped.** *(Superseded on 2026-12-28 as far as the language and "no second
+toolchain" go, see "The engine is written in Rust" below. Written from scratch and not wrapped still holds.)*
 VTracer (Rust) and potrace (GPL, per-color stacking — not planar) stay external
 benchmarks, never dependencies: full control over the planar property, no license
 contamination, no second toolchain. The algorithms used are all published (Schneider
 fitting, k-means++, crack following, Douglas–Peucker).
 
-**C# / .NET 8 / WPF, engine split from UI.**
+**C# / .NET 8 / WPF, engine split from UI.** *(The app, the command line and the exporters; the engine is Rust since
+2026-12-28.)*
 Matches Floato's stack and build discipline (0 warnings). Vector Magic itself ships the
 same split (`engine_project.dll` + `formats.dll` + Qt exe). WPF renders the preview as
 retained-mode geometry — vector-crisp at any zoom, no browser.
@@ -27,6 +33,7 @@ boundary graph to stay planar (8-connectivity makes diagonal regions cross).
 **Oklab for all color distances.**
 Perceptually uniform, cheap (LUT + cbrt), public-domain transform. Display colors are sRGB
 means of flat pixels only — AA fringes must not tint fills (white stays #ffffff, matching VM).
+*(Since 2026-12-28 a solid colour is drawn exactly as it is; the mean applies to the rest, see below.)*
 
 **No LAPACK/BLAS.** Vector Magic ships them for its least-squares fitting; Schneider's
 formulation reduces to a closed-form 2×2 solve per segment, so plain doubles suffice.
@@ -73,6 +80,10 @@ closed-source commercial build of the CLI would no longer qualify via "open sour
 needs the Split License's small-company clause (< 1M USD revenue) or a Six Labors commercial
 licence. The app and the engine do not use ImageSharp.
 
+
+**Confirmed 2026-12-27 (owner): the licence is AGPL-3.0-only.** The repository was switched to Apache-2.0 on
+2026-12-02 and back to AGPL-3.0 on 2026-12-13 (`main`), when the contributor agreement (CLA) check was added; `dev`
+followed on 2026-12-27.
 
 ## LineArt scan mode: binarize to pure ink/paper before the pipeline (VEC-07, issue #1)
 
@@ -152,6 +163,8 @@ VEC-53 bridge sheet) are preserved as history, not as guaranteed current behavio
 
 ## Core stays BCL-only; new third-party code lives only in Cli/App and only permissive
 
+*(2026-12-28: the same rule holds for `engine/`: no crates, so `Cargo.toml` has an empty `[dependencies]`.)*
+
 `Vecto.Core` remains dependency-free; every new third-party byte of the CAD/PDF arc lives in
 Cli/App only. New dependencies are permissive-only — MIT / Apache-2.0 / BSD (PDFtoImage
 (MIT) over PDFium (Apache-2.0/BSD-3, non-V8 builds)) — this is the owner's distribution
@@ -200,3 +213,87 @@ global width; only exact zero-width full circles become CIRCLE — no universal-
 text-fill claim. General curves stay within `ApproxTolerance` 0.1 px of the traced geometry,
 with an explicit failure if the bounded subdivision budget cannot meet the tolerance.
 
+## Small text is traced on its own finer lattice (2026-12-27)
+
+Strokes about one pixel wide cannot survive a pixel-lattice label map: nearest-colour labelling drops the
+half-covered pixels, 4-connectivity cuts the diagonals and absorption eats the fragments. This is a resolution
+limit, not a JPEG one — clean PNGs lost 14 px text too.
+
+- **Rejected: enlarging the whole picture first.** It helps text, but costs about twice the nodes everywhere,
+  4× the pixels, and changes every shape that already traced well.
+- **Chosen:** lift only the text rows out, trace them at 4×, set them back as holes of the region they sit on.
+  The planar partition holds (outlines are shared curves) and pictures without small text stay byte-identical.
+- **Node counts rise on text-heavy pictures** (2-6×). The +15 % node rule compares equal content; here the extra
+  nodes are letters that were missing, about ten curves each. It still applies to everything else.
+- **Wrong positives are worse than misses.** A swatch or icon taken for a letter loses its colour, so solid blocks
+  and marks with a second colour are refused; a refused mark simply traces as before.
+
+## Gradients are subtracted first, painted on last (2026-12-27)
+
+A fade is found before the palette, replaced by one flat stand-in colour, and painted onto the finished region. The
+stages in between see an ordinary flat background, so edges, small text and JPEG handling work on a fade without
+knowing about it, and the planar partition is untouched.
+
+- **Rejected: merging finished bands afterwards.** Their ragged borders have already cost palette colours and cut
+  through text and shapes by then.
+- **Only what a single linear or radial gradient explains** (median error 1.8 levels, 90 % within 5.5). Shadows, conic
+  fades, meshes and photo skies stay bands: an invented gradient looks worse than an honest band. In photos the
+  patches found are dropped, a patchwork of gradients in a posterised photo looks wrong.
+- **A fixed number of colours means flat colours.** Cutting, printing and embroidery need them, so gradients belong
+  to the automatic palette; `--flat` / `TraceOptions.Gradients` turns them off there too.
+- **Soft shadows on a fade are absorbed by it** near the shape that casts them. A ragged dark rim was the alternative.
+- **The flattened picture keeps noise only in 8×8 blocks with an edge.** A compressed fade is noisy everywhere; copied
+  over, that read as the texture of a photo and switched the edge clean-up off.
+- **The stand-in is the average colour** unless a shape on the fade has nearly that colour. A darker one, chosen for
+  contrast, magnified JPEG noise until text rows broke.
+- **Same bytes when there is no fade**, checked on the text bench, the trap pictures and the other styles.
+
+## The engine is written in Rust (owner decision, 2026-12-28)
+
+The owner chose the rewrite. What speaks for it: speed, a small native library (1.2 MB on Windows) and an engine that
+can later run in other places, a browser for example. What it costs: a second toolchain and one native library per
+platform.
+
+- **Exact copy first, improvements after.** The Rust engine had to give the same bytes as the C# one before anything
+  was changed: 473 of 473 traces, among them all 271 pictures the test suite traced, and 1.5 million formatted numbers.
+  Only then were colours and speed worked on, in Rust alone.
+- **One door.** The app, the command line and the tests call `Tracer.Trace` as before; `NativeEngine.cs` hands the
+  pixels over and reads one block of bytes back (`engine/src/ffi.rs`). A format number on both sides turns a stale
+  library into a clear message instead of garbage.
+- **What stays C#:** the app, the command line, reading pictures and PDFs, the SVG, PDF and DXF writers, the preview
+  renderer. They work on the finished drawing and gain nothing from a move.
+- **Rejected: keeping both engines.** Two engines would have to be improved twice. The C# one is deleted; it is in
+  the git history up to `635b208`.
+- **No crates.** The engine takes raw pixels and returns numbers; decoding and compression stay outside.
+
+## A picture's solid colours are kept, only the rest is grouped (2026-12-28)
+
+Grouping similar colours and drawing the average of each group turned cream letters peach, a grey label navy and two
+dark panels into one. A colour that fills an area is not a sample to average, it is what the artist chose.
+
+- **What counts as solid:** a tight group of exact colours in level areas that stands out from the shades around it,
+  or one pure exact colour. "Level" matters: the rings of a steep soft shadow are each one exact shade, but none of
+  them fills an area.
+- **Photos and pages of fades have none by chance:** the group rule applies only when solid colours make up 40 % of
+  the flat pixels. A pure exact colour always counts.
+- **Noise must not split a colour.** Two solid colours have to be further apart than their noise reaches, and pixels
+  between two close ones are decided by their surroundings.
+- **A solid colour does not move,** so a leftover group joins it only from nearer by than two groups join each other.
+- **Default limit 32 instead of 16,** because screenshots have more than 16 real colours. The exact-palette shortcut
+  for pixel art stays at 16: with more colours some of them are edge shades or noise.
+- **Colours that occur only in thin lines are looked for separately.** All their pixels are edge pixels, which the
+  sampling leaves out on purpose, so such a line used to vanish.
+- Result on 47 test pictures: mean colour error on flat areas 0.59 → 0.30 (Oklab × 100), with about as many shapes
+  and points as before.
+
+## A speck joins the neighbour it looks like (2026-12-28)
+
+Small leftover patches went to the neighbour with the longest shared border. A near-white crumb of JPEG noise beside
+a blue shape could turn blue, and edges became ragged. The border length is now weighted by how alike the colours are.
+Not in textured pictures: there neighbouring shades are alike by nature, and specks would grow into webs.
+
+## Few colours do not mean hard edges (2026-12-28)
+
+Auto took every picture with up to 64 colours for pixel art. A logo of three colours, smoothed with 4×4 samples, has
+fewer than that, and its edge shades were drawn as shapes. Shades that lie exactly on the line between the two colours
+beside them, several per pair, are anti-aliasing; hand-picked in-between tones miss that line.
