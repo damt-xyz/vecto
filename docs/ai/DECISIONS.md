@@ -254,6 +254,11 @@ The owner chose the rewrite. What speaks for it: speed, a small native library (
 can later run in other places, a browser for example. What it costs: a second toolchain and one native library per
 platform.
 
+- **The browser page is one file without a server** (`web/`, experiment): engine (WebAssembly), worker and page in a
+  single HTML file of about 1 MB. One worker per trace, ended afterwards: that is how a trace is cancelled and how
+  memory is given back. One thread only, because threads in a browser need special server headers. 96 of 96 test
+  pictures gave the same bytes as on Windows. Whether and where to publish it is the maintainer's decision; the Store
+  app is paid and this would be free.
 - **Exact copy first, improvements after.** The Rust engine had to give the same bytes as the C# one before anything
   was changed: 473 of 473 traces, among them all 271 pictures the test suite traced, and 1.5 million formatted numbers.
   Only then were colours and speed worked on, in Rust alone.
