@@ -14,6 +14,9 @@ public sealed class AppSettings
     public double WindowWidth { get; set; } = 1280;
     public double WindowHeight { get; set; } = 780;
     public bool WindowMaximized { get; set; }
+    /// <summary>Greet at the next start? A settings file from before there was a greeting belongs to someone who
+    /// knows Vecto already.</summary>
+    public bool? ShowWelcome { get; set; }
 
     /// <summary>A `portable.txt` beside the exe flips settings to live there too (the
     /// portable ZIP ships it); otherwise %APPDATA%\Vecto as usual.</summary>
@@ -29,7 +32,7 @@ public sealed class AppSettings
         {
             settings = File.Exists(FilePath)
                 ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new()
-                : new();
+                : new() { ShowWelcome = true };
         }
         catch
         {

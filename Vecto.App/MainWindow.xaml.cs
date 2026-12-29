@@ -29,6 +29,7 @@ public partial class MainWindow : Window
         ViewModel.DetailIndex = _settings.DetailIndex;
         ViewModel.FitRequested += () =>
             Dispatcher.BeginInvoke(FitZoom, System.Windows.Threading.DispatcherPriority.Loaded);
+        Welcome.Closed += again => _settings.ShowWelcome = again;
         Closing += (_, _) =>
         {
             _settings.AutoColors = ViewModel.AutoColors;
@@ -57,8 +58,24 @@ public partial class MainWindow : Window
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
+    /// <summary>To the front, out of the taskbar if need be, as large as it was before.</summary>
+    public void ComeForward()
+    {
+        if (WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(this);
+        Activate();
+    }
+
+    /// <summary>On the very first start; not over a picture the user has just opened.</summary>
+    public void GreetIfNew()
+    {
+        if (_settings.ShowWelcome == true) Welcome.Open(again: false);
+    }
+
+    void OnHelp(object sender, RoutedEventArgs e) => Welcome.Open(again: true);
+
     public void TryLoad(string path)
     {
+        Welcome.Close();
         if (PdfImport.IsPdf(path))
         {
             _ = ViewModel.LoadPdf(path);   // reports its own failures in the status line
@@ -82,6 +99,7 @@ public partial class MainWindow : Window
 
     void OnPaste(object sender, RoutedEventArgs e)
     {
+        Welcome.Close();
         BitmapSource? bmp = null;
         try
         {
@@ -296,6 +314,13 @@ public partial class MainWindow : Window
 
     void OnKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.F1 || (e.Key == Key.Escape && Welcome.IsOpen))
+        {
+            if (e.Key == Key.F1) Welcome.Open(again: true);
+            else Welcome.Close();
+            e.Handled = true;
+            return;
+        }
         if (Keyboard.Modifiers != ModifierKeys.Control) return;
         switch (e.Key)
         {

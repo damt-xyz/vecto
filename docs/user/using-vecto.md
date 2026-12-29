@@ -3,7 +3,8 @@
 ![The Vecto app tracing a colourful landscape badge: the original image on the left, the vector result on the right, with the palette, style and detail settings](../../assets/readme/app.png)
 
 1. **Drop in an image.** Open a file, drag it in or paste with Ctrl + V. PNG, JPG, BMP and GIF work, and transparency
-   is kept. You can also open images with Vecto from File Explorer.
+   is kept. You can also open images with Vecto from File Explorer; they
+   land in the window that is already open.
 2. **Watch it trace.** The vector appears next to the original, with synced zoom and pan. Adjust colors, style or
    detail and it traces again instantly.
 3. **Take your SVG.** Save it as a file or copy it to the clipboard, then paste it into Figma, Illustrator, Inkscape,
@@ -15,6 +16,8 @@
 - **Views of the result:** the vector itself, the segmentation (which pixels went to which color), and the nodes view,
   which draws every path outline with its nodes.
 - **Palette swatches:** the colors Vecto found in the image.
+- **Help** (or F1): three short pages on what Vecto does and how to begin. They open by themselves on the very first
+  start.
 - **Tips:** a small picture (under 256 px on a side) gets a tip to use a bigger version. A picture with color fades
   gets a note when they come out as bands: because a fixed number of colors is set, or because they are too irregular
   for a gradient. One line in the status bar; the result never changes.
