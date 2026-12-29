@@ -20,6 +20,8 @@ internal static class Program
         }
         catch (Exception ex)
         {
+            // "The type initializer for ... threw an exception" says nothing; the reason is inside
+            while (ex is TypeInitializationException { InnerException: { } reason }) ex = reason;
             Console.Error.WriteLine("error: " + ex.Message);
             return 1;
         }
