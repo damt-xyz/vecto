@@ -25,4 +25,26 @@
     <RootNamespace>Vecto.Cli</RootNamespace>
   </PropertyGroup>
 
+  <!-- libSkiaSharp.dylib serves both kinds of Mac at once. The SDK does not pack such a file into a
+       single-file program: it silently stays outside, and PDF input fails on the user's Mac. Keep the
+       half that is needed. -->
+  <Target Name="ThinUniversalLibrary" AfterTargets="ComputeResolvedFilesToPublishList"
+          Condition="'$(PublishSingleFile)' == 'true' and $(RuntimeIdentifier.StartsWith('osx-'))">
+    <PropertyGroup>
+      <MacArch>arm64</MacArch>
+      <MacArch Condition="'$(RuntimeIdentifier)' == 'osx-x64'">x86_64</MacArch>
+      <ThinLibrary>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)libSkiaSharp.dylib</ThinLibrary>
+    </PropertyGroup>
+    <ItemGroup>
+      <UniversalLibrary Include="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'libSkiaSharp.dylib'" />
+    </ItemGroup>
+    <Error Condition="!$([MSBuild]::IsOSPlatform('OSX'))" Text="Publish the single file for $(RuntimeIdentifier) on a Mac (it needs 'lipo'), or use the 'Command-line builds' workflow on GitHub." />
+    <Exec Command="lipo &quot;@(UniversalLibrary)&quot; -thin $(MacArch) -output &quot;$(ThinLibrary)&quot;" />
+    <ItemGroup>
+      <ThinnedLibrary Include="@(UniversalLibrary->'$(ThinLibrary)')" />
+      <ResolvedFileToPublish Remove="@(UniversalLibrary)" />
+      <ResolvedFileToPublish Include="@(ThinnedLibrary)" />
+    </ItemGroup>
+  </Target>
+
 </Project>
