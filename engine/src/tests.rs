@@ -151,8 +151,14 @@ fn a_block_nobody_has_is_refused() {
     assert_eq!(memory::need(1 << 20), Ok(()));
     assert_eq!(memory::need(1 << 60), Err(Halt::OutOfMemory));
     assert_eq!(memory::need(usize::MAX), Err(Halt::OutOfMemory));
-    // asking costs nothing: a trace still works
-    run(&discs(WHITE, &[Rgba::opaque(200, 30, 30)]));
+    // neither asking nor the end of a trace, which gives the reserve back, stops other work
+    let img = discs(WHITE, &[Rgba::opaque(200, 30, 30)]);
+    std::thread::scope(|s| {
+        s.spawn(|| (0..30).for_each(|_| drop(run(&img))));
+        for _ in 0..20_000 {
+            assert!(!memory::is_low());
+        }
+    });
 }
 
 fn map(rows: &[&str]) -> (Vec<i32>, usize, usize) {

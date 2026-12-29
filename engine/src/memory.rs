@@ -24,17 +24,24 @@ static ALLOCATOR: Guarded = Guarded;
 struct Guarded;
 
 /// Gives the reserve back to the system. False if it was gone already.
+fn give_back() -> bool {
+    let p = RESERVED.swap(std::ptr::null_mut(), Ordering::AcqRel);
+    if !p.is_null() {
+        // SAFETY: allocated in Running::new with this layout; the swap makes this thread its only owner
+        unsafe { System.dealloc(p, RESERVE) };
+    }
+    !p.is_null()
+}
+
+/// Makes room in need, and has the running traces stop. False when there is no room to make.
 #[cold]
 fn use_reserve() -> bool {
-    let p = RESERVED.swap(std::ptr::null_mut(), Ordering::AcqRel);
-    if p.is_null() {
-        // another thread has just freed it, or there was none
-        return LOW.load(Ordering::Acquire);
+    if give_back() {
+        LOW.store(true, Ordering::Release);
+        return true;
     }
-    LOW.store(true, Ordering::Release);
-    // SAFETY: allocated in Running::new with this layout; the swap makes this thread its only owner
-    unsafe { System.dealloc(p, RESERVE) };
-    true
+    // perhaps another thread has just done it
+    LOW.load(Ordering::Acquire)
 }
 
 // SAFETY: every call goes to the system allocator, a failed one once more
@@ -80,7 +87,7 @@ impl Drop for Running {
         let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
         *running -= 1;
         if *running == 0 {
-            use_reserve();
+            give_back();
             LOW.store(false, Ordering::Release);
         }
     }
