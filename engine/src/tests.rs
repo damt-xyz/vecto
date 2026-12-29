@@ -207,7 +207,11 @@ fn a_speck_joins_the_neighbour_it_looks_like() {
 
 #[test]
 fn ink_is_told_from_paper() {
-    let is_ink = |img: &Image| scan::ink_mask(img, Cancel::never()).unwrap();
+    let is_ink = |img: &Image| {
+        let tone = scan::Tone::new(img, Cancel::never()).unwrap();
+        let ink = scan::to_ink_paper(&tone.grey(Cancel::never()).unwrap());
+        ink.pixels.chunks_exact(4).map(|p| p[0] == 0).collect::<Vec<bool>>()
+    };
     // faint ink under strongly uneven light
     let lit = picture(160, 120, |x, y| {
         let v = if (30..=32).contains(&y) && (20..140).contains(&x) { 90.0 } else { 250.0 };

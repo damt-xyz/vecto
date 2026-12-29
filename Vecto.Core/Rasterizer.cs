@@ -226,7 +226,9 @@ public static class Rasterizer
         double half = stroke.Width * Math.Sqrt(sx * sy) / 2;
         if (half < 0.05) half = 0.05;
         double r2 = half * half;
-        if (pts.Count == 1)
+        if (stroke.Dash.Length > 0)
+            FillDashes();
+        else if (pts.Count == 1)
             FillSpan(pts[0], pts[0]);
         else
             for (int k = 0; k + 1 < pts.Count; k++) FillSpan(pts[k], pts[k + 1]);
@@ -235,6 +237,35 @@ public static class Rasterizer
         {
             if (q.DistSq(pts[^1]) > 1e-12) pts.Add(q);
             prev = q;
+        }
+
+        void FillDashes()
+        {
+            double scale = Math.Sqrt(sx * sy);
+            int part = 0;
+            double left = stroke.Dash[0] * scale, skip = stroke.DashOffset * scale;
+            while (skip >= left)
+            {
+                skip -= left;
+                part = (part + 1) % stroke.Dash.Length;
+                left = stroke.Dash[part] * scale;
+            }
+            left -= skip;
+            for (int k = 0; k + 1 < pts.Count; k++)
+            {
+                var (a, b) = (pts[k], pts[k + 1]);
+                double length = (b - a).Length, done = 0;
+                while (done < length)
+                {
+                    double next = Math.Min(length, done + left);
+                    if (part % 2 == 0) FillSpan(a + (b - a) * (done / length), a + (b - a) * (next / length));
+                    left -= next - done;
+                    done = next;
+                    if (left > 1e-9) continue;
+                    part = (part + 1) % stroke.Dash.Length;
+                    left = Math.Max(1e-6, stroke.Dash[part] * scale);
+                }
+            }
         }
 
         void FillSpan(Vec2 a, Vec2 b)

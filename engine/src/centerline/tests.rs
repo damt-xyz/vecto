@@ -1,9 +1,11 @@
 use super::circles::{self, Circle};
 use super::hatch::Line;
 use super::junctions;
+use super::ruler;
 use super::skeleton::Sheet;
 use crate::document::StrokePath;
 use crate::geometry::{Cubic, Vec2, dist_to_segment_sq, v2};
+use crate::image::{Image, Rgba};
 use crate::par::Cancel;
 use crate::regions;
 
@@ -121,7 +123,7 @@ fn only_eligible_components_give_circles() {
 }
 
 fn stroke(a: Vec2, b: Vec2, width: f64) -> StrokePath {
-    StrokePath { palette_index: 0, width, closed: false, segments: vec![Cubic::line(a, b)] }
+    StrokePath { palette_index: 0, width, closed: false, segments: vec![Cubic::line(a, b)], dash: None }
 }
 
 #[test]
@@ -269,3 +271,113 @@ fn hatch_lines_overlap_the_same_in_either_direction() {
     assert!(!seed.same(&line(v2(30.0, 0.0), down, -100.0, 10.0)));
     assert!(!seed.same(&line(v2(0.0, 0.0), v2(1.0, 0.0), -10.0, 100.0)));
 }
+
+// -------------------------------------------------------------------- measured in the grey picture
+
+/// A grey drawing: ink where `ink` says so, blurred by sampling, on paper that gets darker to the
+/// right, with noise.
+fn drawing(w: usize, h: usize, noise: f64, ink: impl Fn(Vec2) -> bool) -> Image {
+    let mut img = Image::blank(w, h);
+    let mut seed = 7u32;
+    for y in 0..h {
+        for x in 0..w {
+            let hits = (0..36).filter(|k| ink(v2(x as f64 - 0.25 + (k % 6) as f64 * 0.3, y as f64 - 0.25 + (k / 6) as f64 * 0.3))).count();
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            let paper = 240.0 - 40.0 * x as f64 / w as f64;
+            let v = paper + (40.0 - paper) * hits as f64 / 36.0 + ((seed >> 16) as f64 / 65535.0 - 0.5) * noise;
+            let v = v.round().clamp(0.0, 255.0) as u8;
+            img.set(x, y, Rgba::opaque(v, v, v));
+        }
+    }
+    img
+}
+
+fn measured(img: &Image) -> Vec<ruler::Found> {
+    ruler::measure(img, Cancel::never()).unwrap().strokes
+}
+
+/// The one straight stroke between two places.
+fn between(found: &[ruler::Found], a: Vec2, b: Vec2, slack: f64) -> &ruler::Found {
+    let near = |f: &&ruler::Found| {
+        let ruler::Shape::Line { a: p, b: q } = f.shape else { return false };
+        let close = |u: Vec2, v: Vec2| u.dist_sq(v) <= slack * slack;
+        (close(p, a) && close(q, b)) || (close(p, b) && close(q, a))
+    };
+    let mut hits = found.iter().filter(near);
+    let hit = hits.next().unwrap_or_else(|| panic!("no line from {a:?} to {b:?} in {found:#?}"));
+    assert!(hits.next().is_none(), "two lines from {a:?} to {b:?}");
+    hit
+}
+
+#[test]
+fn hatching_in_a_frame_is_one_line_each() {
+    // 1.5 px lines, 9 px apart, under noise: a threshold leaves crumbs of them
+    let (lo, hi) = (v2(40.0, 40.0), v2(220.0, 160.0));
+    let frame = [(lo, v2(hi.x, lo.y)), (v2(hi.x, lo.y), hi), (hi, v2(lo.x, hi.y)), (v2(lo.x, hi.y), lo)];
+    let hatch: Vec<(Vec2, Vec2)> = (0..24)
+        .filter_map(|k| {
+            let c = lo.x - (hi.y - lo.y) + 12.0 * (k + 1) as f64;
+            let (x0, x1) = (c.max(lo.x), (c + hi.y - lo.y).min(hi.x));
+            (x1 - x0 > 12.0).then(|| (v2(x0, hi.y - (x0 - c)), v2(x1, hi.y - (x1 - c))))
+        })
+        .collect();
+    let img = drawing(260, 200, 40.0, |p| frame.iter().any(|&(a, b)| line(p, a, b, 3.0)) || hatch.iter().any(|&(a, b)| line(p, a, b, 1.5)));
+    let found = measured(&img);
+    for (a, b) in frame {
+        between(&found, a, b, 0.6);
+    }
+    for &(a, b) in &hatch {
+        between(&found, a, b, 0.9);
+    }
+    assert_eq!(found.len(), frame.len() + hatch.len(), "{found:#?}");
+}
+
+#[test]
+fn a_circle_with_a_cross_through_it_is_exact() {
+    let c = v2(120.3, 99.6);
+    let img = drawing(240, 200, 20.0, |p| {
+        ring(p, c, 60.0, 2.5) || line(p, v2(20.0, c.y), v2(220.0, c.y), 1.5) || line(p, v2(c.x, 10.0), v2(c.x, 190.0), 1.5)
+    });
+    let found = measured(&img);
+    assert_eq!(found.len(), 3, "{found:#?}");
+    let round = found.iter().find_map(|f| match f.shape {
+        ruler::Shape::Arc { center, radius, .. } if f.shape.full() => Some((center, radius)),
+        _ => None,
+    });
+    let (center, radius) = round.expect("a full circle");
+    assert!(center.dist_sq(c).sqrt() < 0.1 && (radius - 60.0).abs() < 0.1, "{center:?} {radius}");
+}
+
+#[test]
+fn a_dash_dot_line_is_one_line_with_its_pattern() {
+    // 26 ink, 6 paper, 5 ink, 6 paper; a solid line crosses it in a gap
+    let img = drawing(420, 90, 20.0, |p| {
+        let s = p.x - 20.0;
+        let on = (0.0..370.0).contains(&s) && (s % 43.0 < 26.0 || (32.0..37.0).contains(&(s % 43.0)));
+        (on && (p.y - 45.0).abs() <= 0.8) || line(p, v2(91.0, 5.0), v2(91.0, 85.0), 2.5)
+    });
+    let found = measured(&img);
+    assert_eq!(found.len(), 2, "{found:#?}");
+    let dash = found.iter().find_map(|f| f.dash.as_ref()).expect("dashes");
+    assert_eq!(dash.pattern.len(), 4);
+    for (measured, drawn) in dash.pattern.iter().zip([26.0, 6.0, 5.0, 6.0]) {
+        assert!((measured - drawn).abs() < 0.8, "{:?}", dash.pattern);
+    }
+    // the ink of a pen with round ends is a width longer than its dash
+    let pen = dash.for_round_caps(1.5);
+    assert!((pen.pattern.iter().sum::<f64>() - 43.0).abs() < 0.1 && (dash.pattern[0] - pen.pattern[0] - 1.5).abs() < 1e-9);
+}
+
+#[test]
+fn letters_are_no_lines() {
+    // EHE HEH: bars and stems in a row, the arms of neighbours on one line
+    let bar = |p: Vec2, x: f64, letter: bool| {
+        let (u, v) = (p.x - x, p.y - 40.0);
+        let stem = |at: f64| (at..at + 2.6).contains(&u) && (0.0..18.0).contains(&v);
+        let arm = |at: f64| (0.0..12.0).contains(&u) && (at..at + 2.4).contains(&v);
+        if letter { stem(0.0) || arm(0.0) || arm(7.8) || arm(15.6) } else { stem(0.0) || stem(9.4) || arm(7.8) }
+    };
+    let img = drawing(200, 100, 20.0, |p| (0..9).any(|k| k != 4 && bar(p, 20.0 + 17.0 * k as f64, k % 2 == 0)));
+    assert!(measured(&img).is_empty(), "{:#?}", measured(&img));
+}
+

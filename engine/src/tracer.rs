@@ -3,7 +3,7 @@
 //! deterministic for a given input and options.
 
 use crate::bezier;
-use crate::centerline;
+use crate::centerline::{self, ruler};
 use crate::boundary::{self, ChainUse, Graph};
 use crate::chain;
 use crate::color::Lab;
@@ -50,8 +50,12 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
         }
     };
     let mut p = resolve(options, image);
+    let mut drawn = None;
     let source: Cow<Image> = match p.style {
-        Style::LineArt => Cow::Owned(scan::to_ink_paper(image, ct)?),
+        Style::LineArt => {
+            // what can be measured in the grey picture is drawn from there; the rest goes on
+            Cow::Owned(scan::to_ink_paper(&drawn.insert(ruler::measure(image, ct)?).rest))
+        }
         _ if p.median_prefilter => Cow::Owned(preprocess::median3x3(image, ct)?),
         _ => Cow::Borrowed(image),
     };
@@ -151,7 +155,16 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     report("centerline", 0.4);
     // thin line-work becomes strokes; their pixels relabel to paper first, so the partition still
     // tiles the canvas exactly
-    let strokes = if p.style == Style::LineArt { centerline::extract(&mut labels, &palette, &p, w, h, ct)? } else { Vec::new() };
+    let mut strokes = Vec::new();
+    if let Some(d) = &drawn {
+        strokes = centerline::extract(&mut labels, &palette, &p, d.map.as_deref(), w, h, ct)?;
+        let black = |e: &PaletteEntry| e.color.r < 128;
+        let ink = palette.iter().position(black).unwrap_or_else(|| {
+            palette.push(entry(Rgba::opaque(0, 0, 0), None));
+            palette.len() - 1
+        });
+        strokes.extend(ruler::strokes(&d.strokes, ink));
+    }
     let seg = regions::components(&labels, w, h, ct)?;
     let segment_ms = clock.elapsed().as_millis() as u64;
 
@@ -168,6 +181,8 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     if ramp_lines {
         p.smooth_clamp = math::max(p.smooth_clamp, RAMP_SMOOTH_CLAMP);
     }
+    // the outlines of a drawing's ink are read from the grey picture
+    let img = drawn.as_ref().map_or(img, |d| &d.rest);
     if p.curve_fitting {
         let refined = par::map(graph.chains.len(), ct, |c| refine(&graph.chains[c], img, &color_of, &p))?;
         let mut corners = Vec::with_capacity(refined.len());
@@ -637,7 +652,7 @@ fn resolve(o: &Options, img: &Image) -> Params {
         corner_keep_deg: 55.0,
         // hard pixel edges, or clean ones with few shades: refinement should only confirm the crack
         // position there, not chase anti-aliasing that isn't there
-        subpixel_max_shift: if soft || matches!(style, Style::Crisp | Style::LineArt) { HARD_EDGE_SHIFT } else { 0.75 },
+        subpixel_max_shift: if soft || style == Style::Crisp { HARD_EDGE_SHIFT } else { 0.75 },
         corner_relocate_max_shift: 1.5,
         angle_snap_deg: 1.0,
         // strokes are measured in whole pixels of ink, not by soft edges: no use in being stricter there

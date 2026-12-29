@@ -13,7 +13,7 @@ use std::ffi::c_void;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::AtomicBool;
 
-pub const FORMAT: u32 = 1;
+pub const FORMAT: u32 = 2;
 
 const OK: i32 = 0;
 const CANCELLED: i32 = 1;
@@ -180,7 +180,7 @@ fn encode(t: &Trace) -> Result<Vec<u8>, Halt> {
     let curves = doc.regions.iter().flat_map(|r| &r.loops).chain(doc.strokes.iter().map(|s| &s.segments));
     let curves: usize = curves.map(|c| 4 + 64 * c.len()).sum();
     let mut bytes = Vec::new();
-    let size = curves + t.labels.len() * 4 + doc.regions.len() * 12 + doc.strokes.len() * 16 + doc.palette.len() * 200 + 1024;
+    let size = curves + t.labels.len() * 4 + doc.regions.len() * 12 + doc.strokes.len() * 80 + doc.palette.len() * 200 + 1024;
     bytes.try_reserve_exact(size).map_err(|_| Halt::OutOfMemory)?;
     let mut w = Writer(bytes);
     w.int(doc.width);
@@ -216,6 +216,10 @@ fn encode(t: &Trace) -> Result<Vec<u8>, Halt> {
         w.num(s.width);
         w.flag(s.closed);
         w.curves(&s.segments);
+        let pattern = s.dash.as_ref().map_or(&[][..], |d| &d.pattern);
+        w.int(pattern.len());
+        pattern.iter().for_each(|&v| w.num(v));
+        w.num(s.dash.as_ref().map_or(0.0, |d| d.offset));
     }
 
     for v in [d.text_rows, d.gradient_count, d.chain_count, d.node_count] {

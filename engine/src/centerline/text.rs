@@ -107,31 +107,76 @@ fn extent(c: &Comp, w: usize, cos: f64, sin: f64) -> [f64; 4] {
     e
 }
 
+/// Measures a component in its own directions; nothing when it has no ridge to tell its width.
+fn shape_of(c: &Comp, s: &Sheet) -> Option<Shape> {
+    let widths = ridge_widths(s, c);
+    let (cx, cy) = c.center();
+    let (mut xx, mut xy, mut yy) = (0.0, 0.0, 0.0);
+    for &i in &c.pixels {
+        let (x, y) = ((i % s.w) as f64 - cx, (i / s.w) as f64 - cy);
+        xx += x * x;
+        xy += x * y;
+        yy += y * y;
+    }
+    if widths.is_empty() {
+        return None;
+    }
+    let angle = 0.5 * math::atan2(2.0 * xy, xx - yy);
+    let (cos, sin) = (math::cos(angle), math::sin(angle));
+    let e = extent(c, s.w, cos, sin);
+    Some(Shape { along: e[1] - e[0] + 1.0, across: e[3] - e[2] + 1.0, cos, sin, width: median(&widths) })
+}
+
+/// Tall thin letters reach this many of their own line widths; the finest drafting script has 14.
+const LETTER_FACTOR: f64 = 24.0;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Letter {
+    No,
+    /// A lone frame, compact as it is.
+    Frame,
+    /// Compact like a letter, but alone: a small drawn thing, or a mark such as the A of a section.
+    Lone,
+    Yes,
+}
+
+/// Which components are lettering: marks that are compact for their own line width. A drawn circle
+/// is none, nor is a lone frame; a straight stroke is left out, since hatching consists of those.
+pub fn letters(comps: &[Comp], s: &Sheet) -> Vec<Letter> {
+    let mut compact: Vec<(usize, Shape)> = Vec::new();
+    for (k, c) in comps.iter().enumerate() {
+        let Some(o) = shape_of(c, s) else { continue };
+        let (long, short) = (math::max(o.along, o.across), math::min(o.along, o.across));
+        // ridges of slanted strokes read thin; the widest spot helps, but a solid is no stroke
+        let width = math::max(o.width, math::min(c.width, 2.0 * o.width));
+        if long <= LETTER_FACTOR * (width + THIN_SLACK) && long < 5.0 * short && !is_thin_annulus(c, s.w) {
+            compact.push((k, o));
+        }
+    }
+    let mut letter = vec![Letter::No; comps.len()];
+    for &(k, shape) in &compact {
+        let c = &comps[k];
+        letter[k] = if has_compact_peer(comps, k, &shape, &compact) {
+            Letter::Yes
+        } else if counters(c, shape.width, s.w, 2) == 1 && is_frame(c, &shape, s.w) {
+            Letter::Frame
+        } else {
+            Letter::Lone
+        };
+    }
+    letter
+}
+
 /// Protects components that would only become strokes in part, using a common row direction
 /// through component centres: axis-aligned boxes may overlap in a diagonal word, ink need not.
 pub fn mark_oriented_rows(comps: &mut [Comp], median_width: f64, s: &Sheet) {
     let mut cand: Vec<(usize, Shape)> = Vec::new();
     for (k, c) in comps.iter().enumerate() {
         // the component's own width keeps a long hairline from setting the glyph scale
-        let widths = ridge_widths(s, c);
-        let (cx, cy) = c.center();
-        let (mut xx, mut xy, mut yy) = (0.0, 0.0, 0.0);
-        for &i in &c.pixels {
-            let (x, y) = ((i % s.w) as f64 - cx, (i / s.w) as f64 - cy);
-            xx += x * x;
-            xy += x * y;
-            yy += y * y;
-        }
-        // diagonal ridges can underestimate the median; the widest spot is a safe fallback
-        if widths.is_empty() || c.max_dim as f64 > TEXT_MAX_FACTOR * math::max(median(&widths), c.width) || is_thin_annulus(c, s.w) {
-            continue;
-        }
-        let angle = 0.5 * math::atan2(2.0 * xy, xx - yy);
-        let (cos, sin) = (math::cos(angle), math::sin(angle));
-        let e = extent(c, s.w, cos, sin);
-        let (along, across) = (e[1] - e[0] + 1.0, e[3] - e[2] + 1.0);
-        if math::max(along, across) <= 4.0 * math::min(along, across) {
-            cand.push((k, Shape { along, across, cos, sin, width: median(&widths) }));
+        let Some(o) = shape_of(c, s) else { continue };
+        let compact = math::max(o.along, o.across) <= 4.0 * math::min(o.along, o.across);
+        if compact && c.max_dim as f64 <= TEXT_MAX_FACTOR * math::max(o.width, c.width) && !is_thin_annulus(c, s.w) {
+            cand.push((k, o));
         }
     }
     mark_short_text(comps, &cand, median_width, s.w);

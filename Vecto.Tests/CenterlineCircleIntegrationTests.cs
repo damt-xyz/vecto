@@ -53,13 +53,10 @@ public class CenterlineCircleIntegrationTests
     }
 
     [Fact]
-    public void WholeComponentRingIsNotDuplicated()
+    public void ALoneRingIsOneCircle()
     {
         var doc = Trace(Ring);
-        // Identical source on accepted edcaa6a produces eight open pieces.
-        // This fixture guards unchanged legacy behavior, not canonical admission.
-        Assert.Equal(8, doc.Strokes.Count);
-        Assert.All(doc.Strokes, stroke => Assert.False(stroke.Closed));
+        Assert.True(Assert.Single(doc.Strokes).Closed);
         // Supported whole-component control: five r65/width9 rings plus one long line.
         new CenterlineTests().CadCircleRowWithDrawingLine_KeepsFiveClosedStrokes(false);
     }
@@ -106,8 +103,7 @@ public class CenterlineCircleIntegrationTests
     {
         var a = kind switch { "diameter" => new Vec2(50, 100), "chord" => new Vec2(58, 76), _ => new Vec2(50, 60) };
         var b = kind switch { "diameter" => new Vec2(130, 100), "chord" => new Vec2(122, 76), _ => new Vec2(130, 60) };
-        // the crossing line destroys the ring's empty inside: it must stay, and never be
-        // replaced by a completed circle
+        // the ring is one circle and the line stays a line of its own
         var doc = Trace(p => Ring(p) || Solid(p) || Distance(p, a, b) <= 1.5);
         Assert.NotEmpty(doc.Strokes);
         var rendered = Rasterizer.Render(doc);
@@ -117,7 +113,9 @@ public class CenterlineCircleIntegrationTests
             Assert.True(rendered.GetPixel((int)p.X, (int)p.Y).R < 128,
                 $"{kind} source ink lost at {p}");
         }
-        if (kind != "tangent") Assert.DoesNotContain(doc.Strokes, s => s.Closed);
+        if (kind == "tangent") return;
+        Assert.Single(doc.Strokes, s => s.Closed);
+        Assert.Contains(doc.Strokes, s => !s.Closed && s.Segments.Count == 1 && s.Segments[0].IsLine(.05) && (s.Segments[0].P3 - s.Segments[0].P0).Length > 50);
     }
 
     static T Dxf<T>(string name, params object[] args) =>

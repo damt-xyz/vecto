@@ -14,9 +14,11 @@
 
 mod arcs;
 mod circles;
+pub mod dashes;
 mod hatch;
 mod junctions;
 mod local;
+pub mod ruler;
 mod sides;
 mod skeleton;
 #[cfg(test)]
@@ -35,7 +37,9 @@ use crate::netsort::sort_f64;
 use crate::options::Params;
 use crate::par::{Cancel, Halt};
 use crate::regions;
+use ruler::Spot;
 use skeleton::Sheet;
+use text::Letter;
 use std::f64::consts::PI;
 use walk::{Run, Walker};
 
@@ -76,7 +80,10 @@ impl Comp {
 
 /// Replaces the line-like ink with strokes and relabels their pixels to paper in place. Returns
 /// the strokes in scan order.
-pub fn extract(labels: &mut [i32], palette: &[PaletteEntry], p: &Params, w: usize, h: usize, ct: Cancel) -> Result<Vec<StrokePath>, Halt> {
+///
+/// `drawn` tells about the strokes that were found before: small ink beside them belongs to the
+/// drawing, elsewhere it is lettering, and arrowheads stay filled.
+pub fn extract(labels: &mut [i32], palette: &[PaletteEntry], p: &Params, drawn: Option<&[Spot]>, w: usize, h: usize, ct: Cancel) -> Result<Vec<StrokePath>, Halt> {
     let lum = |c: Rgba| 0.299 * c.r as f64 + 0.587 * c.g as f64 + 0.114 * c.b as f64;
     let (mut ink, mut paper) = (0, 0);
     for c in 1..palette.len() {
@@ -88,54 +95,12 @@ pub fn extract(labels: &mut [i32], palette: &[PaletteEntry], p: &Params, w: usiz
         }
     }
     let mask: Vec<i32> = labels.iter().map(|&l| if l == ink as i32 { 0 } else { -1 }).collect();
-    let seg = regions::components(&mask, w, h, ct)?;
-    if seg.count() == 0 {
-        return Ok(Vec::new());
-    }
-    let mut comps: Vec<Comp> = seg
-        .area
-        .iter()
-        .map(|&n| Comp {
-            pixels: Vec::with_capacity(n as usize),
-            min_x: w as i32,
-            min_y: h as i32,
-            max_x: 0,
-            max_y: 0,
-            max_dim: 0,
-            width: 0.0,
-            text_row: false,
-            centerline: false,
-        })
-        .collect();
-    for (i, &id) in seg.id.iter().enumerate() {
-        if id >= 0 {
-            let c = &mut comps[id as usize];
-            let (x, y) = ((i % w) as i32, (i / w) as i32);
-            c.pixels.push(i);
-            (c.min_x, c.max_x) = (c.min_x.min(x), c.max_x.max(x));
-            (c.min_y, c.max_y) = (c.min_y.min(y), c.max_y.max(y));
-        }
-    }
-    let mut sheet = Sheet::new(seg.id, w, h);
-    ct.check()?;
-    let widths: Vec<f64> = (0..w * h).filter(|&i| sheet.skel[i]).map(|i| sheet.width[i]).collect();
-    if widths.is_empty() {
-        return Ok(Vec::new());
-    }
-    let median_width = median(&widths);
-
-    for c in &mut comps {
-        let deepest = c.pixels.iter().map(|&i| sheet.dt[i]).max().unwrap_or(0);
-        c.width = 2.0 * (deepest as f64).sqrt() - 1.0;
-        c.max_dim = c.box_w().max(c.box_h());
-        c.centerline = text::is_line_like(c, median_width);
-    }
-    text::mark_rows(&mut comps, median_width, &sheet);
-    text::mark_oriented_rows(&mut comps, median_width, &sheet);
+    let Some((mut sheet, comps, median_width)) = analyse(&mask, drawn, w, h, ct)? else { return Ok(Vec::new()) };
 
     // components of mixed width (a solid attached to thin linework) give up only the ink their
     // thin parts actually stroke; they are also the only ones whose circles need a separate look
-    let local: Vec<bool> = comps.iter().map(|c| !c.centerline && text::local_eligible(c, median_width)).collect();
+    let solid = |c: &Comp| drawn.is_some_and(|d| c.pixels.iter().any(|&i| d[i] == Spot::Solid));
+    let local: Vec<bool> = comps.iter().map(|c| !c.centerline && text::local_eligible(c, median_width) && !solid(c)).collect();
     let circles = circles::propose(&sheet, &local, ct)?;
 
     let prune_len = ((2.0 * median_width).ceil() as usize).max(2);
@@ -182,6 +147,90 @@ pub fn extract(labels: &mut [i32], palette: &[PaletteEntry], p: &Params, w: usiz
     junctions::repair(&mut strokes, &circles, &local, &sheet);
     local::release_ink(&strokes, &local, &sheet, labels, paper as i32);
     Ok(strokes)
+}
+
+/// The connected pieces of ink, what kind each one is, and the usual width of a line; nothing on an
+/// empty sheet.
+type Analysis = Option<(Sheet, Vec<Comp>, f64)>;
+
+fn analyse(mask: &[i32], drawn: Option<&[Spot]>, w: usize, h: usize, ct: Cancel) -> Result<Analysis, Halt> {
+    let seg = regions::components(mask, w, h, ct)?;
+    if seg.count() == 0 {
+        return Ok(None);
+    }
+    let mut comps: Vec<Comp> = seg
+        .area
+        .iter()
+        .map(|&n| Comp {
+            pixels: Vec::with_capacity(n as usize),
+            min_x: w as i32,
+            min_y: h as i32,
+            max_x: 0,
+            max_y: 0,
+            max_dim: 0,
+            width: 0.0,
+            text_row: false,
+            centerline: false,
+        })
+        .collect();
+    for (i, &id) in seg.id.iter().enumerate() {
+        if id >= 0 {
+            let c = &mut comps[id as usize];
+            let (x, y) = ((i % w) as i32, (i / w) as i32);
+            c.pixels.push(i);
+            (c.min_x, c.max_x) = (c.min_x.min(x), c.max_x.max(x));
+            (c.min_y, c.max_y) = (c.min_y.min(y), c.max_y.max(y));
+        }
+    }
+    let sheet = Sheet::new(seg.id, w, h);
+    ct.check()?;
+    let widths: Vec<f64> = (0..w * h).filter(|&i| sheet.skel[i]).map(|i| sheet.width[i]).collect();
+    if widths.is_empty() {
+        return Ok(None);
+    }
+    let median_width = median(&widths);
+
+    for c in &mut comps {
+        let deepest = c.pixels.iter().map(|&i| sheet.dt[i]).max().unwrap_or(0);
+        c.width = 2.0 * (deepest as f64).sqrt() - 1.0;
+        c.max_dim = c.box_w().max(c.box_h());
+        let big = c.max_dim as f64 > text::TEXT_MAX_FACTOR * median_width;
+        let has = |what: Spot| drawn.is_some_and(|d| c.pixels.iter().any(|&i| d[i] == what));
+        c.centerline = text::is_line_like(c, median_width) && (big || drawn.is_none() || has(Spot::Beside)) && !has(Spot::Solid);
+    }
+    text::mark_rows(&mut comps, median_width, &sheet);
+    text::mark_oriented_rows(&mut comps, median_width, &sheet);
+    Ok(Some((sheet, comps, median_width)))
+}
+
+/// Lettering in a two-colour picture, with the pixels right beside it.
+pub struct Lettering {
+    /// Pixels of letters.
+    pub sure: Vec<bool>,
+    /// Number of the lone mark a pixel belongs to, or -1.
+    pub lone: Vec<i32>,
+    pub lone_count: usize,
+    /// Pixels of small lone frames.
+    pub frames: Vec<usize>,
+}
+
+pub fn lettering(ink: &[i32], w: usize, h: usize, ct: Cancel) -> Result<Lettering, Halt> {
+    let mut l = Lettering { sure: vec![false; w * h], lone: vec![-1; w * h], lone_count: 0, frames: Vec::new() };
+    let Some((sheet, comps, _)) = analyse(ink, None, w, h, ct)? else { return Ok(l) };
+    for (c, letter) in comps.iter().zip(text::letters(&comps, &sheet)) {
+        if letter == Letter::Frame {
+            l.frames.extend(&c.pixels);
+        }
+        for around in c.pixels.iter().map(|&i| sheet.around(i)) {
+            match letter {
+                Letter::No | Letter::Frame => break,
+                Letter::Yes => around.into_iter().for_each(|i| l.sure[i] = true),
+                Letter::Lone => around.into_iter().for_each(|i| l.lone[i] = l.lone_count as i32),
+            }
+        }
+        l.lone_count += (letter == Letter::Lone) as usize;
+    }
+    Ok(l)
 }
 
 pub fn median(values: &[f64]) -> f64 {
@@ -262,7 +311,7 @@ fn build_stroke(pixels: &[usize], closed: bool, width: f64, ink: usize, p: &Para
             simple.windows(2).map(|s| Cubic::line(s[0], s[1])).collect()
         }
     };
-    (!segments.is_empty()).then_some(StrokePath { palette_index: ink, width, closed, segments })
+    (!segments.is_empty()).then_some(StrokePath { palette_index: ink, width, closed, segments, dash: None })
 }
 
 /// Centre lines fit far tighter than boundaries: a boundary's wiggle costs nothing, but a stroke is

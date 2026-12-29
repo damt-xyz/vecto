@@ -87,7 +87,7 @@ pub fn propose(chains: &[Run], owned: &[bool], walker: &Walker, id: i32, s: &She
     };
     Ok((0..lines.len())
         .filter(|&k| wanted(k))
-        .map(|k| StrokePath { palette_index: ink, width: lines[k].width, closed: false, segments: vec![Cubic::line(lines[k].a, lines[k].b)] })
+        .map(|k| StrokePath { palette_index: ink, width: lines[k].width, closed: false, segments: vec![Cubic::line(lines[k].a, lines[k].b)], dash: None })
         .collect())
 }
 
