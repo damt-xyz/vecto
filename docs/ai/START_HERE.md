@@ -15,11 +15,11 @@ https://apps.microsoft.com/detail/9PM61P4NC8J2) and free/open-source on GitHub R
 product site is Store-first at https://vecto.damt.xyz/ (`site/`, deploys from
 `main`). Beyond the release, `dev` carries the unreleased CAD/PDF/DXF arc (Line art mode,
 centerline strokes, clean primitives, source-supported arc/attached-line recovery, PDF
-in/out, DXF R12) — see CHANGELOG "Unreleased". The Rust engine, truer colours, small text and
-gradients wait in pull requests, see `HANDOFF.md`. Release and Store details in `STATUS.md`.
+in/out, DXF R12) — see CHANGELOG "Unreleased". The Rust engine, truer colours, small text, gradients and
+the new app are merged into `dev`, not released, see `HANDOFF.md`. Release and Store details in `STATUS.md`.
 **Current priority** (owner, 2026-12-07, see ROADMAP): (1) better small text in JPEGs — done 2026-12-27;
 (2) real gradient fills — done 2026-12-27. The owner then chose to rewrite the engine in Rust (2026-12-28), with
-truer colours and speed on top — done. What comes next is the owner's call.
+truer colours and speed on top — done. Next: real sizes in millimetres (2026-12-29), see `HANDOFF.md`.
 **CAD / line-art work is on the back burner** — do not schedule it unless the owner asks (issue #1 stays open).
 The v0.4.5 must-haves in ROADMAP still apply to that release.
 

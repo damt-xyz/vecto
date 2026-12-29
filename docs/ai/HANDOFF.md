@@ -4,29 +4,24 @@ Current state for the next person or AI agent.
 
 ## State
 
-- **The tracing engine is Rust now.** Branch `feat/rust-engine`, not merged. It lives in `engine/`; C# keeps the app, the
-  command line, the picture and drawing types, the SVG/PDF/DXF writers and `NativeEngine.cs`, the door to the engine.
-  The C# engine is deleted.
-- `dev` is at `f34de47`. Pull requests #7 (licence), #8 (small text), #9 (export fix) and #10 (gradients) are open;
-  `feat/rust-engine` contains all four. `main` and releases untouched; the last release is v0.4.4.
-- Checks on the branch: Release build 0 warnings / 0 errors, 415 .NET tests, 31 Rust tests, clippy, the app's
-  self-test, and `packaging/windows/build.ps1 -SkipMsix`, which now runs every program alone from an empty folder.
-  An independent review on 2026-12-28 found ten problems; all are fixed except 1 px wide diagonal lines (below).
-  CI runs the tests on Windows, Linux and macOS and compares the drawings. Not run: the store package, the CAD quality
-  matrix, the Python CAD tools' tests, the site build.
-
-- **Open pull requests, in this order:** #11 `feat/rust-engine` → `dev` (contains #7-#10); on top of it, independent of
-  each other: #13 `feat/cleaner-shapes` (new curve fitter, junctions, colour search), #14 `feat/one-window` (one window,
-  welcome pages), `feat/line-drawings` (on #13), #12 `feat/web-engine` (the engine in a web page, experiment). All of them together were merged locally on
-  2026-12-29 without conflicts, and the tests passed.
+- **The tracing engine is Rust now** and merged into `dev`. It lives in `engine/`; C# keeps the app, the command line, the
+  picture and drawing types, the SVG/PDF/DXF writers and `NativeEngine.cs`, the door to the engine. The C# engine is deleted.
+- **Merged into `dev` on 2026-12-29** with the maintainer's yes: pull requests #7 to #11 and #13 to #19. `main` and releases
+  are untouched; the last release is v0.4.4.
+- **Open:** only #12 `feat/web-engine` (the engine in a web page), an experiment without a decision.
+- Checks on the merged state: Release build 0 warnings / 0 errors, 441 .NET tests, the app's self-test. Windows and Linux
+  passed in CI for #18 and #19. The Mac checks did not all run there (GitHub had no Mac free): look at the run on `dev`.
+  Not run: the CAD quality matrix, the Python CAD tools' tests.
+  Not tried: the real Store (licence, prices, purchases), touch, screen readers, several monitors, Windows 10.
 
 ## What changed for users (all unreleased, see CHANGELOG)
 
 Colours come out as they are in the picture, up to 32 of them on automatic; thin lines no longer vanish; logos with
 smoothed edges get fewer shapes; large pictures trace two to three times faster than in
 0.4.4, small ones about as fast (the often quoted 7.7 s for 12 megapixels was the C# engine of `feat/gradient-fills`,
-not a release); small text and gradients from the open pull
-requests. A slow PDF no longer replaces a newer picture, and `vecto render` / `vecto bench` refuse to write over their
+not a release); small text is readable and gradients are real gradients. In the app: a new look, one window, change, join
+or remove colours, transparent background, several pictures at once, phone photos upright, line drawings.
+A slow PDF no longer replaces a newer picture, and `vecto render` / `vecto bench` refuse to write over their
 input.
 
 ## Decisions
@@ -38,6 +33,11 @@ input.
   the steps are in `docs/store/SUBMISSION.md` section 4. The texts on the website and in the README go live with `main`: merge
   them there only when the Store has changed.
 - Work goes through pull requests into `dev`, merged with a merge commit once CI passes. `main` and releases only on the maintainer's explicit request.
+
+## Next (maintainer, 2026-12-29)
+
+**Real sizes**: type the width in millimetres, and SVG, PDF and DXF come out that size, for cutters and CAD. Not started.
+After that, more languages (ROADMAP v0.4.6). The web version waits; the maintainer chose the app first.
 
 ## Priorities (maintainer, 2026-12-07)
 
