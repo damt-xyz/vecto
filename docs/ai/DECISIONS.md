@@ -302,6 +302,21 @@ Small leftover patches went to the neighbour with the longest shared border. A n
 a blue shape could turn blue, and edges became ragged. The border length is now weighted by how alike the colours are.
 Not in textured pictures: there neighbouring shades are alike by nature, and specks would grow into webs.
 
+## Three free pictures a day, unlimited by the month or for life (owner decision, 2026-12-29)
+
+Replaces the 15-day trial, whose enforcement needed a trusted clock and a protected start date. A daily number needs neither.
+
+- **What is limited:** different pictures exported or copied per day, not traces. People have to see that a picture comes
+  out well before they pay, and trying settings must not cost anything. A picture is recognised by its pixels.
+- **Lifetime is the app's own price, the free version is its trial without an end.** The other way, a free app with two
+  add-ons, looks better in the Store list ("Free"), but then earlier buyers can only be told from new users by their
+  purchase date, online, and a mistake there makes someone pay twice. This way their licence simply says "bought".
+- **When in doubt, no limit.** Only a clear "not paid" from Windows switches the counter on.
+- **The counter is a plain file** (`today.json`), no lock: the free edition without a limit is one download away, and the
+  source is open. Effort against cheating would only hit honest users.
+- **The free edition does not contain the code at all** (`-p:Shop=None`, see `Vecto.App/Shops/`). So "no network code" stays
+  true for it, and the 25 MB of Windows interfaces stay out of the download.
+
 ## Few colours do not mean hard edges (2026-12-28)
 
 Auto took every picture with up to 64 colours for pixel art. A logo of three colours, smoothed with 4×4 samples, has

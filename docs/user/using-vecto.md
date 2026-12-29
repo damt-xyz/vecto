@@ -38,6 +38,12 @@
 
 Vecto remembers your last settings; see [Install](install.md#where-your-settings-live).
 
+## Pictures a day (Microsoft Store version)
+
+Without paying you can export or copy 3 different pictures a day; how many are left is written under the export button. The
+same picture again, in another format or with other settings, does not count, and neither do the four examples. The
+download from GitHub has no limit.
+
 ## Speed
 
 A 512 px picture traces in about 0.06 seconds and a 12-megapixel one in about 1.7 seconds on a 16-core PC, so you can

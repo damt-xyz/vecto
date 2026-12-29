@@ -33,7 +33,10 @@ input.
 
 - **The engine moves to Rust**, chosen by the maintainer on 2026-12-28; improvements go into the Rust engine. See
   DECISIONS.
-- The free trial is **15 days**. How the app enforces it is not designed yet.
+- **3 free pictures a day** in the Store version, unlimited for $3.99 a month or $29 (later $49) once (maintainer,
+  2026-12-29). Replaces the 15-day trial. Built (`DailyLimit.cs`, `Shops/`, `OfferPanel`), not yet tried with the real Store;
+  the steps are in `docs/store/SUBMISSION.md` section 4. The texts on the website and in the README go live with `main`: merge
+  them there only when the Store has changed.
 - Work goes through pull requests into `dev`, merged with a merge commit once CI passes. `main` and releases only on the maintainer's explicit request.
 
 ## Priorities (maintainer, 2026-12-07)
@@ -68,7 +71,7 @@ Measure tracing changes on real JPEG inputs before and after, and show the pictu
 ## Other work (when the maintainer asks)
 
 - v0.4.5 must-haves: first-run onboarding, and one running window that receives files.
-- Trial enforcement (15 days) for the Store build.
+- Test the Store edition in a package flight, then change over (`docs/store/SUBMISSION.md`).
 - Release builds: run `packaging/windows/build.ps1` for Windows and the "Command-line builds" workflow for the
   command line on all systems.
 - Before a release: input size limits, and the move to .NET 10 (.NET 8 is out of support since November 2026).

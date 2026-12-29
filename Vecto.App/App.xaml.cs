@@ -69,6 +69,7 @@ public partial class App : Application
             OneWindowSmoke.Run();
             WelcomePanel.Smoke();
             PictureView.Smoke();
+            LimitSmoke.Run();
             Shutdown(0);
         }
         catch (Exception ex)

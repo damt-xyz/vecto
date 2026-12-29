@@ -22,4 +22,23 @@
     <ApplicationIcon>..\assets\vecto.ico</ApplicationIcon>
   </PropertyGroup>
 
+  <!-- Which edition: "None" is the free one without a limit and the default. "Store" is for the Microsoft Store and the
+       only one that knows how to sell; it needs the Windows interfaces, about 25 MB. "Pretend" is for trying it out. -->
+  <PropertyGroup>
+    <Shop Condition="'$(Shop)' == ''">None</Shop>
+    <TargetFramework Condition="'$(Shop)' == 'Store'">net8.0-windows10.0.17763.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Shops\*.cs" />
+    <Compile Include="Shops\$(Shop).cs" />
+  </ItemGroup>
+
+  <!-- 89 MB of debugging data that the PDF library's package brings along; nobody needs it to run Vecto -->
+  <Target Name="LeaveOutSkiaSymbols" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'libSkiaSharp.pdb'" />
+    </ItemGroup>
+  </Target>
+
 </Project>

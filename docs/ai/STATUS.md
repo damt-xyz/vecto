@@ -6,7 +6,8 @@ marked otherwise.
 
 **Since the snapshot:** the tracing engine moved from C# to Rust (`engine/`, 2026-12-28, branch
 `feat/rust-engine`). CAD work is on the back burner by the owner's decision of 2026-12-07; VEC-143
-(hatch recovery) was delivered to `dev` before that. The intended trial period is 15 days.
+(hatch recovery) was delivered to `dev` before that. The 15-day trial was replaced on 2026-12-29 by 3 free pictures a day
+(see DECISIONS).
 
 ## Shipped / live
 - **v0.4.4 — last locally verified release (as of 2026-11-04)**: released 2026-10-15
@@ -53,7 +54,6 @@ marked otherwise.
   sample, not the CAD gate) measured 369 strokes vs 7,079 filled paths, 4.95% by the original
   7,448-path denominator — a 2026-10 conservatism measurement, not a current rate.
 - **In-app "rate on the Store" prompt** — link `ms-windows-store://review/?productid=9PM61P4NC8J2`, shown once after a couple of successful traces (never on first launch). Highest-leverage post-launch item; not built yet.
-- **App-owned 24-hour trial enforcement** — see the trial section below.
 - Engine: sub-pixel junction relaxation (see ROADMAP); Phase 4 UX (palette editor, tracing wizard).
 
 ## Owner decisions pending / in flight
@@ -84,7 +84,7 @@ marked otherwise.
   faithful independent SVG renderer (details in ALGORITHM_INDEX.md).
 
 ## App-owned 24-hour trial enforcement (backlog need, owner-reported 2026-10-19)
-*(The owner has since set the intended period to 15 days; the need to enforce it in the app stands.)*
+*(Superseded on 2026-12-29: no trial period any more, but 3 free pictures a day, see DECISIONS.)*
 The owner reports that the Store-configured one-day trial still allows use after 24 hours.
 This is an owner observation, not an independently diagnosed Store-platform defect. The app
 must enforce the intended trial period itself: check expiry at launch, during a session that

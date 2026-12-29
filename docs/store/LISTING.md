@@ -21,8 +21,14 @@ What you can do:
 • Straight edges become true straight lines, circles become exact circles
 • No hairline gaps between shapes — clean edges at any size
 • Pick the number of colors, or let Vecto decide
-• Export SVG or PNG, or copy to the clipboard
-• Batch-convert from the command line with the included vecto CLI
+• Export SVG, PNG, PDF or DXF, or copy to the clipboard
+
+What it costs:
+
+• Free: every feature, and 3 different pictures a day to export, for as long as you
+  like. Choose "Free trial" on this page; it does not run out
+• Unlimited exports: buy Vecto once, or subscribe by the month inside the app
+  (renews every month until you cancel in your Microsoft account)
 
 Works best with flat-color artwork:
 
@@ -37,14 +43,13 @@ Not a good fit:
 • Small or low-resolution images (thumbnails, icons around 128 px): fine detail is lost, so use the largest version you have
 • Photos and painterly art: they come out posterized, not photo-real
 
-Everything runs on your own computer — nothing is uploaded, and no account is
-needed. Vecto is a one-time purchase, not a subscription, and it's open source;
-buying it on the Store directly supports development.
+Everything runs on your own computer, and nothing is uploaded. Vecto is open
+source; paying for it on the Store directly supports development.
 
 ## Short description (optional, ~270 chars — shows near the top of the listing)
 Turn PNG and JPG images into clean, editable SVG vectors — true lines and
-exact circles, no gaps between shapes, live side-by-side preview. Runs on your
-computer. One-time purchase, no subscription; open source.
+exact circles, no gaps between shapes, live comparison. Runs on your computer.
+Free for 3 pictures a day; unlimited once or by the month.
 
 ## Product features (optional — up to 20 short bullets, one per row)
 - PNG, JPG, BMP or GIF in — clean SVG out
@@ -52,9 +57,9 @@ computer. One-time purchase, no subscription; open source.
 - Exact straight lines and true circles
 - No hairline gaps between shapes
 - Automatic or manual color count
-- Export SVG or PNG, or copy to clipboard
-- 100% offline — nothing is uploaded
-- Command-line tool included for batch jobs
+- Export SVG, PNG, PDF or DXF, or copy to clipboard
+- Works offline — nothing is uploaded
+- Free for 3 pictures a day, without an end
 
 ## What's new in this version
 Version 0.4.3 — cleaner traces
@@ -91,7 +96,8 @@ Photo & video (or: Productivity; Photo & video fits a design tool better)
 
 ## Privacy questionnaire
 - Does the app access, collect or transmit personal information? **No.**
-  (No network code exists in the app; nothing leaves the machine.)
+  (Pictures never leave the machine. The app asks Windows' own Store interface for the licence and the prices; it
+  receives and sends no personal information itself.)
 - Privacy policy URL: `https://vecto.damt.xyz/privacy/`
 
 ## Screenshots (v0.4.3 presentation set — upload in this order)
@@ -106,7 +112,8 @@ Optional 16:9 hero image: vecto-hero-art-16x9-no-text.
 No violence, no user content, no data collection → rates EVERYONE / 3+ everywhere.
 
 ## Pricing & availability
-**$7.99 USD** base price · one-time purchase, no subscription, no free trial · public.
+The app: **$29 USD** base price (lifetime; later $49) · **free trial: Unlimited** · public. Plus one add-on, the monthly
+subscription at **$3.99 USD**. Step by step in [SUBMISSION.md](SUBMISSION.md#4-pricing-and-availability).
 Set the single base price and let the Store auto-localize it to comparable local price
 points across all markets (€7.99, £6.99, etc.) — no per-market/PPP overrides; sanity-check
 US / EU / UK / CA / AU in the conversion table before publishing. The free open-source
@@ -114,7 +121,10 @@ build stays on GitHub for anyone who prefers it (that is also the affordability 
 lower-income markets, so no regional discounting is needed).
 
 ## Notes for certification (the free-text box)
-Desktop image-to-vector tracer (win32 full trust). Fully offline by design — the
-app makes no network calls. To test: open any PNG or JPG (Open button, paste, or
-drag & drop); the right pane shows the traced vector next to the original;
-"Export SVG…" writes the output file.
+Desktop image-to-vector tracer (win32 full trust). Tracing is fully offline; only the
+Store interface of Windows (Windows.Services.Store) is asked for the licence and prices.
+To test: open any PNG or JPG (Open picture, paste, or drag & drop, or one of the four
+examples on the start page); pull the divider to compare; "Export SVG" writes the file.
+With a trial licence, 3 different pictures a day can be exported (the examples do not
+count). The line under the export button shows how many are left, and "Get unlimited"
+opens the two purchase options: the full app, and the monthly subscription add-on.

@@ -46,6 +46,18 @@ jobs:
             throw "app smoke failed with exit code $($app.ExitCode)"
           }
 
+      - name: Store edition - build and smoke
+        run: |
+          dotnet build Vecto.App -c Release -p:Shop=Store
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $app = Start-Process ./Vecto.App/bin/Release/net8.0-windows10.0.17763.0/Vecto.exe --smoke -PassThru
+          $null = $app.Handle
+          if (-not $app.WaitForExit(120000)) { $app.Kill(); throw "store smoke did not finish" }
+          if ($app.ExitCode -ne 0) {
+            Get-Content "$env:TEMP/vecto-smoke-error.log" -ErrorAction SilentlyContinue
+            throw "store smoke failed with exit code $($app.ExitCode)"
+          }
+
       - name: Trace all pictures
         shell: bash
         run: tools/ci/drawings.sh "$PWD/Vecto.Cli/bin/Release/net8.0/vecto.exe" "$PWD/_drawings"

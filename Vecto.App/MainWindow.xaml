@@ -117,6 +117,11 @@
                                 <Button x:Name="Export" Content="Export SVG" Click="OnExport" IsEnabled="{Binding HasResult}" Height="42"
                                         FontSize="15" Style="{StaticResource AccentButton}" ToolTip="Ctrl + S"/>
                             </DockPanel>
+                            <DockPanel x:Name="Today" Margin="0,11,0,0" Visibility="Collapsed">
+                                <Button DockPanel.Dock="Right" Content="Get unlimited" Click="OnUnlimited" Style="{StaticResource LinkButton}"/>
+                                <TextBlock x:Name="LeftToday" FontSize="12" Foreground="{DynamicResource VFgMuted}" VerticalAlignment="Center"
+                                           ToolTip="Free: 3 different pictures a day. Exporting the same picture again does not count."/>
+                            </DockPanel>
                         </StackPanel>
                     </Border>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
@@ -300,5 +305,6 @@
             <TextBlock x:Name="ToastText" TextWrapping="Wrap" Foreground="{DynamicResource VToastText}" AutomationProperties.LiveSetting="Assertive"/>
         </Border>
         <local:WelcomePanel x:Name="Welcome"/>
+        <local:OfferPanel x:Name="Offers"/>
     </Grid>
 </Window>

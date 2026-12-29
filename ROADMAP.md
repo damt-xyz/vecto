@@ -96,13 +96,8 @@ Vecto stays in beta: every release is 0.4.x.
   (`tools/line_drawings`) and looks right on five scanned book pages from before 1923. Also open:
   app-side PDF page picker; steam-engine render for the showcase; perf watch beyond 14k-px sheets. Keeping real
   glyphs filled and legible stays mandatory. Deskew and OCR/editable-text recognition stay optional/later.
-- **App-owned 15-day Windows trial enforcement** (length confirmed by the owner 2026-12-07; first reported
-  2026-10-19, when a Store-configured trial reportedly still allowed use after it ended — owner observation, not
-  an independently diagnosed platform defect). The app must enforce expiry itself — at launch, during a session
-  that crosses the deadline, and on resume — while preserving paid entitlements. Scoped design still needed: trial
-  start event, authoritative time source, persisted state scope, offline policy, clock rollback/timezone,
-  reinstall/state-reset, practical tamper limits. No hosted service, deployment or account collection assumed;
-  nothing implemented or released.
+- ~~**App-owned 15-day Windows trial enforcement**~~ — replaced on 2026-12-29 by 3 free pictures a day (built, not yet
+  tried with the real Store; see DECISIONS and `docs/store/SUBMISSION.md`).
 - ~~**Small text in JPEGs**~~ — done on `dev`, see Priorities above.
 - **JPEG tile patterns** (pattern-tiles-style JPEGs): noisy smoothing per chain (fewer passes on curved chains) to
   recover the last realistic regression vs 0.4.2.

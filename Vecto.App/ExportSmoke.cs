@@ -29,6 +29,7 @@ internal static class ExportSmoke
         vm.LoadFile(first);
         WaitForResult(vm);
         Require(vm.SuggestedName == "first.svg" && Shows(vm, Red), "first image is exportable under its own name");
+        var picture = vm.Picture;
 
         // no dispatcher turn between these two lines: the second trace cannot have finished yet
         resultChanges = 0;
@@ -42,6 +43,7 @@ internal static class ExportSmoke
         WaitForResult(vm);
         Require(Shows(vm, Blue) && !Shows(vm, Red), "the second image's own drawing is exportable");
         Require(vm.Draw() != null && vm.DrawOutlines(1) != null, "the new drawing is shown");
+        Require(picture != null && vm.Picture != null && vm.Picture != picture, "another picture is told from the first");
 
         // changing a setting keeps the drawing of the same image available while it is traced again
         vm.DetailIndex = 2;
@@ -56,6 +58,9 @@ internal static class ExportSmoke
         PumpUntil(() => opening.IsCompleted, "the PDF was read");
         WaitForResult(vm);
         Require(vm.SuggestedName == "first.svg" && Shows(vm, Red), "a late PDF does not replace the newer picture");
+        Require(vm.Picture == picture, "the same picture is recognised when it is opened again");
+        vm.LoadExample("heart");
+        Require(vm.Picture == null, "a picture that comes with Vecto never counts");
         opening = vm.LoadPdf(pdf);
         PumpUntil(() => opening.IsCompleted, "the PDF was read again");
         WaitForResult(vm);

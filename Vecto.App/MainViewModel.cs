@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -152,13 +153,22 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public VectorDocument? Document => _result?.Document;
 
+    string? _picture;
+    bool _example;
+    /// <summary>What tells this picture from others, whatever its file is called. Null for the ones that come with Vecto.</summary>
+    public string? Picture =>
+        _example || _raster == null ? null : _picture ??= $"{_raster.Width}x{_raster.Height}-{Convert.ToHexString(SHA256.HashData(_raster.Pixels), 0, 16)}";
+
     public string WindowTitle => _name == null ? "Vecto" : $"{_name} — Vecto";
 
     public void LoadPastedBitmap(BitmapSource bmp) => LoadBitmap(bmp, null);
 
     /// <summary>One of the pictures that come with Vecto.</summary>
-    public void LoadExample(string name) =>
+    public void LoadExample(string name)
+    {
         LoadBitmap(BitmapFrame.Create(new Uri($"pack://application:,,,/Examples/{name}.png"), BitmapCreateOptions.None, BitmapCacheOption.OnLoad), name + ".png");
+        _example = true;
+    }
 
     public void LoadFile(string path)
     {
@@ -218,6 +228,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _name = path == null ? "Pasted picture" : Path.GetFileName(path);
         _sourceNote = null;
         _raster = raster;
+        _picture = null;
+        _example = false;
         ClearResult();
         SourceBitmap = display;
         Raise(nameof(WindowTitle));

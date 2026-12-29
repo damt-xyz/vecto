@@ -38,7 +38,7 @@ leaves it.
 - **Side by side, live.** The original and the vector sit next to each other with synced zoom and pan. Change colors,
   style or detail and Vecto traces again on the spot.
 - **Fast.** A small logo traces in well under a second; a 4K photo takes a few seconds.
-- **Private.** No account and no network code. Tracing runs entirely on your PC, with no internet needed.
+- **Private.** No account, nothing is uploaded. Tracing runs entirely on your PC, with no internet needed.
 - **A command-line tool too.** The same engine as `vecto` for Windows, Linux and macOS, for batch jobs and pipelines.
   The same input always gives the byte-identical SVG.
 
@@ -54,8 +54,9 @@ leaves it.
 The desktop app runs on Windows 10 or 11, 64-bit.
 
 - **[Microsoft Store](https://apps.microsoft.com/detail/9PM61P4NC8J2):** signed, updates itself, and supports
-  development. It is a one-time purchase after a 15-day free trial, with no subscription.
-- **[GitHub release](https://github.com/damt-xyz/vecto/releases/latest):** free and open source.
+  development. Free for 3 pictures a day; choose "Free trial" there, it does not run out. Unlimited is a monthly
+  subscription or a one-time purchase.
+- **[GitHub release](https://github.com/damt-xyz/vecto/releases/latest):** free, without a limit, and open source.
 
 | Download | What it is |
 |---|---|

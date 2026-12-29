@@ -37,10 +37,15 @@ public partial class MainWindow : Window
         ViewModel.StyleIndex = _settings.StyleIndex;
         ViewModel.DetailIndex = _settings.DetailIndex;
         ViewModel.Said += Say;
+        Offers.Said += Say;
         ViewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MainViewModel.SourceBitmap)) View.SetSource(ViewModel.SourceBitmap);
-            else if (e.PropertyName == nameof(MainViewModel.HasResult)) ShowDrawing();
+            else if (e.PropertyName == nameof(MainViewModel.HasResult))
+            {
+                ShowDrawing();
+                ShowLeft();
+            }
             else if (e.PropertyName == nameof(MainViewModel.Work)) ShowWork();
         };
         View.Changed += () =>
@@ -73,7 +78,38 @@ public partial class MainWindow : Window
     {
         base.OnSourceInitialized(e);
         Look.Frame(this);
+        // here and not earlier: a shop needs the window its own ones belong to
+        if (Shop.Open(this) is not { } shop) return;
+        _limit = new DailyLimit(shop, Path.Combine(AppSettings.Folder, "today.json"));
+        _limit.Changed += () => Dispatcher.BeginInvoke(ShowLeft);
+        Activated += (_, _) => ShowLeft();   // the day may have changed
+        _ = _limit.Ask();
     }
+
+    DailyLimit? _limit;
+
+    void ShowLeft()
+    {
+        if (_limit is not { Applies: true })
+        {
+            Today.Visibility = Visibility.Collapsed;
+            Offers.Close();
+            return;
+        }
+        Today.Visibility = Visibility.Visible;
+        LeftToday.Text = _limit.Left > 0 ? $"{_limit.Left} of {DailyLimit.Free} pictures left today"
+            : _limit.Allows(ViewModel.Picture) ? "This picture is still free" : "No free pictures left today";
+    }
+
+    /// <summary>May this picture leave Vecto? If not, says what would help.</summary>
+    bool MayExport(string? picture)
+    {
+        if (_limit == null || _limit.Allows(picture)) return true;
+        Offers.Open(_limit);
+        return false;
+    }
+
+    void OnUnlimited(object sender, RoutedEventArgs e) => Offers.Open(_limit!);
 
     double _drawnFor;
 
@@ -170,6 +206,7 @@ public partial class MainWindow : Window
     public void TryLoad(string path)
     {
         Welcome.Close();
+        Offers.Close();
         if (PdfImport.IsPdf(path))
         {
             _ = ViewModel.LoadPdf(path);   // reports its own failures
@@ -229,6 +266,8 @@ public partial class MainWindow : Window
     {
         // taken before the dialog: a load can finish while it is open
         if (ViewModel.Document is not { } doc) return;
+        var picture = ViewModel.Picture;
+        if (!MayExport(picture)) return;
         string format = Format, extension = "." + format.ToLowerInvariant();
         var dlg = new SaveFileDialog { Filter = $"{format}|*{extension}", FileName = Path.ChangeExtension(ViewModel.SuggestedName, extension) };
         if (dlg.ShowDialog(this) != true) return;
@@ -251,6 +290,7 @@ public partial class MainWindow : Window
             Say("Could not export: " + ex.Message);
             return;
         }
+        _limit?.Count(picture);
         Say(Path.GetFileName(dlg.FileName) + " saved");
     }
 
@@ -270,7 +310,9 @@ public partial class MainWindow : Window
 
     void OnCopySvg(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.HasResult && Copy(ViewModel.BuildSvg())) Say("SVG copied. Paste it into Figma, Illustrator, Inkscape or Affinity.");
+        if (!ViewModel.HasResult || !MayExport(ViewModel.Picture) || !Copy(ViewModel.BuildSvg())) return;
+        _limit?.Count(ViewModel.Picture);
+        Say("SVG copied. Paste it into Figma, Illustrator, Inkscape or Affinity.");
     }
 
     void OnZoomIn(object sender, RoutedEventArgs e) => View.ZoomBy(1.5);
@@ -301,6 +343,11 @@ public partial class MainWindow : Window
 
     void OnKeyDown(object sender, KeyEventArgs e)
     {
+        if (Offers.IsOpen)
+        {
+            if (e.Key == Key.Escape) Offers.Close();
+            return;
+        }
         if (e.Key == Key.F1 || (e.Key == Key.Escape && Welcome.IsOpen))
         {
             if (e.Key == Key.F1) Welcome.Open(again: true);
