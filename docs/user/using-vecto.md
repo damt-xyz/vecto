@@ -2,7 +2,7 @@
 
 ![The Vecto app with a sunset picture: the original on the left of the divider, the drawing on the right, and the settings beside it](../../assets/readme/app.png)
 
-1. **Drop in a picture.** Open a file, drag it in or paste it with Ctrl + V. PNG, JPG, BMP, GIF and PDF work, and
+1. **Drop in a picture,** or several. Open a file, drag it in or paste it with Ctrl + V. PNG, JPG, BMP, GIF and PDF work, and
    transparency is kept. You can also open pictures with Vecto from File Explorer; they land in the window that is
    already open. No picture at hand? Try one of the four examples.
 2. **Look at the result.** Pull the divider across the picture to compare the original with the drawing. Change a setting
@@ -34,6 +34,13 @@
   poster.
 - **Detail:** simple, balanced or fine.
 - **Colors:** automatic, or a number from 2 to 32.
+
+## Several pictures
+
+Drop or choose several pictures, or drop a folder. The first one opens: choose your settings with it. The arrows at the bottom
+left (or Page up and Page down) show the others. **Export all** writes one file for each into a folder you choose, with the
+settings you see and the file type you picked. Colors you change belong to the picture you change them in. Existing files are
+never replaced; a second *logo* becomes *logo (2)*. Of a PDF the first page is taken.
 
 ## Changing colors
 

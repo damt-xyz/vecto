@@ -6,7 +6,7 @@ namespace Vecto.App;
 /// <summary>Part of <c>Vecto.exe --smoke</c>: the free pictures of a day and the way to unlimited ones, with a shop made up here.</summary>
 internal static class LimitSmoke
 {
-    sealed class TestShop : IShop
+    internal sealed class TestShop : IShop
     {
         public bool? Knows = false;
         public bool Breaks;
@@ -112,7 +112,7 @@ internal static class LimitSmoke
     }
 
     /// <summary>Everything here answers at once; a task still running would be a mistake.</summary>
-    static void Now(Task task)
+    internal static void Now(Task task)
     {
         Require(task.IsCompleted, "answered at once");
         task.GetAwaiter().GetResult();

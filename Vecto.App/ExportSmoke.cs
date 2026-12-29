@@ -12,8 +12,8 @@ namespace Vecto.App;
 /// </summary>
 internal static class ExportSmoke
 {
-    static readonly Rgba32 Red = new(200, 30, 30, 255);
-    static readonly Rgba32 Blue = new(20, 60, 200, 255);
+    internal static readonly Rgba32 Red = new(200, 30, 30, 255);
+    internal static readonly Rgba32 Blue = new(20, 60, 200, 255);
 
     internal static void Run()
     {
@@ -95,10 +95,10 @@ internal static class ExportSmoke
         Require(vm.SuggestedName == "slow.svg" && Shows(vm, Blue), "a PDF opened last is shown");
     }
 
-    static bool Shows(MainViewModel vm, Rgba32 color) => vm.Document!.Palette.Any(p =>
+    internal static bool Shows(MainViewModel vm, Rgba32 color) => vm.Document!.Palette.Any(p =>
         Math.Abs(p.Color.R - color.R) < 12 && Math.Abs(p.Color.G - color.G) < 12 && Math.Abs(p.Color.B - color.B) < 12);
 
-    static string SaveDisc(string folder, string name, Rgba32 color)
+    internal static string SaveDisc(string folder, string name, Rgba32 color)
     {
         var img = new RasterImage(96, 96);
         for (int y = 0; y < 96; y++)
@@ -118,10 +118,10 @@ internal static class ExportSmoke
     }
 
     /// <summary>Runs the dispatcher, as the app does, until the trace has landed in the view model.</summary>
-    static void WaitForResult(MainViewModel vm) =>
+    internal static void WaitForResult(MainViewModel vm) =>
         PumpUntil(() => vm.HasResult && vm.Work == null, "the trace finished", () => vm.Work ?? "");
 
-    static void PumpUntil(Func<bool> done, string what, Func<string>? status = null)
+    internal static void PumpUntil(Func<bool> done, string what, Func<string>? status = null)
     {
         var clock = Stopwatch.StartNew();
         while (!done())
@@ -135,7 +135,7 @@ internal static class ExportSmoke
         }
     }
 
-    static void Require(bool condition, string message)
+    internal static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException("Export smoke: " + message);
     }

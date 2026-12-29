@@ -241,7 +241,56 @@ public sealed class MainViewModel : INotifyPropertyChanged
     bool _example;
     /// <summary>What tells this picture from others, whatever its file is called. Null for the ones that come with Vecto.</summary>
     public string? Picture =>
-        _example || _raster == null ? null : _picture ??= $"{_raster.Width}x{_raster.Height}-{Convert.ToHexString(SHA256.HashData(_raster.Pixels), 0, 16)}";
+        _example || _raster == null ? null : _picture ??= KeyOf(_raster);
+
+    internal static string KeyOf(RasterImage picture) => $"{picture.Width}x{picture.Height}-{Convert.ToHexString(SHA256.HashData(picture.Pixels), 0, 16)}";
+
+    // several pictures opened together, and the colours changed in those that are not shown right now
+    IReadOnlyList<string> _files = [];
+    readonly Dictionary<string, List<ColorChange>> _changesOf = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The pictures that were opened together; empty when there is only one.</summary>
+    public IReadOnlyList<string> Files
+    {
+        get => _files;
+        set
+        {
+            _files = value.Count > 1 ? value : [];
+            _changesOf.Clear();
+            RaisePlace();
+        }
+    }
+
+    public bool HasMany => _files.Count > 0;
+    public int Place => _sourcePath == null ? -1 : _files.ToList().FindIndex(f => f.Equals(_sourcePath, StringComparison.OrdinalIgnoreCase));
+    public string PlaceText => $"{Place + 1:N0} of {_files.Count:N0}";
+    public string ExportAllText => $"Export all {_files.Count:N0}";
+
+    void RaisePlace()
+    {
+        foreach (var name in new[] { nameof(HasMany), nameof(PlaceText), nameof(ExportAllText) }) Raise(name);
+    }
+
+    /// <summary>Draws any picture as this one is drawn now: same settings, and the colours changed in that picture.</summary>
+    internal Func<string, RasterImage, CancellationToken, VectorDocument> Recipe()
+    {
+        Keep();
+        Remember();
+        var options = BuildOptions();
+        var changes = _changesOf.ToDictionary(c => c.Key, c => c.Value.ToArray(), StringComparer.OrdinalIgnoreCase);
+        bool noBackground = NoBackground, insideToo = InsideToo;
+        return (file, picture, stop) =>
+        {
+            var doc = Tracer.Trace(picture, options, stop).Document;
+            if (noBackground) doc = Recolor.WithoutBackground(doc, insideToo || doc.Strokes.Count > 0);
+            return Recolor.Apply(doc, changes.GetValueOrDefault(file, []));
+        };
+    }
+
+    void Remember()
+    {
+        if (Place >= 0) _changesOf[_sourcePath!] = _changes.ToList();
+    }
 
     public string WindowTitle => _name == null ? "Vecto" : $"{_name} — Vecto";
 
@@ -256,13 +305,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public void LoadFile(string path)
     {
-        var bmp = new BitmapImage();
-        bmp.BeginInit();
-        bmp.CacheOption = BitmapCacheOption.OnLoad;
-        bmp.UriSource = new Uri(Path.GetFullPath(path));
-        bmp.EndInit();
-        bmp.Freeze();
-        LoadBitmap(bmp, path);
+        LoadBitmap(PictureFiles.Bitmap(path), path);
     }
 
     /// <summary>
@@ -308,6 +351,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     void AdoptLoaded(RasterImage raster, BitmapSource display, string? path)
     {
         _loads++;
+        Keep();
+        Remember();
         _sourcePath = path;
         _name = path == null ? "Pasted picture" : Path.GetFileName(path);
         _sourceNote = null;
@@ -315,9 +360,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _picture = null;
         _example = false;
         _changes.Clear();
+        if (path != null && _changesOf.TryGetValue(path, out var before)) _changes.AddRange(before);
         ClearResult();
         SourceBitmap = display;
         Raise(nameof(WindowTitle));
+        RaisePlace();
         FitRequested?.Invoke();
         Retrace(immediate: true);
     }

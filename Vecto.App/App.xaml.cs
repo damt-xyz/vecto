@@ -71,6 +71,7 @@ public partial class App : Application
             PictureView.Smoke();
             LimitSmoke.Run();
             ColorPanel.Smoke();
+            ManySmoke.Run();
             Shutdown(0);
         }
         catch (Exception ex)

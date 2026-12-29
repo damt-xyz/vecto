@@ -117,6 +117,8 @@
                                 <Button x:Name="Export" Content="Export SVG" Click="OnExport" IsEnabled="{Binding HasResult}" Height="42"
                                         FontSize="15" Style="{StaticResource AccentButton}" ToolTip="Ctrl + S"/>
                             </DockPanel>
+                            <Button Content="{Binding ExportAllText}" Click="OnExportAll" Height="36" FontSize="13" Margin="0,8,0,0"
+                                    ToolTip="With these settings, into a folder of your choice" Visibility="{Binding HasMany, Converter={StaticResource Shown}}"/>
                             <DockPanel x:Name="Today" Margin="0,11,0,0" Visibility="Collapsed">
                                 <Button DockPanel.Dock="Right" Content="Get unlimited" Click="OnUnlimited" Style="{StaticResource LinkButton}"/>
                                 <TextBlock x:Name="LeftToday" FontSize="12" Foreground="{DynamicResource VFgMuted}" VerticalAlignment="Center"
@@ -246,6 +248,15 @@
                         <Button Style="{StaticResource IconButton}" Content="+" FontSize="16" Click="OnZoomIn" ToolTip="Zoom in (+)" AutomationProperties.Name="Zoom in"/>
                     </StackPanel>
                 </Border>
+                <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14" CornerRadius="10"
+                        Background="{DynamicResource VSurface}" BorderBrush="{DynamicResource VBorder}" BorderThickness="1"
+                        Visibility="{Binding HasMany, Converter={StaticResource Shown}}">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Style="{StaticResource IconButton}" Content="‹" FontSize="19" Click="OnPrevious" ToolTip="Previous picture (Page up)" AutomationProperties.Name="Previous picture"/>
+                        <TextBlock Text="{Binding PlaceText}" VerticalAlignment="Center" TextAlignment="Center" MinWidth="58" Foreground="{DynamicResource VFgMuted}"/>
+                        <Button Style="{StaticResource IconButton}" Content="›" FontSize="19" Click="OnNext" ToolTip="Next picture (Page down)" AutomationProperties.Name="Next picture"/>
+                    </StackPanel>
+                </Border>
                 <Border x:Name="Busy" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,20" Width="260" CornerRadius="12" Padding="14,10,14,13"
                         Background="{DynamicResource VSurface}" BorderBrush="{DynamicResource VBorder}" BorderThickness="1" Visibility="Collapsed">
                     <StackPanel>
@@ -277,11 +288,11 @@
                             <DockPanel Margin="48,44">
                                 <Image Source="Examples/mark.png" Width="146" Height="146" Margin="0,0,38,0" RenderOptions.BitmapScalingMode="HighQuality"/>
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Drop a picture here" FontSize="26" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                    <TextBlock Text="Drop pictures here" FontSize="26" FontWeight="SemiBold" Margin="0,0,0,6"/>
                                     <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="21" Foreground="{DynamicResource VFgMuted}" Margin="0,0,0,20"
-                                               Text="Vecto turns it into a clean drawing that stays sharp at any size. Best with logos, icons, flat pictures and line drawings."/>
+                                               Text="Vecto turns them into clean drawings that stay sharp at any size. Best with logos, icons, flat pictures and line drawings."/>
                                     <StackPanel Orientation="Horizontal">
-                                        <Button Content="Choose a file" Click="OnOpen" Style="{StaticResource AccentButton}" FontSize="14" Padding="16,8" Margin="0,0,8,0"/>
+                                        <Button Content="Choose files" Click="OnOpen" Style="{StaticResource AccentButton}" FontSize="14" Padding="16,8" Margin="0,0,8,0"/>
                                         <Button Content="Paste" Click="OnPaste" FontSize="14" Padding="16,8"/>
                                     </StackPanel>
                                 </StackPanel>
@@ -310,6 +321,7 @@
             <TextBlock x:Name="ToastText" TextWrapping="Wrap" Foreground="{DynamicResource VToastText}" AutomationProperties.LiveSetting="Assertive"/>
         </Border>
         <local:WelcomePanel x:Name="Welcome"/>
+        <local:ManyPanel x:Name="Many"/>
         <local:OfferPanel x:Name="Offers"/>
         <local:ColorPanel x:Name="Colors"/>
     </Grid>

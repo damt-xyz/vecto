@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Several pictures at once.** Drop or choose as many as you like, or a whole folder. Set everything up with the first one,
+  go through the others with the arrows (or Page up and Page down), and export them all into one folder with the same
+  settings. Colors changed in one picture stay with it. A file that cannot be read does not stop the others, and nothing is
+  ever written over. Until now Vecto took the first picture and ignored the rest without a word.
+- **Photos from a phone stand the right way up,** in the app and on the command line. Vecto used to ignore the note in the
+  file that says how the phone was held.
+- **A picture that was changed in another program is read again.** Opening it a second time showed the old version until
+  Vecto was restarted. A file that could not be read also stayed locked for other programs.
 - **Transparent background with one click.** The color along the picture's edge goes; because Vecto takes the shape away
   instead of erasing pixels, no rim of it is left. The same color inside the drawing can go too. On the command line:
   `--no-background`.

@@ -41,6 +41,7 @@ leaves it.
 - **Private.** No account, nothing is uploaded. Tracing runs entirely on your PC, with no internet needed.
 - **Change what you get.** One click makes the background transparent. Click any color or area to change, merge or remove
   it.
+- **Many pictures at once.** Set it up with one, export the whole folder.
 - **A command-line tool too.** The same engine as `vecto` for Windows, Linux and macOS, for batch jobs and pipelines.
   The same input always gives the byte-identical SVG.
 
