@@ -51,6 +51,8 @@ input.
 Known weak spots, none scheduled:
 
 - lines 1 px wide at 45 degrees disappear;
+- other lines 1 px wide can lose their width: both sides are drawn in the same place, so the shape is there but paints
+  nothing (in 20 of 116 pictures, together about 3,100 px);
 - a gradient under film grain or dithering (about 2 levels of noise and more) is taken for a photo and comes out as bands;
 - the last crumbs of memory: when a thread's stack cannot grow, the system still ends the program. Seen only within a
   few megabytes of the limit, and rarely;

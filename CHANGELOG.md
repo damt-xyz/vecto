@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Transparent background with one click.** The color along the picture's edge goes; because Vecto takes the shape away
+  instead of erasing pixels, no rim of it is left. The same color inside the drawing can go too. On the command line:
+  `--no-background`.
+- **Change, merge or remove colors.** Click a color, or an area in the drawing, and give it one of the other colors, a new one
+  or none. Shapes that touch and get the same color become one shape, which matters for cutters. With Undo. Clicking a color
+  no longer copies it at once (there is a button for that), and a double click no longer fits the picture.
 - **Free for 3 pictures a day in the Microsoft Store.** The Store version gets a free version without an end, in place of
   the planned 15-day trial: every feature, and 3 different pictures a day to export. Tracing, looking and trying settings
   are not limited, and exporting a picture again on the same day does not count. Unlimited exports are a monthly
@@ -10,7 +16,7 @@
 - **A new look.** One large picture with a divider you pull across it, instead of two half-size ones; side by side,
   the result alone and the outlines are one click away, and holding the space bar shows the original. The settings
   read from top to bottom in plain words (what kind of picture, how much detail, which colours) and end with one
-  export button for SVG, PNG, PDF and DXF instead of five. Point at a colour to see where it is used, click to copy it.
+  export button for SVG, PNG, PDF and DXF instead of five. Point at a colour to see where it is used.
   The start page has four pictures to try. Light and dark, following Windows until you choose. The view of the colour
   areas ("Segmentation") is gone; pointing at a colour shows the same.
 - **Vecto notices line drawings.** Open a plan or a technical drawing, and it offers the right setting with one click.

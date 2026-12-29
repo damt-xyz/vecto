@@ -45,10 +45,37 @@ internal static class ExportSmoke
         Require(vm.Draw() != null && vm.DrawOutlines(1) != null, "the new drawing is shown");
         Require(picture != null && vm.Picture != null && vm.Picture != picture, "another picture is told from the first");
 
+        // the user's own changes: exported, taken back one by one, and gone with the picture
+        var white = new Rgba32(255, 255, 255, 255);
+        var green = new Rgba32(20, 160, 60, 255);
+        string traced = vm.BuildSvg();
+        vm.NoBackground = true;
+        Require(vm.HasBackground && !Shows(vm, white) && Shows(vm, Blue), "the background goes");
+        vm.NoBackground = false;
+        Require(vm.BuildSvg() == traced && !vm.CanUndo, "and comes back");
+        vm.Try(new ColorChange(Blue, Red));
+        vm.Try(new ColorChange(Blue, green));
+        vm.Keep();
+        Require(Shows(vm, green) && !Shows(vm, Blue) && !Shows(vm, Red) && vm.Swatches.Count == 2, "only the last colour that was tried stays");
+        vm.Try(new ColorChange(white, null));
+        vm.Keep();
+        Require(!Shows(vm, white) && Shows(vm, green), "a colour is removed");
+        vm.Undo();
+        Require(Shows(vm, white) && Shows(vm, green) && vm.CanUndo, "one step back");
+        vm.DetailIndex = 0;
+        vm.Retrace(immediate: true);
+        PumpUntil(() => vm.Work == null, "the drawing was traced again");
+        Require(Shows(vm, green) && !Shows(vm, Blue), "a change is kept when the picture is traced again");
+        vm.Undo();
+        vm.Undo();
+        Require(Shows(vm, Blue) && !vm.CanUndo, "back at the original colours");
+        vm.Try(new ColorChange(Blue, green));
+
         // changing a setting keeps the drawing of the same image available while it is traced again
         vm.DetailIndex = 2;
         vm.Retrace(immediate: true);
-        Require(vm.HasResult && Shows(vm, Blue), "a retrace of the same image keeps its drawing");
+        Require(vm.HasResult && Shows(vm, green), "a retrace of the same image keeps its drawing");
+        vm.OriginalColors();
 
         // a PDF page takes longer to open than a picture: the picture opened after it stays
         var pdf = Path.Combine(folder, "slow.pdf");
@@ -58,6 +85,7 @@ internal static class ExportSmoke
         PumpUntil(() => opening.IsCompleted, "the PDF was read");
         WaitForResult(vm);
         Require(vm.SuggestedName == "first.svg" && Shows(vm, Red), "a late PDF does not replace the newer picture");
+        Require(!vm.CanUndo, "changes belong to their picture");
         Require(vm.Picture == picture, "the same picture is recognised when it is opened again");
         vm.LoadExample("heart");
         Require(vm.Picture == null, "a picture that comes with Vecto never counts");

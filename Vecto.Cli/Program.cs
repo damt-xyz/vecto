@@ -67,7 +67,7 @@ internal static class Program
         var opt = new TraceOptions();
         int pdfDpi = PdfInput.DefaultDpi;
         string pdfPages = "1";
-        bool check = false, stats = false;
+        bool check = false, stats = false, noBackground = false;
         for (int i = 0; i < args.Length; i++)
         {
             var a = args[i];
@@ -105,6 +105,9 @@ internal static class Program
                     break;
                 case "--polygons":
                     opt.CurveFitting = false;
+                    break;
+                case "--no-background":
+                    noBackground = true;
                     break;
                 case "--epsilon":
                     opt.PolygonEpsilon = double.Parse(Next(args, ref i), CultureInfo.InvariantCulture);
@@ -157,13 +160,14 @@ internal static class Program
                 var outPath = TraceOutputPlan.OutputPath(input, output, outDir, pages.Count, page.Number);
                 var img = page.Image;
                 var res = Tracer.Trace(img, opt);
+                var doc = noBackground ? Recolor.WithoutBackground(res.Document, enclosed: res.Document.Strokes.Count > 0) : res.Document;
                 var ext = Path.GetExtension(outPath);
                 if (ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
-                    PdfWriter.Write(res.Document, outPath);
+                    PdfWriter.Write(doc, outPath);
                 else if (ext.Equals(".dxf", StringComparison.OrdinalIgnoreCase))
-                    DxfWriter.Write(res.Document, outPath);
+                    DxfWriter.Write(doc, outPath);
                 else
-                    File.WriteAllText(outPath, SvgWriter.Write(res.Document));
+                    File.WriteAllText(outPath, SvgWriter.Write(doc));
                 Console.WriteLine(FormattableString.Invariant(
                     $"{Path.GetFileName(input)}{(pages.Count > 1 ? $"[{page.Number}]" : "")} -> {outPath}  ({res.Diagnostics.TotalMs} ms, {res.Document.Palette.Count} colors, {res.Diagnostics.RegionCount} regions, {res.Diagnostics.NodeCount} nodes)"));
                 if (segPng != null)
@@ -428,6 +432,7 @@ internal static class Program
               --flat                flat colors only: smooth fades become bands, not gradients
                                     (a fixed --colors number does the same)
               --polygons            skip curve fitting, emit simplified polygons
+              --no-background       leave out the color along the picture's edge
               --epsilon <px>        polygon simplification tolerance (0 = exact lattice)
               --seed <n>            random seed for palette clustering (default 1)
               --pdf-dpi <n>         rasterization DPI for PDF pages (default 600)

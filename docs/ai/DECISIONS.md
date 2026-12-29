@@ -317,6 +317,19 @@ Replaces the 15-day trial, whose enforcement needed a trusted clock and a protec
 - **The free edition does not contain the code at all** (`-p:Shop=None`, see `Vecto.App/Shops/`). So "no network code" stays
   true for it, and the 25 MB of Windows interfaces stay out of the download.
 
+## The user's own changes work on the drawing, not on the picture (2026-12-29)
+
+Removing a background or changing a colour could also happen in the pixels before tracing. It happens after
+(`Vecto.Core/Recolor.cs`), because the drawing knows its borders: a shape taken away leaves no rim of mixed pixels, the
+result is there at once, and the engine stays as it is.
+
+- **Joining is exact:** neighbours walk the same curve in opposite directions, so a shared border is found by looking up its
+  reverse, and what is left is linked into loops. In 87 test pictures all colours were painted into one: a single shape is
+  left, apart from shapes without any width (see the weak spots in HANDOFF), which are dropped.
+- **A change names a colour and a place, not a number,** so that it survives a new trace with other settings.
+- **Background** is the colour along at least half of the picture's edge. The same colour inside stays unless asked: a hole in
+  an O and white paint on a badge look alike to a program. Between the lines of a line drawing everything is paper.
+
 ## Few colours do not mean hard edges (2026-12-28)
 
 Auto took every picture with up to 64 colours for pixel art. A logo of three colours, smoothed with 4×4 samples, has

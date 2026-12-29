@@ -38,6 +38,7 @@ vecto samples out/                                # write test images
 | `--detail <level>` | `low`, `medium` or `high` (default `medium`) |
 | `--style <style>` | `auto`, `crisp`, `blended`, `photo` or `lineart` (default `auto`) |
 | `--flat` | Flat colors only: smooth fades become bands instead of gradients. A fixed `--colors` number does the same |
+| `--no-background` | Leave out the color along the picture's edge, if one holds at least half of it. The same color inside the drawing stays, except between the lines of a line drawing |
 | `--polygons` | Skip curve fitting and write simplified polygons |
 | `--epsilon <px>` | Polygon simplification tolerance (0 = exact pixel lattice) |
 | `--seed <n>` | Random seed for palette clustering (default 1) |

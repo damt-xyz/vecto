@@ -15,8 +15,11 @@ public sealed class PaletteSwatch
     public required string Tooltip { get; init; }
     /// <summary>Its place in the drawing's palette.</summary>
     public required int Index { get; init; }
-    /// <summary>What a click copies.</summary>
+    /// <summary>The colour as a number; the average for a gradient.</summary>
     public required string Hex { get; init; }
+    public required Rgba32 Average { get; init; }
+    /// <summary>Null for a gradient.</summary>
+    public required Rgba32? Color { get; init; }
 }
 
 public sealed class MainViewModel : INotifyPropertyChanged
@@ -53,7 +56,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     }
 
     public bool HasImage => _sourceBitmap != null;
-    public bool HasResult => _result != null;
+    public bool HasResult => _document != null;
 
     /// <summary>Something to tell the user once: what was saved, or what went wrong.</summary>
     public event Action<string>? Said;
@@ -151,7 +154,88 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public string SuggestedName => Path.GetFileNameWithoutExtension(_sourcePath ?? "vecto") + ".svg";
 
-    public VectorDocument? Document => _result?.Document;
+    VectorDocument? _document;
+    /// <summary>The drawing as it is exported: traced, and then changed as the user wants it.</summary>
+    public VectorDocument? Document => _document;
+
+    readonly List<ColorChange> _changes = new();
+    ColorChange? _trying;
+
+    public bool CanUndo => _changes.Count > 0 || _trying != null;
+
+    /// <summary>Shows a change without settling for it; the next one takes its place.</summary>
+    public void Try(ColorChange change)
+    {
+        _trying = change;
+        Redraw();
+    }
+
+    /// <summary>What was tried last stays, as one step for <see cref="Undo"/>.</summary>
+    public void Keep()
+    {
+        if (_trying is { } change) _changes.Add(change);
+        _trying = null;
+    }
+
+    public void Undo()
+    {
+        Keep();
+        if (_changes.Count == 0) return;
+        _changes.RemoveAt(_changes.Count - 1);
+        Redraw();
+    }
+
+    public void OriginalColors()
+    {
+        _changes.Clear();
+        _trying = null;
+        Redraw();
+    }
+
+    bool _noBackground, _insideToo;
+    public bool NoBackground
+    {
+        get => _noBackground;
+        set { _noBackground = value; Raise(); Redraw(); }
+    }
+
+    /// <summary>Areas in the colour of the background that lie inside the drawing go with it.</summary>
+    public bool InsideToo
+    {
+        get => _insideToo;
+        set { _insideToo = value; Raise(); Redraw(); }
+    }
+
+    public bool HasBackground { get; private set; }
+    public bool OffersInside { get; private set; }
+    public string InsideText { get; private set; } = "";
+
+    /// <summary>The traced drawing with everything the user has changed about it.</summary>
+    void Redraw()
+    {
+        if (_result?.Document is not { } doc) return;
+        HasBackground = Recolor.Background(doc) != null;
+        static string Count(int n, string one, string many) => $"{n:N0} {(n == 1 ? one : many)}";
+        // the paper of a line drawing is all one background, also between closed lines
+        bool lines = doc.Strokes.Count > 0;
+        int inside = lines ? 0 : Recolor.Enclosed(doc);
+        OffersInside = NoBackground && inside > 0;
+        InsideText = $"Also inside the drawing ({Count(inside, "area", "areas")})";
+        if (NoBackground) doc = Recolor.WithoutBackground(doc, InsideToo || lines);
+        doc = Recolor.Apply(doc, _trying == null ? _changes : _changes.Append(_trying));
+        _document = doc;
+        Swatches = doc.Palette.Select((p, i) => new PaletteSwatch
+        {
+            Index = i,
+            Hex = Hex(p.Color),
+            Average = p.Color,
+            Color = p.Gradient == null ? p.Color : null,
+            Brush = VectorRendering.ToSwatchBrush(p),
+            Tooltip = p.Gradient is { } g ? $"Gradient {Hex(g.Stops[0].Color)} → {Hex(g.Stops[^1].Color)}" : Hex(p.Color),
+        }).ToList();
+        Facts = $"{Count(doc.Regions.Count + doc.Strokes.Count, "shape", "shapes")}, {Count(doc.Regions.Sum(r => r.Loops.Sum(l => l.Count)), "point", "points")}, {_result.Diagnostics.TotalMs / 1000.0:0.0} s";
+        foreach (var name in new[] { nameof(HasResult), nameof(CanUndo), nameof(HasBackground), nameof(OffersInside), nameof(InsideText) }) Raise(name);
+    }
 
     string? _picture;
     bool _example;
@@ -230,6 +314,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _raster = raster;
         _picture = null;
         _example = false;
+        _changes.Clear();
         ClearResult();
         SourceBitmap = display;
         Raise(nameof(WindowTitle));
@@ -244,7 +329,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     void ClearResult()
     {
         _result = null;
-        Raise(nameof(HasResult));
+        _document = null;
+        _trying = null;
+        HasBackground = OffersInside = false;
+        foreach (var name in new[] { nameof(HasResult), nameof(CanUndo), nameof(HasBackground), nameof(OffersInside) }) Raise(name);
         Swatches = new();
         Facts = "";
         Tip = "";
@@ -291,19 +379,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
             if (cts.IsCancellationRequested) return;
             _result = result;
             Work = null;
-            Raise(nameof(HasResult));
-            Swatches = result.Document.Palette.Select((p, i) => new PaletteSwatch
-            {
-                Index = i,
-                Hex = Hex(p.Color),
-                Brush = VectorRendering.ToSwatchBrush(p),
-                Tooltip = (p.Gradient is { } g ? $"Gradient {Hex(g.Stops[0].Color)} → {Hex(g.Stops[^1].Color)}" : Hex(p.Color)) + $" — {p.PixelCount:N0} px",
-            }).ToList();
-            var d = result.Diagnostics;
-            static string Count(int n, string one, string many) => $"{n:N0} {(n == 1 ? one : many)}";
-            Facts = $"{Count(d.RegionCount + d.StrokeCount, "shape", "shapes")}, {Count(d.NodeCount, "point", "points")}, {d.TotalMs / 1000.0:0.0} s";
+            Redraw();
             OffersLines = hint.Hint == ImageHint.LineDrawing && options.Style != ImageStyle.LineArt;
-            Tip = string.Join("\n", new[] { HintText(hint, d.GradientCount > 0, options), _sourceNote }.Where(t => !string.IsNullOrEmpty(t)));
+            Tip = string.Join("\n", new[] { HintText(hint, result.Diagnostics.GradientCount > 0, options), _sourceNote }.Where(t => !string.IsNullOrEmpty(t)));
         }
         catch (OperationCanceledException)
         {
@@ -328,9 +406,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _ => "",
     };
 
-    public Drawing? Draw(int? only = null) => _result is { } r ? VectorRendering.ToDrawing(r.Document, only) : null;
-    public Drawing? DrawOutlines(double zoom) => _result is { } r ? ((DrawingImage)VectorRendering.ToWireframeImage(r.Document, zoom)).Drawing : null;
+    public Drawing? Draw(int? only = null) => _document is { } d ? VectorRendering.ToDrawing(d, only) : null;
+    public Drawing? DrawOutlines(double zoom) => _document is { } d ? ((DrawingImage)VectorRendering.ToWireframeImage(d, zoom)).Drawing : null;
 
-    public string BuildSvg() =>
-        SvgWriter.Write((_result ?? throw new InvalidOperationException("no trace result yet")).Document);
+    public string BuildSvg() => SvgWriter.Write(_document ?? throw new InvalidOperationException("no trace result yet"));
 }

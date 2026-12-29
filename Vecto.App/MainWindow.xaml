@@ -196,19 +196,24 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Width="28" Height="28" Margin="0,0,5,5" Click="OnSwatch" MouseEnter="OnSwatchEnter" MouseLeave="OnSwatchLeave"
-                                                Cursor="Hand" ToolTip="{Binding Tooltip}" AutomationProperties.Name="{Binding Hex}" FocusVisualStyle="{DynamicResource Focus}">
-                                            <Button.Template>
-                                                <ControlTemplate TargetType="Button">
-                                                    <Border Background="{Binding Brush}" CornerRadius="7" BorderThickness="1" BorderBrush="#60808CA0"/>
-                                                </ControlTemplate>
-                                            </Button.Template>
-                                        </Button>
+                                        <Button Style="{StaticResource Swatch}" Background="{Binding Brush}" Margin="0,0,5,5" Click="OnSwatch" MouseEnter="OnSwatchEnter"
+                                                MouseLeave="OnSwatchLeave" ToolTip="{Binding Tooltip}" AutomationProperties.Name="{Binding Hex}"/>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock Text="Point at a color to see where it is. Click to copy it." TextWrapping="Wrap" FontSize="12"
+                            <TextBlock Text="Click a color, or an area in the picture, to change or remove it." TextWrapping="Wrap" FontSize="12"
                                        Foreground="{DynamicResource VFgFaint}" Margin="0,4,0,0"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding CanUndo, Converter={StaticResource Shown}}">
+                                <Button Content="Undo" Click="OnUndo" ToolTip="Ctrl + Z" Margin="0,0,7,0"/>
+                                <Button Content="Original colors" Click="OnOriginalColors"/>
+                            </StackPanel>
+
+                            <TextBlock Text="Background" Style="{StaticResource Heading}" Margin="0,22,0,9"/>
+                            <CheckBox Content="Make it transparent" IsChecked="{Binding NoBackground}" IsEnabled="{Binding HasBackground}"
+                                      ToolTipService.ShowOnDisabled="True" ToolTip="For pictures with one color along most of the edge"/>
+                            <CheckBox Content="{Binding InsideText}" IsChecked="{Binding InsideToo}" Margin="23,9,0,0"
+                                      ToolTip="The same color inside the drawing, for example the hole of an O"
+                                      Visibility="{Binding OffersInside, Converter={StaticResource Shown}}"/>
                             <Border CornerRadius="10" Background="{DynamicResource VSurfaceAlt}" Padding="12,10" Margin="0,18,0,4">
                                 <Border.Style>
                                     <Style TargetType="Border">
@@ -306,5 +311,6 @@
         </Border>
         <local:WelcomePanel x:Name="Welcome"/>
         <local:OfferPanel x:Name="Offers"/>
+        <local:ColorPanel x:Name="Colors"/>
     </Grid>
 </Window>

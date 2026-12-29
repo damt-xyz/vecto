@@ -36,6 +36,7 @@ public partial class MainWindow : Window
         ViewModel.ColorCount = _settings.ColorCount;
         ViewModel.StyleIndex = _settings.StyleIndex;
         ViewModel.DetailIndex = _settings.DetailIndex;
+        ViewModel.NoBackground = _settings.NoBackground;
         ViewModel.Said += Say;
         Offers.Said += Say;
         ViewModel.PropertyChanged += (_, e) =>
@@ -57,6 +58,13 @@ public partial class MainWindow : Window
         _slow.Tick += (_, _) => { _slow.Stop(); Busy.Visibility = Visibility.Visible; };
         _outlines.Tick += (_, _) => { _outlines.Stop(); ShowDrawing(); };
         _pointed.Tick += (_, _) => { _pointed.Stop(); View.Mark(ViewModel.Draw(_swatch)); };
+        View.Picked += OnPicked;
+        Colors.Tried += ViewModel.Try;
+        Colors.Closed += (_, _) => ViewModel.Keep();
+        Colors.CopyWanted += number =>
+        {
+            if (Copy(number)) Say(number + " copied");
+        };
         Welcome.Closed += again => _settings.ShowWelcome = again;
         Closing += (_, _) =>
         {
@@ -64,6 +72,7 @@ public partial class MainWindow : Window
             _settings.ColorCount = (int)ViewModel.ColorCount;
             _settings.StyleIndex = ViewModel.StyleIndex;
             _settings.DetailIndex = ViewModel.DetailIndex;
+            _settings.NoBackground = ViewModel.NoBackground;
             _settings.WindowMaximized = WindowState == WindowState.Maximized;
             if (WindowState == WindowState.Normal)
             {
@@ -171,9 +180,29 @@ public partial class MainWindow : Window
 
     void OnSwatch(object sender, RoutedEventArgs e)
     {
-        var hex = ((PaletteSwatch)((Button)sender).DataContext).Hex;
-        if (Copy(hex)) Say(hex + " copied");
+        var button = (Button)sender;
+        Colors.PlacementTarget = button;
+        Colors.Placement = System.Windows.Controls.Primitives.PlacementMode.Left;
+        Colors.HorizontalOffset = -6;
+        Colors.Open(((PaletteSwatch)button.DataContext).Average, null, ViewModel.Swatches);
+        _pointed.Stop();
+        View.Mark(null);
     }
+
+    void OnPicked(Point at)
+    {
+        if (ViewModel.Document is not { } doc) return;
+        var here = new Vec2(at.X, at.Y);
+        var (region, stroke) = Recolor.Find(doc, here);
+        if ((region?.PaletteIndex ?? stroke?.PaletteIndex) is not { } index) return;   // nothing there: transparent
+        Colors.PlacementTarget = View;
+        Colors.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+        Colors.HorizontalOffset = 10;
+        Colors.Open(doc.Palette[index].Color, here, ViewModel.Swatches);
+    }
+
+    void OnUndo(object sender, RoutedEventArgs e) => ViewModel.Undo();
+    void OnOriginalColors(object sender, RoutedEventArgs e) => ViewModel.OriginalColors();
 
     void OnSwatchEnter(object sender, MouseEventArgs e)
     {
@@ -355,6 +384,7 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        if (Colors.IsOpen) return;
         if (Keyboard.Modifiers == ModifierKeys.None && ViewModel.HasImage && !Welcome.IsOpen) e.Handled = OnPlainKey(e.Key);
         if (Keyboard.Modifiers != ModifierKeys.Control) return;
         switch (e.Key)
@@ -365,6 +395,10 @@ public partial class MainWindow : Window
                 break;
             case Key.V:
                 OnPaste(sender, e);
+                e.Handled = true;
+                break;
+            case Key.Z:
+                ViewModel.Undo();
                 e.Handled = true;
                 break;
             case Key.S:

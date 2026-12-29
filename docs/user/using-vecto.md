@@ -19,9 +19,8 @@
 | Result | 3 | the drawing alone |
 | Outlines | 4 | every line and point of the drawing |
 
-- **Zoom** with the mouse wheel, **move** by dragging, **0** or a double click fits the picture into the window. Hold the
-  **space bar** to see the original.
-- **Colors:** point at one to see where it is used, click to copy it (as #rrggbb).
+- **Zoom** with the mouse wheel, **move** by dragging, **0** or a click on the percentage fits the picture into the window.
+  Hold the **space bar** to see the original.
 - **Light or dark:** the half circle at the top right. Until you use it, Vecto follows Windows.
 - **Help** (the question mark, or F1): three short pages on what Vecto does. They open by themselves on the very first
   start.
@@ -35,6 +34,16 @@
   poster.
 - **Detail:** simple, balanced or fine.
 - **Colors:** automatic, or a number from 2 to 32.
+
+## Changing colors
+
+- **Transparent background:** tick **Make it transparent**. If the same color also lies inside the drawing, for example in
+  the hole of an O, Vecto asks whether that should go as well.
+- **One color:** point at it to see where it is, click it to change it. Make it one of the other colors, choose a new one,
+  type its number (#rrggbb), or **Remove** it. Shapes that touch and get the same color become one shape.
+- **One area:** click it in the drawing, then choose *This area* or *All of this color*.
+- **Undo** or Ctrl + Z takes back one change at a time, **Original colors** all of them. Your changes stay when you try other
+  settings, and end when you open another picture.
 
 Vecto remembers your last settings; see [Install](install.md#where-your-settings-live).
 

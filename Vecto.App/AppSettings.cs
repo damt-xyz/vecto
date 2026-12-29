@@ -11,6 +11,7 @@ public sealed class AppSettings
     public int ColorCount { get; set; } = 12;
     public int StyleIndex { get; set; }
     public int DetailIndex { get; set; } = 1;
+    public bool NoBackground { get; set; }
     public double WindowWidth { get; set; } = 1280;
     public double WindowHeight { get; set; } = 780;
     public bool WindowMaximized { get; set; }
