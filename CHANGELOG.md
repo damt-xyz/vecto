@@ -5,6 +5,11 @@
 - **Real sizes.** Type "100 mm" as the width or the height, and SVG, PDF, DXF and PNG come out exactly that large, for
   cutters, printing and CAD. In pixels, millimeters, centimeters or inches. "Cut off the empty edge" ends the file where the
   drawing ends, so that 100 mm is the width of the drawing itself. On the command line: `--width`, `--height`, `--trim`.
+- **No light lines between shapes.** Browsers and other programs show a hair-thin light line where two shapes meet, although
+  they touch exactly. Vecto now closes them with thin lines in the same color underneath: in nine test drawings, shown by a
+  browser in four sizes, less than half as many pixels are clearly off. A tick under the size turns it off; for real
+  sizes it is off from the start, because cutting machines would follow the lines. The app shows the drawing without them,
+  too. On the command line: `--close-seams`.
 - **Sharp PNG files of any size.** Up to 20,000 pixels on a side, drawn from the shapes and not enlarged, with soft edges also
   in very large files; until now edges were jagged above about 20 million pixels. Drawing a PNG is several times faster. The
   command line writes PNG, too (`-o logo.png`).

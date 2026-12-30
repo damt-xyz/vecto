@@ -16,7 +16,8 @@ internal static class VectorRendering
     }
 
     /// <summary>The drawing in picture coordinates, or only what one palette entry paints of it.</summary>
-    public static Drawing ToDrawing(VectorDocument doc, int? only = null)
+    /// <param name="seams">Closed with thin lines underneath, one screen pixel wide at this zoom (<see cref="Seams"/>).</param>
+    public static Drawing ToDrawing(VectorDocument doc, int? only = null, IReadOnlyList<Seams.Border>? seams = null, double zoom = 1)
     {
         var group = new DrawingGroup
         {
@@ -25,6 +26,20 @@ internal static class VectorRendering
         // transparent canvas rect keeps bounds equal to the full image even when shapes don't cover it
         group.Children.Add(new GeometryDrawing(
             Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, doc.Width, doc.Height))));
+        foreach (var color in (seams ?? []).GroupBy(s => s.PaletteIndex))
+        {
+            var geometry = new StreamGeometry();
+            using (var g = geometry.Open())
+                foreach (var border in color)
+                {
+                    g.BeginFigure(P(border.Pieces[0].P0), isFilled: false, border.Closed);
+                    foreach (var seg in border.Pieces) g.BezierTo(P(seg.P1), P(seg.P2), P(seg.P3), isStroked: true, isSmoothJoin: true);
+                }
+            geometry.Freeze();
+            var pen = new Pen(ToBrush(doc.Palette[color.Key]), Seams.Width / Math.Max(zoom, 0.01));
+            pen.Freeze();
+            group.Children.Add(new GeometryDrawing(null, pen, geometry));
+        }
         foreach (var region in doc.Regions)
         {
             if (only is { } index && region.PaletteIndex != index) continue;

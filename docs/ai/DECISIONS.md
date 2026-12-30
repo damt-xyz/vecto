@@ -330,6 +330,17 @@ result is there at once, and the engine stays as it is.
 - **Background** is the colour along at least half of the picture's edge. The same colour inside stays unless asked: a hole in
   an O and white paint on a badge look alike to a program. Between the lines of a line drawing everything is paper.
 
+## Lines under the shared borders instead of overlapping shapes (2026-12-30)
+
+Where two shapes meet, a renderer softens each edge by itself, and up to a quarter of the page behind them shines through.
+Painting larger shapes under smaller ones hides it only where one lies inside the other, and gives up what Vecto promises:
+no overlaps. So the shapes stay as they are, and `Seams.cs` puts a thin line under each shared border, in the colour of the
+shape that is painted first; then the pixel gets exactly the mix it should have. 1.25 screen pixels
+(`vector-effect="non-scaling-stroke"`) measured best in Edge from 60 to 1,500 pixels.
+
+On for pixels, off for real sizes: a cutter follows every line in a file. DXF never has them. `SvgWriter.Write` leaves them out
+unless asked, so the command line writes the same files as before.
+
 ## The size belongs to the drawing (2026-12-30)
 
 `VectorDocument.Size` says what one pixel measures outside; the coordinates stay those of the picture. Every writer turns it

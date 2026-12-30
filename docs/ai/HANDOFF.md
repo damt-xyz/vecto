@@ -59,9 +59,9 @@ Known weak spots, none scheduled:
 - a screenshot in front of a grainy gradient gets many small shapes;
 - soft shadows, cone-shaped and layered fades, gradient lettering in JPEGs come out as bands;
 - text under about 12 px, tilted text and text on photos; a word can still break in strongly compressed JPEGs;
-- viewers and browsers show a hair-thin light line where two shapes meet, because both edges are softened over the
-  page behind them. The shapes do touch. Painting larger shapes under smaller ones would hide it, at the price of
-  overlapping shapes; that is a decision for the maintainer.
+- thin light lines between shapes are closed with lines underneath (`Seams.cs`, 2026-12-30), on by default for the screen and
+  off for real sizes, because cutting machines follow every line. Programs that do not know `non-scaling-stroke` can still
+  show some light when the drawing is much reduced.
 
 **Technical drawings** are wanted again (maintainer, 2026-12-29). `feat/line-drawings` finds lines, arcs, circles and
 dashes in the grey picture first. Known weak spots there: ellipses and free curves become several arcs; dashed circles

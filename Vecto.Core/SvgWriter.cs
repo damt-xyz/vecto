@@ -10,7 +10,9 @@ namespace Vecto.Core;
 /// </summary>
 public static class SvgWriter
 {
-    public static string Write(VectorDocument doc)
+    /// <param name="closed">Closes the light lines between shapes with thin lines under them (<see cref="Seams"/>). Not for
+    /// cutters, which would follow every line.</param>
+    public static string Write(VectorDocument doc, bool closed = false)
     {
         var sb = new StringBuilder(1 << 16);
         sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n");
@@ -22,16 +24,10 @@ public static class SvgWriter
           .Append("\" viewBox=\"0 0 ").Append(N(doc.Width)).Append(' ').Append(N(doc.Height))
           .Append("\" version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\">\n");
         AppendGradients(sb, doc.Palette);
+        if (closed) AppendSeams(sb, doc);
         foreach (var region in doc.Regions)
         {
-            var c = doc.Palette[region.PaletteIndex].Color;
-            if (doc.Palette[region.PaletteIndex].Gradient != null)
-                sb.Append("<path fill=\"url(#").Append(GradientId(region.PaletteIndex)).Append(')');
-            else
-                sb.Append("<path fill=\"#")
-                  .Append(c.R.ToString("x2", CultureInfo.InvariantCulture))
-                  .Append(c.G.ToString("x2", CultureInfo.InvariantCulture))
-                  .Append(c.B.ToString("x2", CultureInfo.InvariantCulture));
+            sb.Append("<path fill=\"").Append(Paint(doc, region.PaletteIndex));
             sb.Append("\" opacity=\"1.00\" d=\"");
             foreach (var loop in region.Loops) AppendLoop(sb, loop);
             sb.Append("\" />\n");
@@ -54,6 +50,27 @@ public static class SvgWriter
         }
         sb.Append("</svg>\n");
         return sb.ToString();
+    }
+
+    static string Paint(VectorDocument doc, int index)
+    {
+        var c = doc.Palette[index].Color;
+        return doc.Palette[index].Gradient != null ? $"url(#{GradientId(index)})" : FormattableString.Invariant($"#{c.R:x2}{c.G:x2}{c.B:x2}");
+    }
+
+    /// <summary>One group that can be deleted with one click, one path for each colour.</summary>
+    static void AppendSeams(StringBuilder sb, VectorDocument doc)
+    {
+        var seams = Seams.Of(doc);
+        if (seams.Count == 0) return;
+        sb.Append("<g id=\"under-the-edges\" fill=\"none\" stroke-width=\"").Append(F(Seams.Width)).Append("\">\n");
+        foreach (var color in seams.GroupBy(s => s.PaletteIndex))
+        {
+            sb.Append("<path stroke=\"").Append(Paint(doc, color.Key)).Append("\" vector-effect=\"non-scaling-stroke\" d=\"");
+            foreach (var border in color) AppendPieces(sb, border.Pieces, border.Closed);
+            sb.Append("\" />\n");
+        }
+        sb.Append("</g>\n");
     }
 
     static string GradientId(int paletteIndex) => "gradient-" + (paletteIndex + 1).ToString(CultureInfo.InvariantCulture);
@@ -106,10 +123,12 @@ public static class SvgWriter
 
     /// <summary>Stroked centerline path: same command grammar, but Z only closes true rings —
     /// an open stroke must not gain a closing chord.</summary>
-    static void AppendStroke(StringBuilder sb, StrokePath stroke)
+    static void AppendStroke(StringBuilder sb, StrokePath stroke) => AppendPieces(sb, stroke.Segments, stroke.Closed);
+
+    static void AppendPieces(StringBuilder sb, List<CubicBezier> pieces, bool closed)
     {
-        sb.Append(" M ").Append(F(stroke.Segments[0].P0.X)).Append(' ').Append(F(stroke.Segments[0].P0.Y));
-        foreach (var seg in stroke.Segments)
+        sb.Append(" M ").Append(F(pieces[0].P0.X)).Append(' ').Append(F(pieces[0].P0.Y));
+        foreach (var seg in pieces)
         {
             if (seg.IsLine())
                 sb.Append(" L ").Append(F(seg.P3.X)).Append(' ').Append(F(seg.P3.Y));
@@ -119,7 +138,7 @@ public static class SvgWriter
                   .Append(F(seg.P2.X)).Append(' ').Append(F(seg.P2.Y)).Append(' ')
                   .Append(F(seg.P3.X)).Append(' ').Append(F(seg.P3.Y));
         }
-        if (stroke.Closed) sb.Append(" Z");
+        if (closed) sb.Append(" Z");
     }
 
     static string N(double v) => v.ToString("0.####", CultureInfo.InvariantCulture);
