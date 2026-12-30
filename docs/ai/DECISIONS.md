@@ -302,7 +302,7 @@ Small leftover patches went to the neighbour with the longest shared border. A n
 a blue shape could turn blue, and edges became ragged. The border length is now weighted by how alike the colours are.
 Not in textured pictures: there neighbouring shades are alike by nature, and specks would grow into webs.
 
-## Three free pictures a day, unlimited by the month or for life (owner decision, 2026-12-29)
+## Ten free pictures a day, unlimited by the month or for life (owner decision, 2026-12-29; first three, ten since 2026-12-30)
 
 Replaces the 15-day trial, whose enforcement needed a trusted clock and a protected start date. A daily number needs neither.
 

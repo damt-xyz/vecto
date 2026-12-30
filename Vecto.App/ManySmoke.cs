@@ -71,12 +71,11 @@ internal static class ManySmoke
         Export("PDF");
         Require(Names().Length == 12, "every format: " + string.Join(" ", Names()));
 
-        // without paying: three a day, and those already counted again
+        // without paying: so many a day, and those already counted again
         var note = Path.Combine(folder, "today.json");
         var limit = new DailyLimit(new LimitSmoke.TestShop(), note);
         LimitSmoke.Now(limit.Ask());
-        limit.Count("other 1");
-        limit.Count("other 2");
+        for (int i = 1; i < DailyLimit.Free; i++) limit.Count("other " + i);
         Export("SVG", limit);
         Require(panel.Heading.Text == "1 picture saved" && panel.Unlimited.Visibility == Visibility.Visible && limit.Left == 0 && Names().Length == 13, "one was left: " + panel.Heading.Text);
         Export("SVG", limit);

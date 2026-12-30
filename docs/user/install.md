@@ -7,7 +7,7 @@ macOS.
 
 Get Vecto from the [Microsoft Store](https://apps.microsoft.com/detail/9PM61P4NC8J2). The Store version is signed and
 updates itself, and buying it supports development. Choose **Free trial** on its page: it has every feature, does not run
-out, and exports 3 different pictures a day. Unlimited exports are a monthly subscription or a one-time purchase, both
+out, and exports 10 different pictures a day. Unlimited exports are a monthly subscription or a one-time purchase, both
 under **Get unlimited** in the app. See the [FAQ](faq.md#what-does-it-cost).
 
 ## GitHub downloads

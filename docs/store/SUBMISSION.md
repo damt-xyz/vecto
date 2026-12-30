@@ -83,7 +83,7 @@ The Store edition (`build.ps1 -Store`, code in `Vecto.App/Shops/Store.cs`) asks 
 | Licence | Vecto |
 |---|---|
 | app bought, at whatever price and whenever | unlimited. **Everyone who has already paid is in this group**, nothing has to be moved |
-| trial, no subscription | 3 different pictures a day |
+| trial, no subscription | 10 different pictures a day |
 | trial and a running subscription | unlimited |
 | Windows cannot tell | unlimited: nobody who has paid may be held up |
 
