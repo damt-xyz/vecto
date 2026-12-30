@@ -38,20 +38,22 @@ internal static class LimitSmoke
         }
 
         var l = Start();
-        Require(l.Applies && l.Left == 3 && l.Allows("a"), "a new day starts with three");
+        const int free = DailyLimit.Free;
+        Require(l.Applies && l.Left == free && l.Allows("a"), "a new day starts with all of them");
         l.Count("a");
         l.Count("a");
         l.Count(null);
-        Require(l.Left == 2, "a picture counts once, an example never");
-        l.Count("b");
+        Require(l.Left == free - 1, "a picture counts once, an example never");
+        for (int i = 2; i < free; i++) l.Count("picture " + i);
+        Require(l.Left == 1 && l.Allows("c"), "the last one is still free");
         l.Count("c");
-        Require(l.Left == 0 && !l.Allows("d") && l.Allows("a") && l.Allows(null), "the fourth picture is refused, the first three are not");
+        Require(l.Left == 0 && !l.Allows("d") && l.Allows("a") && l.Allows(null), "one more is refused, those already counted are not");
         l = Start();
         Require(l.Left == 0 && !l.Allows("d") && l.Allows("c"), "the day is remembered after a new start");
         day = day.AddDays(1);
-        Require(l.Left == 3 && l.Allows("d"), "midnight brings three new ones, also while Vecto is open");
+        Require(l.Left == free && l.Allows("d"), "midnight brings new ones, also while Vecto is open");
         l.Count("d");
-        Require(Start().Left == 2, "the new day replaces the old one");
+        Require(Start().Left == free - 1, "the new day replaces the old one");
 
         // nobody who has paid is held up: not by a shop that knows, that cannot tell or that fails
         foreach (var (knows, breaks) in new (bool?, bool)[] { (true, false), (null, false), (false, true) })
@@ -59,7 +61,7 @@ internal static class LimitSmoke
             (shop.Knows, shop.Breaks) = (knows, breaks);
             l = Start();
             foreach (var p in "efghi") l.Count(p.ToString());
-            Require(!l.Applies && l.Allows("z") && l.Left == 2, $"no limit when the shop says {knows}, broken {breaks}");
+            Require(!l.Applies && l.Allows("z") && l.Left == free - 1, $"no limit when the shop says {knows}, broken {breaks}");
         }
 
         // bought or run out while Vecto is open
@@ -75,7 +77,7 @@ internal static class LimitSmoke
         foreach (var damaged in new[] { "", "{", "null", "[]", "{\"Day\":null,\"Pictures\":null}" })
         {
             File.WriteAllText(file, damaged);
-            Require(Start().Left == 3, "a damaged note is an empty one: " + damaged);
+            Require(Start().Left == free, "a damaged note is an empty one: " + damaged);
         }
 
         Panel(shop, Start);

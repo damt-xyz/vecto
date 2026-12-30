@@ -28,8 +28,8 @@ input.
 
 - **The engine moves to Rust**, chosen by the maintainer on 2026-12-28; improvements go into the Rust engine. See
   DECISIONS.
-- **3 free pictures a day** in the Store version, unlimited for $3.99 a month or $29 (later $49) once (maintainer,
-  2026-12-29). Replaces the 15-day trial. Built (`DailyLimit.cs`, `Shops/`, `OfferPanel`), not yet tried with the real Store;
+- **10 free pictures a day** in the Store version, unlimited for $3.99 a month or $29 (later $49) once (maintainer,
+  2026-12-29; first 3, 10 since 2026-12-30). Replaces the 15-day trial. Built (`DailyLimit.cs`, `Shops/`, `OfferPanel`), not yet tried with the real Store;
   the steps are in `docs/store/SUBMISSION.md` section 4. The texts on the website and in the README go live with `main`: merge
   them there only when the Store has changed.
 - Work goes through pull requests into `dev`, merged with a merge commit once CI passes. `main` and releases only on the maintainer's explicit request.
