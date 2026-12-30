@@ -147,6 +147,35 @@ fn work_inside_work_shares_the_processors() {
 }
 
 #[test]
+fn a_panic_in_one_thread_reaches_the_caller_and_the_threads_go_on() {
+    for round in 0..50 {
+        let broken = std::panic::catch_unwind(|| {
+            par::map(64, Cancel::never(), |i| {
+                std::thread::sleep(std::time::Duration::from_micros(50));
+                assert!(i != round, "number {i}");
+                i
+            })
+        });
+        assert!(broken.is_err());
+        assert_eq!(par::map(64, Cancel::never(), |i| i).unwrap(), (0..64).collect::<Vec<_>>());
+    }
+}
+
+#[test]
+fn many_at_once_share_the_threads() {
+    std::thread::scope(|s| {
+        for k in 0..40 {
+            s.spawn(move || {
+                for _ in 0..20 {
+                    let sums = par::map(30, Cancel::never(), |a| par::map(30, Cancel::never(), |b| a * b + k).unwrap().iter().sum::<usize>()).unwrap();
+                    assert_eq!(sums, (0..30).map(|a| a * 435 + 30 * k).collect::<Vec<_>>());
+                }
+            });
+        }
+    });
+}
+
+#[test]
 fn a_block_nobody_has_is_refused() {
     use crate::memory;
     use crate::par::Halt;

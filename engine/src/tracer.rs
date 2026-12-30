@@ -344,7 +344,7 @@ fn trace_text(patch: &TextPatch, p: &Params, ct: Cancel) -> Result<Letters, Halt
         let o = refine(c, &patch.coverage, &color_of, &fine, false);
         bezier::fit_chain(&o.points, c.closed, &o.corners, o.tolerance_sq)
     };
-    let curves: Vec<_> = graph.chains.iter().map(|c| ct.check().map(|_| letter(c))).collect::<Result<_, _>>()?;
+    let curves = par::map(graph.chains.len(), ct, |c| letter(&graph.chains[c]))?;
     for (c, curve) in graph.chains.iter_mut().zip(curves) {
         c.curve = curve;
         c.points = Vec::new();

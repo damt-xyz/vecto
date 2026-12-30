@@ -108,10 +108,11 @@ pub fn relabel_fringe(img: &Image, edges: &[bool], labels: &mut [i32], centers: 
     let src = &*labels;
     let mut to = vec![-1i32; src.len()];
     par::rows(&mut to, w, ct, |y, row| {
+        let even = regions::even(src, w, h, y, FRINGE_RADIUS as usize);
         for x in 0..w {
             let i = y * w + x;
             let c = src[i];
-            if c < 0 {
+            if c < 0 || even[x] == 1 {
                 continue;
             }
             const SPAN: usize = (2 * FRINGE_RADIUS + 1) as usize;

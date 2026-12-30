@@ -3,6 +3,7 @@
 
 use crate::image::Rgba;
 use crate::math;
+use std::cell::Cell;
 use std::sync::LazyLock;
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
@@ -24,9 +25,32 @@ fn pow24(x: f64) -> f64 {
     x * x * math::root(x * x, 5)
 }
 
+/// The last colours converted on this thread, by a hash of the colour. Neighbouring pixels repeat
+/// theirs, in flat art nearly always, and three cube roots take longer than looking one up.
+const REMEMBERED: usize = 1024;
+
+thread_local! {
+    /// The colour, with a bit above it that tells it from an empty place, and what it converts to.
+    static CONVERTED: Box<[Cell<(u32, Lab)>]> = vec![Cell::new((0, Lab::default())); REMEMBERED].into();
+}
+
 impl Lab {
     #[inline]
     pub fn from_rgb(r8: u8, g8: u8, b8: u8) -> Lab {
+        let key = 1 << 24 | (r8 as u32) << 16 | (g8 as u32) << 8 | b8 as u32;
+        CONVERTED.with(|c| {
+            let place = &c[(key.wrapping_mul(0x9e37_79b1) >> 22) as usize % REMEMBERED];
+            let (k, lab) = place.get();
+            if k == key {
+                return lab;
+            }
+            let lab = Lab::convert(r8, g8, b8);
+            place.set((key, lab));
+            lab
+        })
+    }
+
+    fn convert(r8: u8, g8: u8, b8: u8) -> Lab {
         let lut = &*TO_LINEAR;
         let (r, g, b) = (lut[r8 as usize], lut[g8 as usize], lut[b8 as usize]);
         let l = 0.4122214708f32 * r + 0.5363325363f32 * g + 0.0514459929f32 * b;

@@ -11,6 +11,7 @@
   two rings, 17 % of the ink was left. Now it is 98 %, every line is one shape in one color, and rings are closed. In clean
   pictures and in JPEGs. Charts, icons with thin outlines and fine rules look like the original. On 95 other test
   pictures nothing changed for the worse.
+- **Tracing is faster again:** small pictures take 40 % less time, large ones about 10 to 15 %, with exactly the same result.
 - **Pictures with more than 32 flat colors no longer stop the engine** ("The tracing engine stopped"). Colorful charts and
   infographics could do that. (Only in unreleased versions.)
 - **Real sizes.** Type "100 mm" as the width or the height, and SVG, PDF, DXF and PNG come out exactly that large, for

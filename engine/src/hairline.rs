@@ -134,7 +134,7 @@ pub fn keep(img: &Image, edges: &[bool], m: &Measure, labels: &mut [i32], center
 /// Does the pixel differ from one of its four neighbours?
 fn steps(img: &Image, i: usize, least: i32) -> bool {
     let (w, px) = (img.width, &img.pixels);
-    let differs = |j: usize| (0..3).any(|c| (px[j * 4 + c] as i32 - px[i * 4 + c] as i32).abs() > least);
+    let differs = |j: usize| px[j * 4..j * 4 + 4] != px[i * 4..i * 4 + 4] && (0..3).any(|c| (px[j * 4 + c] as i32 - px[i * 4 + c] as i32).abs() > least);
     let x = i % w;
     (x > 0 && differs(i - 1)) || (x + 1 < w && differs(i + 1)) || (i >= w && differs(i - w)) || (i + w < px.len() / 4 && differs(i + w))
 }

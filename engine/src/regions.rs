@@ -130,6 +130,35 @@ impl Runs {
     }
 }
 
+/// Per pixel of row `y`: 1 where all pixels within `reach` of it, in both directions and clipped at the
+/// border, have one label. Whole rows at a time, which the processor does several labels at once.
+pub fn even(labels: &[i32], w: usize, h: usize, y: usize, reach: usize) -> Vec<u8> {
+    let own = &labels[y * w..(y + 1) * w];
+    // like the pixels above and below it, and like the next one; beyond the border everything is
+    let mut across = vec![1u8; w + 2 * reach];
+    let mut along = vec![1u8; w + 2 * reach];
+    for ny in (y.saturating_sub(reach)..=(y + reach).min(h - 1)).filter(|&ny| ny != y) {
+        for ((e, a), b) in across[reach..].iter_mut().zip(own).zip(&labels[ny * w..(ny + 1) * w]) {
+            *e &= (a == b) as u8;
+        }
+    }
+    for ((e, a), b) in along[reach..].iter_mut().zip(own).zip(&own[1..]) {
+        *e = (a == b) as u8;
+    }
+    let mut out = vec![1u8; w];
+    for k in 0..=2 * reach {
+        for (o, e) in out.iter_mut().zip(&across[k..]) {
+            *o &= e;
+        }
+    }
+    for k in 0..2 * reach {
+        for (o, e) in out.iter_mut().zip(&along[k..]) {
+            *o &= e;
+        }
+    }
+    out
+}
+
 pub fn components(labels: &[i32], w: usize, h: usize, ct: Cancel) -> Result<Regions, Halt> {
     let runs = Runs::new(labels, w, h, ct)?;
     let mut id = vec![-1; w * h];

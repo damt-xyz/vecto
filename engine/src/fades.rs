@@ -552,6 +552,7 @@ impl Shape {
 const BINS: usize = 48;
 
 /// Colour points of an area and scratch space to score shapes on them.
+#[derive(Clone)]
 struct Samples {
     x: Vec<f64>,
     y: Vec<f64>,
@@ -573,6 +574,17 @@ impl Samples {
             e: vec![0.0; n],
             profile: [[0.0; BINS]; 3],
         }
+    }
+
+    /// The scores of many shapes, in their order; none depends on another.
+    fn scores(&self, shapes: &[Shape], ct: Cancel) -> Vec<f64> {
+        const TOGETHER: usize = 6;
+        let parts = par::map(shapes.len().div_ceil(TOGETHER), ct, |k| {
+            let mut own = self.clone();
+            shapes[k * TOGETHER..].iter().take(TOGETHER).map(|s| own.score(s)).collect::<Vec<_>>()
+        });
+        // a stopped trace never looks at them
+        parts.map_or_else(|_| vec![f64::MAX; shapes.len()], |p| p.concat())
     }
 
     /// Error of the best colour profile along the shape: root mean square in levels, single errors
@@ -680,6 +692,13 @@ fn best_shape(g: &Grid, cells: &[usize], ct: Cancel) -> Shape {
     let mut s = Samples::new(g, cells, 2500);
     // linear: every direction, then halving steps around the best
     let (mut u, mut best) = (0.0, f64::MAX);
+    let turns: Vec<f64> = (0..36).map(|k| -1.0 + (k as f64 + 0.5) / 18.0).collect();
+    let lines: Vec<Shape> = turns.iter().map(|&v| Shape::line(v)).collect();
+    for (e, &v) in s.scores(&lines, ct).into_iter().zip(&turns) {
+        if e < best {
+            (best, u) = (e, v);
+        }
+    }
     let mut attempt = |s: &mut Samples, v: f64, u: &mut f64| {
         let e = s.score(&Shape::line(v));
         if e < best {
@@ -687,9 +706,6 @@ fn best_shape(g: &Grid, cells: &[usize], ct: Cancel) -> Shape {
             *u = v;
         }
     };
-    for k in 0..36 {
-        attempt(&mut s, -1.0 + (k as f64 + 0.5) / 18.0, &mut u);
-    }
     let mut step = 1.0 / 36.0;
     while step > 1e-4 {
         let at = u;
@@ -709,6 +725,15 @@ fn best_shape(g: &Grid, cells: &[usize], ct: Cancel) -> Shape {
     let size = math::max(x1 - x0, y1 - y0);
     let mut round = Shape { radial: true, a: 0.0, b: 0.0, k: 1.0 };
     let mut best_round = f64::MAX;
+    let centres = (-2..=6).flat_map(|iy| (-2..=6).map(move |ix| (ix as f64, iy as f64)));
+    let coarse: Vec<Shape> = centres
+        .flat_map(|(ix, iy)| [0.5, 1.0, 2.0].map(|k| Shape { radial: true, a: x0 + (x1 - x0) * ix / 4.0, b: y0 + (y1 - y0) * iy / 4.0, k }))
+        .collect();
+    for (e, v) in s.scores(&coarse, ct).into_iter().zip(coarse) {
+        if e < best_round - 1e-6 {
+            (best_round, round) = (e, v);
+        }
+    }
     let mut attempt = |v: Shape, round: &mut Shape| {
         if v.k < 0.2 || v.k > 5.0 {
             return;
@@ -719,14 +744,6 @@ fn best_shape(g: &Grid, cells: &[usize], ct: Cancel) -> Shape {
             *round = v;
         }
     };
-    for iy in -2..=6 {
-        for ix in -2..=6 {
-            for k in [0.5, 1.0, 2.0] {
-                let (a, b) = (x0 + (x1 - x0) * ix as f64 / 4.0, y0 + (y1 - y0) * iy as f64 / 4.0);
-                attempt(Shape { radial: true, a, b, k }, &mut round);
-            }
-        }
-    }
     let (mut step, mut stretch) = (size / 8.0, 0.25);
     for _ in 0..9 {
         for _ in 0..12 {

@@ -21,6 +21,7 @@ mod noise;
 pub mod number;
 pub mod options;
 mod palette;
+mod pool;
 pub mod par;
 mod preprocess;
 mod regions;

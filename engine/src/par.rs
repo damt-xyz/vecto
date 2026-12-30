@@ -1,7 +1,8 @@
-//! Small data-parallel helpers on scoped threads. Work is handed out in order but results never
+//! Small data-parallel helpers. Work is handed out in order but results never
 //! depend on which thread ran them, so output is the same on any machine.
 
 use crate::memory;
+use crate::pool;
 use std::cell::Cell;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -60,23 +61,19 @@ fn workers(jobs: usize) -> (usize, usize) {
     (threads, (all / threads).max(1))
 }
 
-/// Runs `work` on so many threads, this one included; on fewer when the system gives no more.
+/// Runs `work` on so many threads, this one included; on fewer when others are busy.
 fn on_threads(threads: usize, share: usize, work: impl Fn() + Sync) {
-    let work = &work;
-    memory::room_for_stacks(threads);
-    std::thread::scope(|s| {
-        for _ in 1..threads {
-            let run = move || {
-                SHARE.set(share);
-                work();
-            };
-            if std::thread::Builder::new().spawn_scoped(s, run).is_err() {
-                break;
-            }
+    /// Puts the share back also when the work panics: the thread goes on to other work.
+    struct Before(usize);
+    impl Drop for Before {
+        fn drop(&mut self) {
+            SHARE.set(self.0);
         }
-        let before = SHARE.replace(share);
+    }
+    memory::room_for_stacks(threads);
+    pool::with_help(threads - 1, &|| {
+        let _before = Before(SHARE.replace(share));
         work();
-        SHARE.set(before);
     });
 }
 
