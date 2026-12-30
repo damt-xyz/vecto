@@ -17,7 +17,7 @@
         powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1
         ... -SkipPublish   reuse existing publish\app-* outputs
         ... -SkipMsix      exe + portable ZIP only
-        ... -Store         Store package: the edition that sells (ten free pictures a
+        ... -Store         Store package: the edition that sells (three free pictures a
                            day, see docs\store\SUBMISSION.md). Everything else that is built
                            stays the free edition. Identity comes from the environment:
                              VECTO_STORE_IDENTITY_NAME      e.g. 12345Publisher.Vecto

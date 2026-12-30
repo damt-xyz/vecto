@@ -2,7 +2,7 @@
 
 ## What does it cost?
 
-With the Microsoft Store version you can export 10 different pictures a day for free, for as long as you like. Tracing,
+With the Microsoft Store version you can export 3 different pictures a day for free, for as long as you like. Tracing,
 looking and trying settings are never limited, and exporting a picture again on the same day does not count. If you need
 more, there are two ways to unlimited exports: a monthly subscription, or buying Vecto once. There are no ads. The Store
 version is signed, updates itself and supports development.
@@ -17,7 +17,7 @@ the account you bought it with, then choose **Get unlimited → Already bought?*
 ## How do I cancel the subscription?
 
 On [account.microsoft.com/services](https://account.microsoft.com/services), at any time. Unlimited exports stay until the
-end of the month you have paid for; after that it is 10 pictures a day again. If you buy Vecto once while you have a
+end of the month you have paid for; after that it is 3 pictures a day again. If you buy Vecto once while you have a
 subscription, cancel the subscription yourself: the Store does not do that for you.
 
 ## Is my artwork uploaded anywhere?

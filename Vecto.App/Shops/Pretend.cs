@@ -19,7 +19,7 @@ internal sealed class PretendShop : IShop
     public async Task<IReadOnlyList<Offer>> Offers()
     {
         await Task.Delay(600);
-        return [new("lifetime", false, "$29.00"), new("monthly", true, "$3.99")];
+        return [new("lifetime", false, "$29.99"), new("monthly", true, "$3.99")];
     }
 
     public async Task<Purchase> Buy(Offer offer)

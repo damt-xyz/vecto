@@ -151,7 +151,7 @@
                             <DockPanel x:Name="Today" Margin="0,11,0,0" Visibility="Collapsed">
                                 <Button DockPanel.Dock="Right" Content="Get unlimited" Click="OnUnlimited" Style="{StaticResource LinkButton}"/>
                                 <TextBlock x:Name="LeftToday" FontSize="12" Foreground="{DynamicResource VFgMuted}" VerticalAlignment="Center"
-                                           ToolTip="Free: 10 different pictures a day. Exporting the same picture again does not count."/>
+                                           ToolTip="Free: 3 different pictures a day. Exporting the same picture again does not count."/>
                             </DockPanel>
                         </StackPanel>
                     </Border>

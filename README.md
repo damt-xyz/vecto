@@ -57,7 +57,7 @@ leaves it.
 The desktop app runs on Windows 10 or 11, 64-bit.
 
 - **[Microsoft Store](https://apps.microsoft.com/detail/9PM61P4NC8J2):** signed, updates itself, and supports
-  development. Free for 10 pictures a day; choose "Free trial" there, it does not run out. Unlimited is a monthly
+  development. Free for 3 pictures a day; choose "Free trial" there, it does not run out. Unlimited is a monthly
   subscription or a one-time purchase.
 - **[GitHub release](https://github.com/damt-xyz/vecto/releases/latest):** free, without a limit, and open source.
 

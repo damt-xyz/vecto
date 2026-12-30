@@ -99,7 +99,7 @@ Vecto stays in beta: every release is 0.4.x.
   (`tools/line_drawings`) and looks right on five scanned book pages from before 1923. Also open:
   ~~app-side PDF page picker~~ (**done 2026-12-30**: pages are gone through like pictures); steam-engine render for the showcase; perf watch beyond 14k-px sheets. Keeping real
   glyphs filled and legible stays mandatory. Deskew and OCR/editable-text recognition stay optional/later.
-- ~~**App-owned 15-day Windows trial enforcement**~~ — replaced on 2026-12-29 by 10 free pictures a day (built, not yet
+- ~~**App-owned 15-day Windows trial enforcement**~~ — replaced on 2026-12-29 by 3 free pictures a day (built, not yet
   tried with the real Store; see DECISIONS and `docs/store/SUBMISSION.md`).
 - ~~**Small text in JPEGs**~~ — done on `dev`, see Priorities above.
 - **JPEG tile patterns** (pattern-tiles-style JPEGs): noisy smoothing per chain (fewer passes on curved chains) to
