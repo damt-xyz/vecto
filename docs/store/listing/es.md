@@ -1,7 +1,7 @@
 # Español
 
 ## Short description
-Convierte una imagen en un dibujo que se ve nítido a cualquier tamaño. Arrastra un logo, un icono o un escaneo y obtén un SVG con formas reales que puedes cambiar. Gratis para 3 imágenes al día. Tu imagen nunca se sube a un servidor.
+Convierte una imagen en un dibujo que se ve nítido a cualquier tamaño. Arrastra un logo, un icono o un escaneo y obtén un SVG con formas reales que puedes cambiar. Gratis para 10 imágenes al día. Tu imagen nunca se sube a un servidor.
 
 ## Description
 Vecto convierte una imagen en un dibujo que se ve nítido a cualquier tamaño. Arrastras un logo, un icono o un escaneo y obtienes un archivo SVG con formas reales que puedes cambiar. Tu PC hace todo el trabajo. Tu imagen nunca se sube a un servidor.
@@ -23,7 +23,7 @@ QUÉ SALE BIEN
 Logos, iconos, pegatinas, imágenes planas, pixel art y dibujos de líneas. Usa la versión más grande que tengas. Las fotos quedan como un cartel, y el texto muy pequeño puede perder su forma.
 
 PRECIO
-• Gratis: guardar o copiar 3 imágenes diferentes al día, con todas las funciones. Elige la prueba gratuita en esta página. No caduca.
+• Gratis: guardar o copiar 10 imágenes diferentes al día, con todas las funciones. Elige la prueba gratuita en esta página. No caduca.
 • Sin límite para siempre: compra Vecto en esta página. Pagas una vez.
 • Sin límite por meses: suscríbete dentro de la app. Se renueva cada mes hasta que la canceles en tu cuenta de Microsoft.
 
@@ -42,10 +42,10 @@ BUENO SABERLO
 - Muchas imágenes a la vez, con los mismos ajustes
 - Una guía corta te lo enseña todo en la ventana real
 - 25 idiomas, claro y oscuro
-- Gratis para 3 imágenes al día, todo el tiempo que quieras
+- Gratis para 10 imágenes al día, todo el tiempo que quieras
 
 ## What's new
-Vecto tiene un aspecto nuevo y es gratis para 3 imágenes al día.
+Vecto tiene un aspecto nuevo y es gratis para 10 imágenes al día.
 
 - 25 idiomas y una guía corta que te lo enseña todo.
 - Cambia o quita cualquier color, y quita el fondo con un clic.

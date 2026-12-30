@@ -6,7 +6,7 @@ marked otherwise.
 
 **Since the snapshot:** the tracing engine moved from C# to Rust (`engine/`, 2026-12-28, branch
 `feat/rust-engine`). CAD work is on the back burner by the owner's decision of 2026-12-07; VEC-143
-(hatch recovery) was delivered to `dev` before that. The 15-day trial was replaced on 2026-12-29 by 3 free pictures a day
+(hatch recovery) was delivered to `dev` before that. The 15-day trial was replaced on 2026-12-29 by 10 free pictures a day
 (see DECISIONS).
 
 ## Shipped / live
@@ -84,7 +84,7 @@ marked otherwise.
   faithful independent SVG renderer (details in ALGORITHM_INDEX.md).
 
 ## App-owned 24-hour trial enforcement (backlog need, owner-reported 2026-10-19)
-*(Superseded on 2026-12-29: no trial period any more, but 3 free pictures a day, see DECISIONS.)*
+*(Superseded on 2026-12-29: no trial period any more, but 10 free pictures a day, see DECISIONS.)*
 The owner reports that the Store-configured one-day trial still allows use after 24 hours.
 This is an owner observation, not an independently diagnosed Store-platform defect. The app
 must enforce the intended trial period itself: check expiry at launch, during a session that

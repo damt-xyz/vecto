@@ -34,7 +34,7 @@ The app comes in editions, chosen with `-p:Shop=…`:
 | | |
 |---|---|
 | `None` (default) | the free one: no limit, no shop, no network code |
-| `Store` | for the Microsoft Store: 3 pictures a day, and the way to unlimited ones. Lands in `net8.0-windows10.0.17763.0` |
+| `Store` | for the Microsoft Store: 10 pictures a day, and the way to unlimited ones. Lands in `net8.0-windows10.0.17763.0` |
 | `Pretend` | the same limit and window with a made-up shop, to try it out; nothing is sold or remembered |
 
 On Linux or macOS, use the ready-made `vecto` downloads from the

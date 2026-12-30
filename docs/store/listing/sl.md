@@ -1,7 +1,7 @@
 # Slovenščina
 
 ## Short description
-Spremeni sliko v risbo, ki ostane ostra v vsaki velikosti. Povleci logotip, ikono ali sken in dobi SVG s pravimi oblikami, ki jih lahko spreminjaš. Brezplačno za 3 slike na dan. Tvoja slika se nikoli ne naloži na strežnik.
+Spremeni sliko v risbo, ki ostane ostra v vsaki velikosti. Povleci logotip, ikono ali sken in dobi SVG s pravimi oblikami, ki jih lahko spreminjaš. Brezplačno za 10 slik na dan. Tvoja slika se nikoli ne naloži na strežnik.
 
 ## Description
 Vecto spremeni sliko v risbo, ki ostane ostra v vsaki velikosti. Povlečeš logotip, ikono ali sken in dobiš datoteko SVG s pravimi oblikami, ki jih lahko spreminjaš. Vse delo opravi tvoj računalnik. Tvoja slika se nikoli ne naloži na strežnik.
@@ -23,7 +23,7 @@ KAJ USPE DOBRO
 Logotipi, ikone, nalepke, ploske slike, pixel art in črtne risbe. Vzemi največjo različico, ki jo imaš. Fotografije so videti kot plakat, zelo majhno besedilo pa lahko izgubi obliko.
 
 CENA
-• Brezplačno: 3 različne slike na dan za shranjevanje ali kopiranje, z vsemi funkcijami. Na tej strani izberi brezplačno preizkusno različico. Ne poteče.
+• Brezplačno: 10 različnih slik na dan za shranjevanje ali kopiranje, z vsemi funkcijami. Na tej strani izberi brezplačno preizkusno različico. Ne poteče.
 • Neomejeno za vedno: kupi Vecto na tej strani. Plačaš enkrat.
 • Neomejeno na mesec: naroči se v aplikaciji. Obnavlja se vsak mesec, dokler ne prekličeš v svojem računu Microsoft.
 
@@ -42,10 +42,10 @@ DOBRO JE VEDETI
 - Veliko slik hkrati, z enakimi nastavitvami
 - Kratek vodnik ti pokaže vse v pravem oknu
 - 25 jezikov, svetlo in temno
-- Brezplačno za 3 slike na dan, dokler želiš
+- Brezplačno za 10 slik na dan, dokler želiš
 
 ## What's new
-Vecto ima nov videz in je brezplačen za 3 slike na dan.
+Vecto ima nov videz in je brezplačen za 10 slik na dan.
 
 - 25 jezikov in kratek vodnik, ki ti pokaže vse.
 - Spremeni ali odstrani katero koli barvo in z enim klikom odstrani ozadje.

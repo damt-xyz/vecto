@@ -1,7 +1,7 @@
 # Slovenčina
 
 ## Short description
-Urobte z obrázka kresbu, ktorá zostane ostrá v každej veľkosti. Potiahnite logo, ikonu alebo sken a získajte SVG so skutočnými tvarmi, ktoré môžete meniť. Zadarmo pre 3 obrázky denne. Váš obrázok sa nikdy nenahráva na server.
+Urobte z obrázka kresbu, ktorá zostane ostrá v každej veľkosti. Potiahnite logo, ikonu alebo sken a získajte SVG so skutočnými tvarmi, ktoré môžete meniť. Zadarmo pre 10 obrázkov denne. Váš obrázok sa nikdy nenahráva na server.
 
 ## Description
 Vecto urobí z obrázka kresbu, ktorá zostane ostrá v každej veľkosti. Potiahnete logo, ikonu alebo sken a dostanete súbor SVG so skutočnými tvarmi, ktoré môžete meniť. Všetku prácu urobí váš počítač. Váš obrázok sa nikdy nenahráva na server.
@@ -23,7 +23,7 @@ Potiahnite obrázok do okna, prilepte ho, alebo ho vezmite priamo z prehliadača
 Logá, ikony, nálepky, ploché obrázky, pixel art a čiarové kresby. Vezmite najväčšiu verziu, akú máte. Fotky vyzerajú ako plagát a veľmi malý text môže stratiť tvar.
 
 CENA
-• Zadarmo: 3 rôzne obrázky denne na uloženie alebo kopírovanie, so všetkými funkciami. Zvoľte na tejto stránke bezplatnú skúšobnú verziu. Nikdy nevyprší.
+• Zadarmo: 10 rôznych obrázkov denne na uloženie alebo kopírovanie, so všetkými funkciami. Zvoľte na tejto stránke bezplatnú skúšobnú verziu. Nikdy nevyprší.
 • Bez obmedzenia navždy: kúpte Vecto na tejto stránke. Zaplatíte raz.
 • Bez obmedzenia po mesiacoch: predplaťte si ho v aplikácii. Obnovuje sa každý mesiac, kým ho nezrušíte vo svojom konte Microsoft.
 
@@ -42,10 +42,10 @@ DOBRÉ VEDIEŤ
 - Veľa obrázkov naraz, s rovnakými nastaveniami
 - Krátky sprievodca vám všetko ukáže v skutočnom okne
 - 25 jazykov, svetlý aj tmavý vzhľad
-- Zadarmo pre 3 obrázky denne, ako dlho chcete
+- Zadarmo pre 10 obrázkov denne, ako dlho chcete
 
 ## What's new
-Vecto má nový vzhľad a je zadarmo pre 3 obrázky denne.
+Vecto má nový vzhľad a je zadarmo pre 10 obrázkov denne.
 
 - 25 jazykov a krátky sprievodca, ktorý vám všetko ukáže.
 - Zmeňte alebo odstráňte ktorúkoľvek farbu a jedným kliknutím odstráňte pozadie.

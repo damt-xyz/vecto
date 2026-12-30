@@ -60,8 +60,8 @@
 - **Change, merge or remove colors.** Click a color, or an area in the drawing, and give it one of the other colors, a new one
   or none. Shapes that touch and get the same color become one shape, which matters for cutters. With Undo. Clicking a color
   no longer copies it at once (there is a button for that), and a double click no longer fits the picture.
-- **Free for 3 pictures a day in the Microsoft Store.** The Store version gets a free version without an end, in place of
-  the planned 15-day trial: every feature, and 3 different pictures a day to export. Tracing, looking and trying settings
+- **Free for 10 pictures a day in the Microsoft Store.** The Store version gets a free version without an end, in place of
+  the planned 15-day trial: every feature, and 10 different pictures a day to export. Tracing, looking and trying settings
   are not limited, and exporting a picture again on the same day does not count. Unlimited exports are a monthly
   subscription or a one-time purchase. Whoever has already bought Vecto has them, and nobody is held up when the Store does
   not answer. The downloads from GitHub have no limit and contain none of this.

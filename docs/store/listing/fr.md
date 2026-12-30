@@ -1,7 +1,7 @@
 # Français
 
 ## Short description
-Transformez une image en un dessin qui reste net à toutes les tailles. Déposez un logo, une icône ou un scan et obtenez un SVG avec de vraies formes que vous pouvez modifier. Gratuit pour 3 images par jour. Votre image n'est jamais envoyée sur un serveur.
+Transformez une image en un dessin qui reste net à toutes les tailles. Déposez un logo, une icône ou un scan et obtenez un SVG avec de vraies formes que vous pouvez modifier. Gratuit pour 10 images par jour. Votre image n'est jamais envoyée sur un serveur.
 
 ## Description
 Vecto transforme une image en un dessin qui reste net à toutes les tailles. Vous déposez un logo, une icône ou un scan et vous obtenez un fichier SVG avec de vraies formes que vous pouvez modifier. Votre PC fait tout le travail. Votre image n'est jamais envoyée sur un serveur.
@@ -23,7 +23,7 @@ CE QUI DONNE UN BON RÉSULTAT
 Les logos, les icônes, les autocollants, les images en aplats, le pixel art et les dessins au trait. Prenez la plus grande version que vous avez. Les photos ressemblent à une affiche, et un texte très petit peut se déformer.
 
 PRIX
-• Gratuit : 3 images différentes par jour à enregistrer ou à copier, avec toutes les fonctions. Choisissez l'essai gratuit sur cette page. Il n'expire pas.
+• Gratuit : 10 images différentes par jour à enregistrer ou à copier, avec toutes les fonctions. Choisissez l'essai gratuit sur cette page. Il n'expire pas.
 • Sans limite à vie : achetez Vecto sur cette page. Vous payez une fois.
 • Sans limite au mois : abonnez-vous dans l'application. L'abonnement se renouvelle chaque mois jusqu'à ce que vous l'arrêtiez dans votre compte Microsoft.
 
@@ -42,10 +42,10 @@ BON À SAVOIR
 - Plusieurs images à la fois, avec les mêmes réglages
 - Une courte visite vous montre tout dans la vraie fenêtre
 - 25 langues, clair et sombre
-- Gratuit pour 3 images par jour, aussi longtemps que vous voulez
+- Gratuit pour 10 images par jour, aussi longtemps que vous voulez
 
 ## What's new
-Vecto a un nouveau visage, et il est gratuit pour 3 images par jour.
+Vecto a un nouveau visage, et il est gratuit pour 10 images par jour.
 
 - 25 langues, et une courte visite qui vous montre tout.
 - Changez ou enlevez n'importe quelle couleur, et enlevez l'arrière-plan d'un clic.

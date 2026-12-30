@@ -1,7 +1,7 @@
 # Srpski
 
 ## Short description
-Pretvori sliku u crtež koji ostaje oštar u svakoj veličini. Prevuci logo, ikonu ili sken i dobij SVG sa pravim oblicima koje možeš da menjaš. Besplatno za 3 slike dnevno. Tvoja slika se nikada ne šalje na server.
+Pretvori sliku u crtež koji ostaje oštar u svakoj veličini. Prevuci logo, ikonu ili sken i dobij SVG sa pravim oblicima koje možeš da menjaš. Besplatno za 10 slika dnevno. Tvoja slika se nikada ne šalje na server.
 
 ## Description
 Vecto pretvara sliku u crtež koji ostaje oštar u svakoj veličini. Prevučeš logo, ikonu ili sken i dobiješ SVG datoteku sa pravim oblicima koje možeš da menjaš. Sav posao radi tvoj računar. Tvoja slika se nikada ne šalje na server.
@@ -23,7 +23,7 @@ Prevuci sliku u prozor, nalepi je ili je prevuci pravo iz pregledača. Povuci li
 Logotipi, ikone, nalepnice, ravne slike, piksel art i linijski crteži. Uzmi najveću verziju koju imaš. Fotografije ispadnu kao poster, a vrlo sitan tekst može da izgubi oblik.
 
 CENA
-• Besplatno: 3 različite slike dnevno za čuvanje ili kopiranje, sa svim funkcijama. Izaberi besplatnu probnu verziju na ovoj stranici. Ona ne ističe.
+• Besplatno: 10 različitih slika dnevno za čuvanje ili kopiranje, sa svim funkcijama. Izaberi besplatnu probnu verziju na ovoj stranici. Ona ne ističe.
 • Neograničeno doživotno: kupi Vecto na ovoj stranici. Plaćaš jednom.
 • Neograničeno po mesecu: pretplati se u aplikaciji. Obnavlja se svakog meseca dok je ne otkažeš na svom Microsoft nalogu.
 
@@ -42,10 +42,10 @@ DOBRO JE ZNATI
 - Mnogo slika odjednom, sa istim podešavanjima
 - Kratak vodič ti pokazuje sve u pravom prozoru
 - 25 jezika, svetlo i tamno
-- Besplatno za 3 slike dnevno, koliko god dugo hoćeš
+- Besplatno za 10 slika dnevno, koliko god dugo hoćeš
 
 ## What's new
-Vecto ima novi izgled i besplatan je za 3 slike dnevno.
+Vecto ima novi izgled i besplatan je za 10 slika dnevno.
 
 - 25 jezika i kratak vodič koji ti pokazuje sve.
 - Promeni ili ukloni bilo koju boju, i ukloni pozadinu jednim klikom.

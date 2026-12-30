@@ -1,7 +1,7 @@
 # Română
 
 ## Short description
-Transformă o imagine într-un desen care rămâne clar la orice dimensiune. Lasă un logo, o pictogramă sau o scanare și primești un SVG cu forme adevărate, pe care le poți schimba. Gratuit pentru 3 imagini pe zi. Imaginea ta nu este încărcată niciodată pe un server.
+Transformă o imagine într-un desen care rămâne clar la orice dimensiune. Lasă un logo, o pictogramă sau o scanare și primești un SVG cu forme adevărate, pe care le poți schimba. Gratuit pentru 10 imagini pe zi. Imaginea ta nu este încărcată niciodată pe un server.
 
 ## Description
 Vecto transformă o imagine într-un desen care rămâne clar la orice dimensiune. Lași un logo, o pictogramă sau o scanare și primești un fișier SVG cu forme adevărate, pe care le poți schimba. Toată munca o face computerul tău. Imaginea ta nu este încărcată niciodată pe un server.
@@ -23,7 +23,7 @@ CE IESE BINE
 Logouri, pictograme, abțibilduri, imagini plate, pixel art și desene în linii. Ia cea mai mare versiune pe care o ai. Fotografiile ies ca un afiș, iar textul foarte mic își poate pierde forma.
 
 PREȚ
-• Gratuit: 3 imagini diferite pe zi de salvat sau de copiat, cu toate funcțiile. Alege versiunea de încercare gratuită de pe această pagină. Nu expiră.
+• Gratuit: 10 imagini diferite pe zi de salvat sau de copiat, cu toate funcțiile. Alege versiunea de încercare gratuită de pe această pagină. Nu expiră.
 • Nelimitat pentru totdeauna: cumpără Vecto de pe această pagină. Plătești o dată.
 • Nelimitat pe lună: abonează-te în aplicație. Se reînnoiește în fiecare lună până îl anulezi în contul tău Microsoft.
 
@@ -42,10 +42,10 @@ BINE DE ȘTIUT
 - Multe imagini deodată, cu aceleași setări
 - Un ghid scurt îți arată totul în fereastra adevărată
 - 25 de limbi, luminos și întunecat
-- Gratuit pentru 3 imagini pe zi, cât timp vrei
+- Gratuit pentru 10 imagini pe zi, cât timp vrei
 
 ## What's new
-Vecto arată altfel și este gratuit pentru 3 imagini pe zi.
+Vecto arată altfel și este gratuit pentru 10 imagini pe zi.
 
 - 25 de limbi și un ghid scurt care îți arată totul.
 - Schimbă sau elimină orice culoare și elimină fundalul cu un clic.

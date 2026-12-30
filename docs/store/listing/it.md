@@ -1,7 +1,7 @@
 # Italiano
 
 ## Short description
-Trasforma un'immagine in un disegno che resta nitido a qualsiasi dimensione. Trascina un logo, un'icona o una scansione e ottieni un SVG con forme vere che puoi cambiare. Gratis per 3 immagini al giorno. La tua immagine non viene mai caricata su un server.
+Trasforma un'immagine in un disegno che resta nitido a qualsiasi dimensione. Trascina un logo, un'icona o una scansione e ottieni un SVG con forme vere che puoi cambiare. Gratis per 10 immagini al giorno. La tua immagine non viene mai caricata su un server.
 
 ## Description
 Vecto trasforma un'immagine in un disegno che resta nitido a qualsiasi dimensione. Trascini un logo, un'icona o una scansione e ottieni un file SVG con forme vere che puoi cambiare. Fa tutto il tuo PC. La tua immagine non viene mai caricata su un server.
@@ -23,7 +23,7 @@ COSA VIENE BENE
 Loghi, icone, adesivi, immagini piatte, pixel art e disegni al tratto. Usa la versione più grande che hai. Le foto vengono come un poster, e un testo molto piccolo può perdere la forma.
 
 PREZZO
-• Gratis: 3 immagini diverse al giorno da salvare o copiare, con tutte le funzioni. Scegli la prova gratuita in questa pagina. Non scade.
+• Gratis: 10 immagini diverse al giorno da salvare o copiare, con tutte le funzioni. Scegli la prova gratuita in questa pagina. Non scade.
 • Senza limiti per sempre: compra Vecto in questa pagina. Paghi una volta.
 • Senza limiti al mese: abbonati dentro l'app. Si rinnova ogni mese finché non lo disdici nel tuo account Microsoft.
 
@@ -42,10 +42,10 @@ BUONO A SAPERSI
 - Molte immagini insieme, con le stesse impostazioni
 - Una breve guida ti mostra tutto nella vera finestra
 - 25 lingue, chiaro e scuro
-- Gratis per 3 immagini al giorno, per tutto il tempo che vuoi
+- Gratis per 10 immagini al giorno, per tutto il tempo che vuoi
 
 ## What's new
-Vecto ha un nuovo aspetto, ed è gratis per 3 immagini al giorno.
+Vecto ha un nuovo aspetto, ed è gratis per 10 immagini al giorno.
 
 - 25 lingue, e una breve guida che ti mostra tutto.
 - Cambia o togli qualsiasi colore, e togli lo sfondo con un clic.

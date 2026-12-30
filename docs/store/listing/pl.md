@@ -1,7 +1,7 @@
 # Polski
 
 ## Short description
-Zamień obraz w rysunek, który jest ostry w każdym rozmiarze. Upuść logo, ikonę lub skan i otrzymaj SVG z prawdziwymi kształtami, które można zmieniać. Za darmo dla 3 obrazów dziennie. Twój obraz nigdy nie jest wysyłany na serwer.
+Zamień obraz w rysunek, który jest ostry w każdym rozmiarze. Upuść logo, ikonę lub skan i otrzymaj SVG z prawdziwymi kształtami, które można zmieniać. Za darmo dla 10 obrazów dziennie. Twój obraz nigdy nie jest wysyłany na serwer.
 
 ## Description
 Vecto zamienia obraz w rysunek, który jest ostry w każdym rozmiarze. Upuszczasz logo, ikonę lub skan i otrzymujesz plik SVG z prawdziwymi kształtami, które możesz zmieniać. Całą pracę wykonuje Twój komputer. Twój obraz nigdy nie jest wysyłany na serwer.
@@ -23,7 +23,7 @@ CO WYCHODZI DOBRZE
 Logo, ikony, naklejki, płaskie obrazy, pixel art i rysunki liniowe. Weź największą wersję, jaką masz. Zdjęcia wychodzą jak plakat, a bardzo mały tekst może stracić kształt.
 
 CENA
-• Za darmo: 3 różne obrazy dziennie do zapisania lub skopiowania, ze wszystkimi funkcjami. Wybierz bezpłatną wersję próbną na tej stronie. Nie wygasa.
+• Za darmo: 10 różnych obrazów dziennie do zapisania lub skopiowania, ze wszystkimi funkcjami. Wybierz bezpłatną wersję próbną na tej stronie. Nie wygasa.
 • Bez limitu na zawsze: kup Vecto na tej stronie. Płacisz raz.
 • Bez limitu co miesiąc: wykup subskrypcję w aplikacji. Odnawia się co miesiąc, dopóki nie anulujesz jej na swoim koncie Microsoft.
 
@@ -42,10 +42,10 @@ WARTO WIEDZIEĆ
 - Wiele obrazów naraz, z tymi samymi ustawieniami
 - Krótki przewodnik pokazuje wszystko w prawdziwym oknie
 - 25 języków, jasny i ciemny wygląd
-- Za darmo dla 3 obrazów dziennie, jak długo chcesz
+- Za darmo dla 10 obrazów dziennie, jak długo chcesz
 
 ## What's new
-Vecto ma nowy wygląd i jest darmowe dla 3 obrazów dziennie.
+Vecto ma nowy wygląd i jest darmowe dla 10 obrazów dziennie.
 
 - 25 języków i krótki przewodnik, który pokazuje wszystko.
 - Zmień lub usuń dowolny kolor i usuń tło jednym kliknięciem.

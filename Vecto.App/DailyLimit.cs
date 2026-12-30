@@ -20,14 +20,15 @@ internal interface IShop
 }
 
 /// <summary>
-/// Without paying, three pictures a day can be exported. Tracing and looking are never limited, and a picture counts
+/// Without paying, ten pictures a day can be exported. Tracing and looking are never limited, and a picture counts
 /// once a day, in however many formats and settings it is exported.
 /// Someone who has paid must never be held up: nothing is refused until the shop has clearly said "not paid".
 /// The note of today's pictures is a plain file. It is no lock; the free edition is one download away.
 /// </summary>
 internal sealed class DailyLimit
 {
-    public const int Free = 3;
+    // some languages have to agree with this number ("offer.some" in Texts, docs/store/listing): change it there, too
+    public const int Free = 10;
 
     sealed class Note
     {

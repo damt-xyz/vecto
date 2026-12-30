@@ -4,11 +4,11 @@ import { REPO_URL, RELEASES_URL, STORE_URL } from '../lib/site';
 // Generated so the Store link comes from the single STORE_URL constant.
 const body = `# Vecto
 
-> Vecto traces PNG and JPG logos, icons and illustrations into clean, editable SVG for Windows (Microsoft Store, free for 3 pictures a day), with a command-line tool for Linux and macOS. Every border between two colors is fitted once and shared by both sides, so the output has no gaps and no overlaps; straight edges come out as true lines and circles as exact arcs. It runs on your PC with no account and uploads nothing. Open source (AGPL-3.0).
+> Vecto traces PNG and JPG logos, icons and illustrations into clean, editable SVG for Windows (Microsoft Store, free for 10 pictures a day), with a command-line tool for Linux and macOS. Every border between two colors is fitted once and shared by both sides, so the output has no gaps and no overlaps; straight edges come out as true lines and circles as exact arcs. It runs on your PC with no account and uploads nothing. Open source (AGPL-3.0).
 
 - Site: https://vecto.damt.xyz/
 - Get it: Microsoft Store, ${STORE_URL}
-- Price: free for 3 different exported pictures a day, without an end; unlimited exports by monthly subscription or one-time purchase. No ads. The builds on GitHub are free and have no limit.
+- Price: free for 10 different exported pictures a day, without an end; unlimited exports by monthly subscription or one-time purchase. No ads. The builds on GitHub are free and have no limit.
 - Command-line tool for Linux and macOS: ${RELEASES_URL}
 - Source code: ${REPO_URL} (AGPL-3.0)
 - Support: support@damt.xyz

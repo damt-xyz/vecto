@@ -1,7 +1,7 @@
 # Hrvatski
 
 ## Short description
-Pretvori sliku u crtež koji ostaje oštar u svakoj veličini. Povuci logo, ikonu ili sken i dobij SVG s pravim oblicima koje možeš mijenjati. Besplatno za 3 slike dnevno. Tvoja se slika nikad ne šalje na poslužitelj.
+Pretvori sliku u crtež koji ostaje oštar u svakoj veličini. Povuci logo, ikonu ili sken i dobij SVG s pravim oblicima koje možeš mijenjati. Besplatno za 10 slika dnevno. Tvoja se slika nikad ne šalje na poslužitelj.
 
 ## Description
 Vecto pretvara sliku u crtež koji ostaje oštar u svakoj veličini. Povučeš logo, ikonu ili sken i dobiješ SVG datoteku s pravim oblicima koje možeš mijenjati. Sav posao radi tvoje računalo. Tvoja se slika nikad ne šalje na poslužitelj.
@@ -23,7 +23,7 @@ Povuci sliku u prozor, zalijepi je ili je povuci ravno iz preglednika. Povuci li
 Logotipi, ikone, naljepnice, plošne slike, pixel art i linijski crteži. Uzmi najveću verziju koju imaš. Fotografije ispadnu kao plakat, a vrlo sitan tekst može izgubiti oblik.
 
 CIJENA
-• Besplatno: 3 različite slike dnevno za spremanje ili kopiranje, sa svim funkcijama. Odaberi besplatnu probnu verziju na ovoj stranici. Ona ne istječe.
+• Besplatno: 10 različitih slika dnevno za spremanje ili kopiranje, sa svim funkcijama. Odaberi besplatnu probnu verziju na ovoj stranici. Ona ne istječe.
 • Neograničeno doživotno: kupi Vecto na ovoj stranici. Plaćaš jednom.
 • Neograničeno po mjesecu: pretplati se u aplikaciji. Obnavlja se svaki mjesec dok je ne otkažeš na svom Microsoft računu.
 
@@ -42,10 +42,10 @@ DOBRO JE ZNATI
 - Mnogo slika odjednom, s istim postavkama
 - Kratak vodič pokazuje ti sve u pravom prozoru
 - 25 jezika, svijetlo i tamno
-- Besplatno za 3 slike dnevno, koliko god dugo želiš
+- Besplatno za 10 slika dnevno, koliko god dugo želiš
 
 ## What's new
-Vecto ima novi izgled i besplatan je za 3 slike dnevno.
+Vecto ima novi izgled i besplatan je za 10 slika dnevno.
 
 - 25 jezika i kratak vodič koji ti pokazuje sve.
 - Promijeni ili ukloni bilo koju boju, i ukloni pozadinu jednim klikom.

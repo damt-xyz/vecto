@@ -1,7 +1,7 @@
 # Nederlands
 
 ## Short description
-Maak van een afbeelding een tekening die in elk formaat scherp blijft. Sleep er een logo, pictogram of scan in en je krijgt een SVG met echte vormen die je kunt veranderen. Gratis voor 3 afbeeldingen per dag. Je afbeelding wordt nooit naar een server geüpload.
+Maak van een afbeelding een tekening die in elk formaat scherp blijft. Sleep er een logo, pictogram of scan in en je krijgt een SVG met echte vormen die je kunt veranderen. Gratis voor 10 afbeeldingen per dag. Je afbeelding wordt nooit naar een server geüpload.
 
 ## Description
 Vecto maakt van een afbeelding een tekening die in elk formaat scherp blijft. Je sleept er een logo, pictogram of scan in en krijgt een SVG-bestand met echte vormen die je kunt veranderen. Je pc doet al het werk. Je afbeelding wordt nooit naar een server geüpload.
@@ -23,7 +23,7 @@ WAT MOOI WORDT
 Logo's, pictogrammen, stickers, vlakke afbeeldingen, pixelart en lijntekeningen. Neem de grootste versie die je hebt. Foto's worden als een poster, en heel kleine tekst kan zijn vorm verliezen.
 
 PRIJS
-• Gratis: 3 verschillende afbeeldingen per dag opslaan of kopiëren, met alle functies. Kies op deze pagina de gratis proefversie. Die verloopt niet.
+• Gratis: 10 verschillende afbeeldingen per dag opslaan of kopiëren, met alle functies. Kies op deze pagina de gratis proefversie. Die verloopt niet.
 • Onbeperkt voor altijd: koop Vecto op deze pagina. Je betaalt één keer.
 • Onbeperkt per maand: neem een abonnement in de app. Het wordt elke maand verlengd tot je opzegt in je Microsoft-account.
 
@@ -42,10 +42,10 @@ GOED OM TE WETEN
 - Veel afbeeldingen tegelijk, met dezelfde instellingen
 - Een korte rondleiding toont alles in het echte venster
 - 25 talen, licht en donker
-- Gratis voor 3 afbeeldingen per dag, zolang je wilt
+- Gratis voor 10 afbeeldingen per dag, zolang je wilt
 
 ## What's new
-Vecto ziet er nieuw uit en is gratis voor 3 afbeeldingen per dag.
+Vecto ziet er nieuw uit en is gratis voor 10 afbeeldingen per dag.
 
 - 25 talen, en een korte rondleiding die je alles laat zien.
 - Verander elke kleur of haal hem weg, en haal de achtergrond weg met één klik.
