@@ -16,6 +16,7 @@ the pages below have the details.
 ## For contributors
 
 - [Build from source](development/build-from-source.md)
+- [Languages of the app](development/translations.md)
 - [Contributing](../CONTRIBUTING.md) and [project conventions](../AGENTS.md)
 - [Algorithm index](ai/ALGORITHM_INDEX.md): every pipeline stage with its parameters and code
 - [Brand](brand/BRAND.md): name, logo, app icon and colors

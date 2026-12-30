@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using static Vecto.App.Words;
 
 namespace Vecto.App;
 
@@ -24,10 +25,8 @@ public partial class OfferPanel : UserControl
     {
         _limit = limit;
         bool some = limit.Left > 0;
-        Heading.Text = some ? "Unlimited Vecto" : $"Your {DailyLimit.Free} free pictures for today are used";
-        Body.Text = some
-            ? $"You can export {DailyLimit.Free} different pictures a day for free. With unlimited Vecto, as many as you like."
-            : $"Tomorrow there are {DailyLimit.Free} new ones. With unlimited Vecto you can export as many as you like, starting now.";
+        Heading.Text = T(some ? "offer.title" : "offer.used");
+        Body.Text = T(some ? "offer.some" : "offer.none", DailyLimit.Free);
         Visibility = Visibility.Visible;
         Dispatcher.BeginInvoke(() => Later.Focus(), System.Windows.Threading.DispatcherPriority.Input);
         _ = Ask();
@@ -57,7 +56,7 @@ public partial class OfferPanel : UserControl
         int visit = ++_visit;
         Show(Lifetime, LifetimePrice, null);
         Show(Monthly, MonthlyPrice, null);
-        Tell("Asking the Microsoft Store for the prices …");
+        Tell(T("offer.asking"));
         IReadOnlyList<Offer> offers;
         try
         {
@@ -70,7 +69,7 @@ public partial class OfferPanel : UserControl
         if (visit != _visit) return;
         Show(Lifetime, LifetimePrice, offers.FirstOrDefault(o => !o.Monthly));
         Show(Monthly, MonthlyPrice, offers.FirstOrDefault(o => o.Monthly));
-        Tell(offers.Count > 0 ? "" : "The Microsoft Store does not answer. Is this computer online?");
+        Tell(offers.Count > 0 ? "" : T("offer.offline"));
     }
 
     async void OnBuy(object sender, RoutedEventArgs e)
@@ -93,11 +92,11 @@ public partial class OfferPanel : UserControl
             done = Purchase.Failed;
         }
         Choices.IsEnabled = true;
-        if (done == Purchase.Failed) Tell("That did not work. Please try again later.");
+        if (done == Purchase.Failed) Tell(T("offer.failed"));
         if (done != Purchase.Done) return;
         _limit!.Lift();
         Close();
-        Said?.Invoke("Thank you! You can now export as many pictures as you like.");
+        Said?.Invoke(T("offer.thanks"));
     }
 
     async void OnAgain(object sender, RoutedEventArgs e)
@@ -105,11 +104,11 @@ public partial class OfferPanel : UserControl
         Again.IsEnabled = false;
         await _limit!.Ask();
         Again.IsEnabled = true;
-        if (_limit.Applies) Tell("The Microsoft Store does not know of a purchase. Is it open with the account you bought Vecto with?");
+        if (_limit.Applies) Tell(T("offer.unknown"));
         else
         {
             Close();
-            Said?.Invoke("Found it. You can export as many pictures as you like.");
+            Said?.Invoke(T("offer.found"));
         }
     }
 

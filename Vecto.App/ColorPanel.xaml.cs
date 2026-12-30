@@ -49,6 +49,13 @@ public partial class ColorPanel : Popup
         Dispatcher.BeginInvoke(() => { Number.Focus(); Number.SelectAll(); }, System.Windows.Threading.DispatcherPriority.Input);
     }
 
+    internal void Try(Rgba32 from, Rgba32 to)
+    {
+        (_from, _at) = (from, null);
+        Choose(to);
+        _chosen = false;
+    }
+
     ColorChange Change(Rgba32? to) => new(_from, to, Here.IsChecked == true ? _at : null);
     Rgba32? _to;
     bool _chosen;

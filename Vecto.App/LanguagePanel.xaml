@@ -1,0 +1,11 @@
+<Popup x:Class="Vecto.App.LanguagePanel"
+       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+       StaysOpen="False" AllowsTransparency="True" PopupAnimation="None">
+    <Border Margin="8" CornerRadius="12" Padding="10" Background="{DynamicResource VSurface}" BorderBrush="{DynamicResource VBorder}" BorderThickness="1"
+            TextElement.Foreground="{DynamicResource VFg}" TextElement.FontFamily="Inter, Segoe UI Variable, Segoe UI" TextElement.FontSize="13"
+            KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="OnKey" UseLayoutRounding="True">
+        <!-- every language by its own name: whoever looks for it can read it -->
+        <UniformGrid x:Name="Names" Columns="3" FlowDirection="LeftToRight"/>
+    </Border>
+</Popup>

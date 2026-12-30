@@ -383,3 +383,22 @@ because CAD programs have no such factor. So the tolerances of the engine and th
 Auto took every picture with up to 64 colours for pixel art. A logo of three colours, smoothed with 4×4 samples, has
 fewer than that, and its edge shades were drawn as shapes. Shades that lie exactly on the line between the two colours
 beside them, several per pair, are anti-aliasing; hand-picked in-between tones miss that line.
+
+## The tour uses the app, not pictures of it (owner decision, 2026-12-30)
+
+The first welcome had three pages with small drawings. The owner wanted something people do, not something they click through.
+
+- **A shade with holes.** `Tour.xaml` covers the window; what a step talks about, and the picture, stay bright and usable. So
+  nothing in the tour can be out of date: it is the app. Each step waits for one action and shows a tick, but never
+  holds anybody up: "Next" always works.
+- **Nothing of it stays.** Settings, colours and the kind of file are put back at the end (`MainWindow.Tour.cs`), because a
+  background that was made transparent for practice would spoil the first picture of one's own.
+- **The self-test walks it** in every language, in the real window outside of the screen, and fails when a text is cut off
+  or the card covers what it talks about. Texts in 25 languages cannot be checked by looking.
+
+## One file of texts for each language (2026-12-30)
+
+`Vecto.App/Texts/*.json`, put into the program. Keys instead of English sentences, because "Copy" is a verb here and
+"Drawing" the result there. Numbers are counted by the rules of each language (`Words.Count`), and sentences are built so that
+most need no counting: "Free today: 2 of 3". Messages of .NET and of the engine are not shown any more: they are English and
+help nobody.
