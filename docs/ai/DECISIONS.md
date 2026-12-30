@@ -330,6 +330,16 @@ result is there at once, and the engine stays as it is.
 - **Background** is the colour along at least half of the picture's edge. The same colour inside stays unless asked: a hole in
   an O and white paint on a badge look alike to a program. Between the lines of a line drawing everything is paper.
 
+## The engine keeps its threads (2026-12-30)
+
+Scoped threads are simple and safe, but a trace has about thirty parallel steps, and starting and ending sixteen threads took
+0.6 ms each time: nearly all of the 20 ms of a small logo. `pool.rs` keeps threads for five seconds. Whoever has work does it
+himself and offers it; free threads join, and an offer nobody took is withdrawn. So nothing waits for a thread to come, nested
+work cannot block, and two traces share what there is. A step now costs 0.08 ms.
+
+The price is one `unsafe` line: the work borrows from its caller, and the threads outlive it. `with_help` does not return, nor
+unwind, before everyone has left the work. A crate like rayon does the same with far more code; the engine has no dependencies.
+
 ## A thin line is measured by its ink, not by where half is covered (2026-12-30)
 
 An edge lies where half of a pixel is covered. That holds for a line only when its middle is fully covered: one pixel wide, it may

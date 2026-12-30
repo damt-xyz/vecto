@@ -65,9 +65,9 @@ other palette entry averages only flat (non-edge) pixels, so AA fringes can't ti
 of `vecto bench`.
 
 ## Speed
-Whole traces on a 16-core PC, engine only (2026-12-28): 512×512 icon 0.06 s, 1600×900 banner
-about 0.4 s, 12 megapixels 1.7 s. The C# engine it replaced took 0.37, 1.2 and 7.7 s. `--stats`
-prints the time per stage group. Rows are handed out to threads by `par.rs`; sums of floats
+Whole traces on a 16-core PC, engine only (2026-12-30): 512×512 icon 0.02 s, 1600×900 banner
+about 0.3 s, 12 megapixels 1.5 s. The C# engine it replaced took 0.37, 1.2 and 7.7 s. `--stats`
+prints the time per stage group. Rows are handed out to threads by `par.rs`, which `pool.rs` keeps between the steps; sums of floats
 are formed in blocks of a fixed size, so the result never depends on the machine.
 
 ## Evaluation harness (ground-truth round trip)

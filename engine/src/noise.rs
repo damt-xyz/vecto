@@ -7,6 +7,7 @@
 
 use crate::image::Image;
 use crate::par::{self, Cancel, Halt};
+use crate::regions;
 
 pub const NOISY_SHARE: f64 = 0.03;
 
@@ -31,12 +32,13 @@ fn share(parts: Vec<(i64, i64)>) -> f64 {
 pub fn interior_noise_share(img: &Image, labels: &[i32], ct: Cancel) -> Result<f64, Halt> {
     let (w, h) = (img.width, img.height);
     let rows = par::map(h, ct, |y| {
+        let inside = regions::even(labels, w, h, y, 2);
+        let rough = rough_pixels(&img.pixels, w, h, y);
         let (mut interior, mut noisy) = (0i64, 0i64);
-        for x in 0..w {
-            if labels[y * w + x] >= 0 && is_interior(labels, w, h, x, y) {
-                interior += 1;
-                noisy += (range3(&img.pixels, w, h, x, y) >= 3) as i64;
-            }
+        for ((&l, &i), &r) in labels[y * w..(y + 1) * w].iter().zip(&inside).zip(&rough) {
+            let i = i & (l >= 0) as u8;
+            interior += i as i64;
+            noisy += (i & r) as i64;
         }
         (interior, noisy)
     })?;
@@ -53,6 +55,8 @@ pub fn edge_block_roughness(img: &Image, labels: &[i32], ct: Cancel) -> Result<f
     let rows = par::map(h.div_ceil(8), ct, |br| {
         let (mut interior, mut rough) = (0i64, 0i64);
         let (y0, y1) = (br * 8, h.min(br * 8 + 8));
+        let inside: Vec<Vec<u8>> = (y0..y1).map(|y| regions::even(labels, w, h, y, 2)).collect();
+        let ranges: Vec<Vec<u8>> = (y0..y1).map(|y| rough_pixels(px, w, h, y)).collect();
         for x0 in (0..w).step_by(8) {
             let x1 = w.min(x0 + 8);
             let first = labels[y0 * w + x0];
@@ -61,11 +65,11 @@ pub fn edge_block_roughness(img: &Image, labels: &[i32], ct: Cancel) -> Result<f
             }
             for y in y0.max(1)..y1.min(h - 1) {
                 for x in x0.max(1)..x1.min(w - 1) {
-                    if labels[y * w + x] < 0 || !is_interior(labels, w, h, x, y) {
+                    if labels[y * w + x] < 0 || inside[y - y0][x] == 0 {
                         continue;
                     }
                     interior += 1;
-                    if range3(px, w, h, x, y) < 3 {
+                    if ranges[y - y0][x] == 0 {
                         continue;
                     }
                     let pc = (y * w + x) * 4;
@@ -84,26 +88,21 @@ pub fn edge_block_roughness(img: &Image, labels: &[i32], ct: Cancel) -> Result<f
     Ok(share(rows))
 }
 
-/// True when every pixel of the 5x5 neighbourhood (clipped at the border) has the label at (x, y).
-#[inline]
-fn is_interior(labels: &[i32], w: usize, h: usize, x: usize, y: usize) -> bool {
-    let c = labels[y * w + x];
-    let (x0, x1) = (x.saturating_sub(2), (x + 2).min(w - 1));
-    (y.saturating_sub(2)..=(y + 2).min(h - 1)).all(|ny| labels[ny * w + x0..=ny * w + x1].iter().all(|&l| l == c))
-}
-
-/// Largest per-channel range of the 3x3 neighbourhood, clipped at the border.
-#[inline]
-fn range3(px: &[u8], w: usize, h: usize, x: usize, y: usize) -> i32 {
-    let (mut lo, mut hi) = ([255u8; 3], [0u8; 3]);
-    let (x0, x1) = (x.saturating_sub(1), (x + 1).min(w - 1));
+/// Per pixel of row `y`: 1 where any channel's range over the 3x3 neighbourhood, clipped at the
+/// border, reaches 3. Whole rows at a time, which the processor does 16 bytes at once.
+fn rough_pixels(px: &[u8], w: usize, h: usize, y: usize) -> Vec<u8> {
+    let line = |y: usize| &px[y * w * 4..(y + 1) * w * 4];
+    // darkest and lightest of the three rows, with a neutral pixel at either end
+    let (mut lo, mut hi) = (vec![255u8; (w + 2) * 4], vec![0u8; (w + 2) * 4]);
     for ny in y.saturating_sub(1)..=(y + 1).min(h - 1) {
-        for p in px[(ny * w + x0) * 4..(ny * w + x1 + 1) * 4].chunks_exact(4) {
-            for c in 0..3 {
-                lo[c] = lo[c].min(p[c]);
-                hi[c] = hi[c].max(p[c]);
-            }
+        for ((l, m), &v) in lo[4..].iter_mut().zip(&mut hi[4..]).zip(line(ny)) {
+            *l = (*l).min(v);
+            *m = (*m).max(v);
         }
     }
-    (0..3).map(|c| hi[c] as i32 - lo[c] as i32).max().unwrap_or(0)
+    let wide: Vec<u8> = (lo.iter().zip(&lo[4..]).zip(&lo[8..]).map(|((a, b), c)| *a.min(b).min(c)))
+        .zip(hi.iter().zip(&hi[4..]).zip(&hi[8..]).map(|((a, b), c)| *a.max(b).max(c)))
+        .map(|(l, m)| (m - l >= 3) as u8)
+        .collect();
+    wide.chunks_exact(4).map(|c| c[0] | c[1] | c[2]).collect()
 }

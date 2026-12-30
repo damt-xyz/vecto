@@ -91,7 +91,7 @@ download from GitHub has no limit.
 
 ## Speed
 
-A 512 px picture traces in about 0.06 seconds and a 12-megapixel one in about 1.7 seconds on a 16-core PC, so you can
+A 512 px picture traces in about 0.02 seconds and a 12-megapixel one in about 1.5 seconds on a 16-core PC, so you can
 tune by eye.
 
 For what works best, see [Best results](best-results.md).
