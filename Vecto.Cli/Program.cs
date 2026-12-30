@@ -67,7 +67,7 @@ internal static class Program
         var opt = new TraceOptions();
         int pdfDpi = PdfInput.DefaultDpi;
         string pdfPages = "1";
-        bool check = false, stats = false, noBackground = false, trim = false;
+        bool check = false, stats = false, noBackground = false, trim = false, closed = false;
         (double Length, LengthUnit Unit, bool Height)? size = null;
         for (int i = 0; i < args.Length; i++)
         {
@@ -109,6 +109,9 @@ internal static class Program
                     break;
                 case "--no-background":
                     noBackground = true;
+                    break;
+                case "--close-seams":
+                    closed = true;
                     break;
                 case "--trim":
                     trim = true;
@@ -178,7 +181,7 @@ internal static class Program
                 if (size is { } s) doc = Sizing.Sized(doc, s.Length, s.Unit, s.Height);
                 var ext = Path.GetExtension(outPath);
                 if (ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
-                    PdfWriter.Write(doc, outPath);
+                    PdfWriter.Write(doc, outPath, closed);
                 else if (ext.Equals(".dxf", StringComparison.OrdinalIgnoreCase))
                     DxfWriter.Write(doc, outPath);
                 else if (ext.Equals(".png", StringComparison.OrdinalIgnoreCase))
@@ -187,7 +190,7 @@ internal static class Program
                     ImageIo.SavePng(Rasterizer.Render(doc, width, height), outPath, dpi);
                 }
                 else
-                    File.WriteAllText(outPath, SvgWriter.Write(doc));
+                    File.WriteAllText(outPath, SvgWriter.Write(doc, closed));
                 Console.WriteLine(FormattableString.Invariant(
                     $"{Path.GetFileName(input)}{(pages.Count > 1 ? $"[{page.Number}]" : "")} -> {outPath}  ({res.Diagnostics.TotalMs} ms, {res.Document.Palette.Count} colors, {res.Diagnostics.RegionCount} regions, {res.Diagnostics.NodeCount} nodes)"));
                 if (segPng != null)
@@ -454,6 +457,9 @@ internal static class Program
               --polygons            skip curve fitting, emit simplified polygons
               --no-background       leave out the color along the picture's edge
               --trim                cut off the empty edge around what is drawn
+              --close-seams         SVG and PDF without the hair-thin light lines that
+                                    browsers show between shapes: thin lines underneath.
+                                    Not for cutting machines, which would follow them
               --width <size>        how wide it comes out: 100mm, 10cm, 4in or 800px;
                                     the height follows. PNG: 300 pixels per inch
               --height <size>       the same by its height

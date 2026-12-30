@@ -48,7 +48,8 @@ internal static class PictureFiles
         PdfImport.IsPdf(path) ? PdfImport.LoadFirstPage(path) : new(ImageInterop.ToRaster(Bitmap(path)), 1);
 
     /// <param name="format">SVG, PNG, PDF or DXF.</param>
-    public static void Save(VectorDocument doc, string format, string file)
+    /// <param name="closed">No light lines between the shapes (<see cref="Seams"/>); SVG and PDF.</param>
+    public static void Save(VectorDocument doc, string format, string file, bool closed)
     {
         switch (format)
         {
@@ -58,9 +59,9 @@ internal static class PictureFiles
                 encoder.Frames.Add(BitmapFrame.Create(VectorRendering.ToBitmapSource(Rasterizer.Render(doc, width, height), dpi)));
                 using (var stream = File.Create(file)) encoder.Save(stream);
                 break;
-            case "PDF": PdfWriter.Write(doc, file); break;
+            case "PDF": PdfWriter.Write(doc, file, closed); break;
             case "DXF": DxfWriter.Write(doc, file); break;
-            default: File.WriteAllText(file, SvgWriter.Write(doc)); break;
+            default: File.WriteAllText(file, SvgWriter.Write(doc, closed)); break;
         }
     }
 

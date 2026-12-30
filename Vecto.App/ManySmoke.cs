@@ -54,7 +54,7 @@ internal static class ManySmoke
         var panel = new ManyPanel();
         void Export(string format, DailyLimit? limit = null)
         {
-            var run = panel.Run(files, output, format, vm.Recipe(), limit);
+            var run = panel.Run(files, output, format, vm.Recipe(), vm.Closed, limit);
             PumpUntil(() => run.IsCompleted, "the pictures were exported", () => panel.Heading.Text);
             run.GetAwaiter().GetResult();
         }
@@ -84,7 +84,7 @@ internal static class ManySmoke
         Require(!panel.IsOpen, "closed");
 
         // stopped at once: nothing more is written, and it can be closed
-        var stopped = panel.Run(files, output, "SVG", vm.Recipe(), null);
+        var stopped = panel.Run(files, output, "SVG", vm.Recipe(), vm.Closed, null);
         panel.OnEnd(null, null);
         PumpUntil(() => stopped.IsCompleted, "the export stopped");
         Require(Names().Length == 14 && panel.IsOpen && panel.Note.Text.StartsWith("You stopped", StringComparison.Ordinal), "stopped: " + panel.Heading.Text);

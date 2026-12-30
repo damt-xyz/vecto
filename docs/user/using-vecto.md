@@ -47,6 +47,15 @@ pixels is for this one. An empty box brings back the size of the picture.
   it has 300 pixels per inch; the number is written below.
 - **DXF** is in millimeters, or in inches when you chose *in*. Some programs ask when they open the file.
 
+## Light lines between shapes
+
+Browsers and many other programs show a hair-thin light line where two shapes meet, although the shapes touch exactly. With
+**No light lines between shapes** Vecto puts a thin line in the same color under each shared border, and they are gone. In an
+SVG they are one group called *under-the-edges* at the very bottom, which you can delete.
+
+Leave it off for cutting machines: they would follow these lines. With a size in *mm*, *cm* or *in* it is off unless you turn it
+on.
+
 ## Several pictures
 
 Drop or choose several pictures, or drop a folder. The first one opens: choose your settings with it. The arrows at the bottom

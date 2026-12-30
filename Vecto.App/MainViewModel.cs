@@ -241,6 +241,23 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
+    bool? _closed;
+    /// <summary>
+    /// No light lines between the shapes (<see cref="Seams"/>). Without a choice of the user's: yes for pixels, and no for a
+    /// real size, because cutting machines follow every line in a file.
+    /// </summary>
+    public bool Closed
+    {
+        get => _closed ?? _unit == LengthUnit.Pixel;
+        set { _closed = value; Raise(); }
+    }
+
+    public bool? ClosedChoice
+    {
+        get => _closed;
+        set { _closed = value; Raise(nameof(Closed)); }
+    }
+
     public string WidthText { get => _widthText; set => TypeSize(value, height: false); }
     public string HeightText { get => _heightText; set => TypeSize(value, height: true); }
 
@@ -268,7 +285,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
             if (unit == _unit) return;
             if (_finished is { } d) (_length, _byHeight) = (Math.Round(Sizing.Convert(OutWidth(d), _unit, unit), unit == LengthUnit.Pixel ? 0 : 2), false);
             else _length = null;
+            if ((unit == LengthUnit.Pixel) != (_unit == LengthUnit.Pixel)) _closed = null;
             _unit = unit;
+            Raise(nameof(Closed));
             if (unit == LengthUnit.Pixel && _finished != null && _length == Math.Round(_finished.Width)) _length = null;
             Raise();
             Finish();
@@ -544,8 +563,23 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _ => "",
     };
 
-    public Drawing? Draw(int? only = null) => _document is { } d ? VectorRendering.ToDrawing(d, only) : null;
+    /// <summary>What one colour paints.</summary>
+    public Drawing? Draw(int only) => _document is { } d ? VectorRendering.ToDrawing(d, only) : null;
+
+    /// <summary>The whole drawing for this zoom, without light lines between the shapes.</summary>
+    public Drawing? Draw(double zoom)
+    {
+        if (_document is not { } d) return null;
+        // the window draws them again at every move: a drawing of very many pieces has to stay quick
+        if (_seamsOf != d) (_seamsOf, _seams) = (d, d.Regions.Sum(r => r.Loops.Sum(l => l.Count)) <= 20_000 ? Seams.Of(d) : []);
+        return VectorRendering.ToDrawing(d, null, _seams, zoom);
+    }
+
+    VectorDocument? _seamsOf;
+    List<Seams.Border> _seams = [];
+    /// <summary>Does the drawing on the screen have lines that must keep their width when the zoom changes?</summary>
+    public bool HasSeams => _seams.Count > 0;
     public Drawing? DrawOutlines(double zoom) => _document is { } d ? ((DrawingImage)VectorRendering.ToWireframeImage(d, zoom)).Drawing : null;
 
-    public string BuildSvg() => SvgWriter.Write(_finished ?? throw new InvalidOperationException("no trace result yet"));
+    public string BuildSvg() => SvgWriter.Write(_finished ?? throw new InvalidOperationException("no trace result yet"), Closed);
 }

@@ -13,6 +13,7 @@ public sealed class AppSettings
     public int DetailIndex { get; set; } = 1;
     public bool NoBackground { get; set; }
     public bool Trim { get; set; }
+    public bool? Closed { get; set; }
     public LengthUnit Unit { get; set; }
     /// <summary>The width, or the height, in this unit; not kept for pixels.</summary>
     public double? Length { get; set; }

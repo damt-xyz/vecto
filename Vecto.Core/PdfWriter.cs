@@ -14,13 +14,29 @@ namespace Vecto.Core;
 /// </summary>
 public static class PdfWriter
 {
-    public static void Write(VectorDocument doc, string path) => File.WriteAllBytes(path, Write(doc));
+    /// <param name="closed">Closes the light lines between shapes with thin lines under them (<see cref="Seams"/>).</param>
+    public static void Write(VectorDocument doc, string path, bool closed = false) => File.WriteAllBytes(path, Write(doc, closed));
 
-    public static byte[] Write(VectorDocument doc)
+    public static byte[] Write(VectorDocument doc, bool closed = false)
     {
         var content = new StringBuilder(1 << 16);
         double scale = doc.Size is not { } size ? 1 : size.Unit == LengthUnit.Pixel ? size.PerPixel : size.PerPixel / Sizing.PerInch(size.Unit) * 72;
         if (scale != 1) content.Append(N(scale)).Append(" 0 0 ").Append(N(scale)).Append(" 0 0 cm\n");
+        if (closed && Seams.Of(doc) is { Count: > 0 } seams)
+        {
+            // a point of the page is a little more than a pixel of the screen when a page is read at its own size
+            content.Append(N(1 / scale)).Append(" w\n1 j\n");
+            foreach (var color in seams.GroupBy(s => s.PaletteIndex))
+            {
+                var c = doc.Palette[color.Key].Color;
+                if (doc.Palette[color.Key].Gradient != null)
+                    content.Append("/Pattern CS\n/").Append(PatternName(color.Key)).Append(" SCN\n");
+                else
+                    content.Append(C(c.R)).Append(' ').Append(C(c.G)).Append(' ').Append(C(c.B)).Append(" RG\n");
+                foreach (var border in color) AppendPieces(content, border.Pieces, border.Closed, doc.Height);
+                content.Append("S\n");
+            }
+        }
         foreach (var region in doc.Regions)
         {
             if (!region.Loops.Any(l => l.Count > 0)) continue;
@@ -128,11 +144,13 @@ public static class PdfWriter
 
     /// <summary>Stroked centerline path: same operators, but h only closes true rings — an open
     /// stroke must not gain a closing chord. Stroked, not filled, by the caller's S.</summary>
-    static void AppendStroke(StringBuilder sb, StrokePath stroke, double height)
+    static void AppendStroke(StringBuilder sb, StrokePath stroke, double height) => AppendPieces(sb, stroke.Segments, stroke.Closed, height);
+
+    static void AppendPieces(StringBuilder sb, List<CubicBezier> pieces, bool closed, double height)
     {
-        P(sb, stroke.Segments[0].P0.X, height - stroke.Segments[0].P0.Y);
+        P(sb, pieces[0].P0.X, height - pieces[0].P0.Y);
         sb.Append(" m\n");
-        foreach (var seg in stroke.Segments)
+        foreach (var seg in pieces)
         {
             if (seg.IsLine())
             {
@@ -149,7 +167,7 @@ public static class PdfWriter
                 sb.Append(" c\n");
             }
         }
-        if (stroke.Closed) sb.Append("h\n");
+        if (closed) sb.Append("h\n");
     }
 
     static string N(double v) => v.ToString("0.######", CultureInfo.InvariantCulture);

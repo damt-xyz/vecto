@@ -133,6 +133,11 @@
                                              GotKeyboardFocus="OnSizeFocus" LostKeyboardFocus="OnSizeDone" PreviewMouseLeftButtonDown="OnSizeClick"/>
                                 </Grid>
                             </DockPanel>
+                            <CheckBox x:Name="NoLines" Content="No light lines between shapes" IsChecked="{Binding Closed}" FontSize="12" Margin="0,1,0,11">
+                                <CheckBox.ToolTip>
+                                    <TextBlock MaxWidth="300" TextWrapping="Wrap" Text="Browsers and other programs show a hair-thin light line where two shapes meet. Vecto closes it with thin lines in the same color underneath. Leave this off for cutting machines: they would follow these lines."/>
+                                </CheckBox.ToolTip>
+                            </CheckBox>
                             <TextBlock x:Name="Pixels" FontSize="12" Foreground="{DynamicResource VFgMuted}" Margin="0,0,0,10" Visibility="Collapsed"/>
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Content="Copy" Click="OnCopySvg" IsEnabled="{Binding HasResult}" Height="42" Padding="15,0" Margin="8,0,0,0"

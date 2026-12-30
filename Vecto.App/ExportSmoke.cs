@@ -37,12 +37,12 @@ internal static class ExportSmoke
         Require(vm.SuggestedName == "second.svg", "the new image's name is suggested at once");
         Require(!vm.HasResult && vm.Document == null, "the previous drawing is not exportable under the new name");
         Require(resultChanges > 0, "the export buttons are told to switch off");
-        Require(vm.Draw() == null && vm.DrawOutlines(1) == null && vm.Swatches.Count == 0 && vm.Facts == "",
+        Require(vm.Draw(1.0) == null && vm.DrawOutlines(1) == null && vm.Swatches.Count == 0 && vm.Facts == "",
             "nothing of the previous drawing stays on screen");
 
         WaitForResult(vm);
         Require(Shows(vm, Blue) && !Shows(vm, Red), "the second image's own drawing is exportable");
-        Require(vm.Draw() != null && vm.DrawOutlines(1) != null, "the new drawing is shown");
+        Require(vm.Draw(1.0) != null && vm.DrawOutlines(1) != null, "the new drawing is shown");
         Require(picture != null && vm.Picture != null && vm.Picture != picture, "another picture is told from the first");
 
         // the user's own changes: exported, taken back one by one, and gone with the picture
@@ -102,6 +102,12 @@ internal static class ExportSmoke
     {
         string Svg() => vm.BuildSvg();
         Require(vm.WidthText == "96" && vm.HeightText == "96" && Svg().Contains("width=\"96\"") && !vm.HasEmptyEdge, "at first as large as the picture");
+        Require(vm.Closed && Svg().Contains("under-the-edges"), "for the screen without light lines");
+        vm.UnitIndex = 1;
+        Require(!vm.Closed && !Svg().Contains("under-the-edges"), "for a cutter without lines it would follow");
+        vm.Closed = true;
+        vm.UnitIndex = 2;
+        Require(vm.Closed && Svg().Contains("under-the-edges"), "the user's own choice stays");
         vm.UnitIndex = 1;
         Require(vm.WidthText == 25.4.ToString() && Svg().Contains("width=\"25.4mm\""), "96 pixels are an inch: " + vm.WidthText);
         vm.WidthText = "1";
@@ -122,14 +128,16 @@ internal static class ExportSmoke
         var disc = vm.Finished!;
         Require(Svg().Contains("width=\"30mm\"") && Math.Abs(disc.Width - 60) < 1.5 && vm.Document!.Width == 96, "the disc itself is 30 mm wide: " + disc.Width);
         var png = Path.Combine(folder, "sized.png");
-        PictureFiles.Save(disc, "PNG", png);
+        PictureFiles.Save(disc, "PNG", png, vm.Closed);
         var saved = PictureFiles.Bitmap(png);
         Require(saved.PixelWidth == 354 && Math.Abs(saved.DpiX - 300) < 0.1, $"30 mm at 300 dots per inch: {saved.PixelWidth} at {saved.DpiX}");
 
         // another picture: 30 mm stay, a number of pixels does not
         vm.Files = [];
         Require(vm.Size.Length == 30 && Svg().Contains("width=\"30mm\""), "a real size stays");
+        vm.Closed = false;
         vm.UnitIndex = 0;
+        Require(vm.Closed, "back to pixels, back to the usual");
         vm.WidthText = "1000";
         Require(Svg().Contains("width=\"1000\""), "a thousand pixels");
         vm.WidthText = "";

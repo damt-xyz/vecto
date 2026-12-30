@@ -38,8 +38,9 @@ public partial class ManyPanel : UserControl
 
     public bool IsOpen => Visibility == Visibility.Visible;
 
+    /// <param name="closed">No light lines between the shapes.</param>
     /// <param name="draw">Makes the drawing of a picture with the settings of the moment the export began.</param>
-    internal async Task Run(IReadOnlyList<string> files, string folder, string format, Func<string, RasterImage, CancellationToken, VectorDocument> draw, DailyLimit? limit)
+    internal async Task Run(IReadOnlyList<string> files, string folder, string format, Func<string, RasterImage, CancellationToken, VectorDocument> draw, bool closed, DailyLimit? limit)
     {
         var items = files.Select(f => new ManyItem(f)).ToList();
         _folder = folder;
@@ -73,7 +74,7 @@ public partial class ManyPanel : UserControl
                 trouble = "could not be traced";
                 var doc = await Task.Run(() => draw(item.File, picture, stop.Token));
                 trouble = "could not be saved";
-                await Task.Run(() => PictureFiles.Save(doc, format, PictureFiles.FreeName(folder, item.File, format)));
+                await Task.Run(() => PictureFiles.Save(doc, format, PictureFiles.FreeName(folder, item.File, format), closed));
                 limit?.Count(key);
                 saved++;
                 item.State = pages > 1 ? $"saved, page 1 of {pages}" : "saved";

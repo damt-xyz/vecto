@@ -39,6 +39,7 @@ public partial class MainWindow : Window
         ViewModel.NoBackground = _settings.NoBackground;
         ViewModel.Trim = _settings.Trim;
         ViewModel.Size = (_settings.Unit, _settings.Length, _settings.ByHeight);
+        ViewModel.ClosedChoice = _settings.Closed;
         ViewModel.Said += Say;
         Offers.Said += Say;
         ViewModel.PropertyChanged += (_, e) =>
@@ -55,8 +56,9 @@ public partial class MainWindow : Window
         View.Changed += () =>
         {
             Percent.Content = $"{View.Zoom * 100:0}%";
-            // lines and points of the outlines have a size on the screen, not in the picture
-            if (View.Mode == ViewMode.Outlines && ViewModel.HasResult && _drawnFor != View.Zoom) _outlines.Start();
+            // lines and points of the outlines have a size on the screen, not in the picture, and so do the lines under the shapes
+            bool stale = View.Mode == ViewMode.Outlines ? _drawnFor != View.Zoom : ViewModel.HasSeams && _drawnFor / View.Zoom is < 0.7 or > 1.4;
+            if (ViewModel.HasResult && stale) _outlines.Start();
         };
         _slow.Tick += (_, _) => { _slow.Stop(); Busy.Visibility = Visibility.Visible; };
         _outlines.Tick += (_, _) => { _outlines.Stop(); ShowDrawing(); };
@@ -78,6 +80,7 @@ public partial class MainWindow : Window
             _settings.DetailIndex = ViewModel.DetailIndex;
             _settings.NoBackground = ViewModel.NoBackground;
             _settings.Trim = ViewModel.Trim;
+            _settings.Closed = ViewModel.ClosedChoice;
             (_settings.Unit, _settings.Length, _settings.ByHeight) = ViewModel.Size;
             _settings.WindowMaximized = WindowState == WindowState.Maximized;
             if (WindowState == WindowState.Normal)
@@ -131,7 +134,7 @@ public partial class MainWindow : Window
     void ShowDrawing()
     {
         _drawnFor = View.Zoom;
-        View.SetPicture(View.Mode == ViewMode.Outlines ? ViewModel.DrawOutlines(View.Zoom) : ViewModel.Draw());
+        View.SetPicture(View.Mode == ViewMode.Outlines ? ViewModel.DrawOutlines(View.Zoom) : ViewModel.Draw(View.Zoom));
     }
 
     void ShowWork()
@@ -178,6 +181,7 @@ public partial class MainWindow : Window
     {
         if (Export == null) return;
         Export.Content = "Export " + Format;
+        NoLines.Visibility = Format is "SVG" or "PDF" ? Visibility.Visible : Visibility.Collapsed;
         ShowPixels();
     }
 
@@ -307,7 +311,7 @@ public partial class MainWindow : Window
         }
         ViewModel.TidySize();
         var dlg = new OpenFolderDialog { Title = $"Where should the {ViewModel.Files.Count:N0} drawings go?" };
-        if (dlg.ShowDialog(this) == true) await Many.Run(ViewModel.Files, dlg.FolderName, Format, ViewModel.Recipe(), _limit);
+        if (dlg.ShowDialog(this) == true) await Many.Run(ViewModel.Files, dlg.FolderName, Format, ViewModel.Recipe(), ViewModel.Closed, _limit);
     }
 
     public void TryLoad(string path)
@@ -383,6 +387,7 @@ public partial class MainWindow : Window
         // taken before the dialog: a load can finish while it is open
         ViewModel.TidySize();
         if (_saving || ViewModel.Finished is not { } doc) return;
+        bool closed = ViewModel.Closed;
         var picture = ViewModel.Picture;
         if (!MayExport(picture)) return;
         string format = Format, extension = "." + format.ToLowerInvariant();
@@ -392,7 +397,7 @@ public partial class MainWindow : Window
         Export.Content = "Saving …";   // a large PNG takes a moment
         try
         {
-            await Task.Run(() => PictureFiles.Save(doc, format, dlg.FileName));
+            await Task.Run(() => PictureFiles.Save(doc, format, dlg.FileName, closed));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -43,6 +43,7 @@ vecto samples out/                                # write test images
 | `--trim` | Cut off the empty edge around what is drawn, for example together with `--no-background` |
 | `--width <size>` | How wide it comes out: `100mm`, `10cm`, `4in` or `800px`; the height follows. A PNG with a real size has 300 pixels per inch |
 | `--height <size>` | The same by its height |
+| `--close-seams` | SVG and PDF without the hair-thin light lines that browsers show between shapes: thin lines in the same color lie under the shared borders. Not for cutting machines, which would follow them |
 | `--polygons` | Skip curve fitting and write simplified polygons |
 | `--epsilon <px>` | Polygon simplification tolerance (0 = exact pixel lattice) |
 | `--seed <n>` | Random seed for palette clustering (default 1) |
