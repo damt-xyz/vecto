@@ -41,6 +41,7 @@ internal static class ManySmoke
         var run = panel.Run(pages, output, "SVG", vm.Recipe(), vm.Closed, null);
         PumpUntil(() => run.IsCompleted, "both pages were exported", () => panel.Heading.Text);
         Require(File.ReadAllText(Path.Combine(output, "two page 1.svg")).Contains("#c81e1e") && File.Exists(Path.Combine(output, "two page 2.svg")), "one file for each page");
+        Require(PdfImport.DpiFor(595, 842) == 600 && PdfImport.DpiFor(2384, 3370) is > 200 and < 300, "A4 in full, a plan on A0 with fewer dots");
         opening = vm.LoadPdf(pdf + "?3");
         PumpUntil(() => opening.IsCompleted, "a page that is not there was refused");
         Require(vm.SuggestedName == "two page 2.svg", "and the picture before it stays");
@@ -106,7 +107,8 @@ internal static class ManySmoke
         Export("PNG");
         Export("DXF");
         Export("PDF");
-        Require(Names().Length == 12, "every format: " + string.Join(" ", Names()));
+        Export("EPS");
+        Require(Names().Length == 15, "every format: " + string.Join(" ", Names()));
 
         // without paying: so many a day, and those already counted again
         var note = Path.Combine(folder, "today.json");
@@ -114,9 +116,9 @@ internal static class ManySmoke
         LimitSmoke.Now(limit.Ask());
         for (int i = 1; i < DailyLimit.Free; i++) limit.Count("other " + i);
         Export("SVG", limit);
-        Require(panel.Heading.Text == "1 picture saved" && panel.Unlimited.Visibility == Visibility.Visible && limit.Left == 0 && Names().Length == 13, "one was left: " + panel.Heading.Text);
+        Require(panel.Heading.Text == "1 picture saved" && panel.Unlimited.Visibility == Visibility.Visible && limit.Left == 0 && Names().Length == 16, "one was left: " + panel.Heading.Text);
         Export("SVG", limit);
-        Require(panel.Heading.Text == "1 picture saved" && Names().Length == 14, "the one that was counted stays free");
+        Require(panel.Heading.Text == "1 picture saved" && Names().Length == 17, "the one that was counted stays free");
         panel.OnEnd(null, null);
         Require(!panel.IsOpen, "closed");
 
@@ -124,7 +126,7 @@ internal static class ManySmoke
         var stopped = panel.Run(files, output, "SVG", vm.Recipe(), vm.Closed, null);
         panel.OnEnd(null, null);
         PumpUntil(() => stopped.IsCompleted, "the export stopped");
-        Require(Names().Length == 14 && panel.IsOpen && panel.Note.Text.StartsWith("You stopped", StringComparison.Ordinal), "stopped: " + panel.Heading.Text);
+        Require(Names().Length == 17 && panel.IsOpen && panel.Note.Text.StartsWith("You stopped", StringComparison.Ordinal), "stopped: " + panel.Heading.Text);
         panel.OnEnd(null, null);
         Require(!panel.IsOpen, "closed again");
 

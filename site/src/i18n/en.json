@@ -52,7 +52,7 @@
   "how.title": "Drop, watch, export.",
   "how.lede": "No dialogs with thirty sliders.",
   "how.s1.title": "Drop in an image",
-  "how.s1.body": "Open a file, drag it in or paste with Ctrl + V. PNG, JPG, BMP and GIF work, and transparency is kept.",
+  "how.s1.body": "Open a file, drag it in or paste with Ctrl + V. PNG, JPG, WebP, BMP, GIF, TIFF and PDF work, and transparency is kept.",
   "how.s2.title": "Watch it trace",
   "how.s2.body": "The vector appears next to the original. Adjust colors, style or detail and it updates instantly.",
   "how.s3.title": "Take your SVG",

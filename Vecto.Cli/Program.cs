@@ -182,6 +182,8 @@ internal static class Program
                 var ext = Path.GetExtension(outPath);
                 if (ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
                     PdfWriter.Write(doc, outPath, closed);
+                else if (ext.Equals(".eps", StringComparison.OrdinalIgnoreCase))
+                    EpsWriter.Write(doc, outPath, closed);
                 else if (ext.Equals(".dxf", StringComparison.OrdinalIgnoreCase))
                     DxfWriter.Write(doc, outPath);
                 else if (ext.Equals(".png", StringComparison.OrdinalIgnoreCase))
@@ -444,9 +446,9 @@ internal static class Program
                                                 original vector, trace it, diff the result
 
             options:
-              -o, --out <file>      output path; .pdf writes a vector PDF, .dxf an ASCII
-                                    DXF R12 (CAD linework), .png a picture, anything else
-                                    SVG (default: input with .svg), single input only
+              -o, --out <file>      output path; .pdf and .eps write a vector PDF or
+                                    EPS, .dxf an ASCII DXF R12 (CAD linework), .png a
+                                    picture, anything else SVG (default: input with .svg), single input only
               --out-dir <dir>       output directory for batches (default: next to each input)
               --colors <n|auto>     fixed palette size, or automatic (default auto)
               --max-colors <n>      cap for automatic palette (default 32)
@@ -457,7 +459,7 @@ internal static class Program
               --polygons            skip curve fitting, emit simplified polygons
               --no-background       leave out the color along the picture's edge
               --trim                cut off the empty edge around what is drawn
-              --close-seams         SVG and PDF without the hair-thin light lines that
+              --close-seams         SVG, PDF and EPS without the hair-thin light lines that
                                     browsers show between shapes: thin lines underneath.
                                     Not for cutting machines, which would follow them
               --width <size>        how wide it comes out: 100mm, 10cm, 4in or 800px;

@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.ComTypes;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Vecto.Core;
@@ -78,6 +80,8 @@ internal static class ExportSmoke
         vm.OriginalColors();
 
         Sizes(vm, folder);
+        Kinds(folder, first);
+        Dragged(first);
 
         // a PDF page takes longer to open than a picture: the picture opened after it stays
         var pdf = Path.Combine(folder, "slow.pdf");
@@ -95,6 +99,99 @@ internal static class ExportSmoke
         PumpUntil(() => opening.IsCompleted, "the PDF was read again");
         WaitForResult(vm);
         Require(vm.SuggestedName == "slow.svg" && Shows(vm, Blue), "a PDF opened last is shown");
+    }
+
+    /// <summary>The same picture in every kind of file, and copied by a program that keeps its transparency.</summary>
+    static void Kinds(string folder, string png)
+    {
+        var picture = PictureFiles.Bitmap(png);
+        var expected = ImageInterop.ToRaster(picture);
+        var tiff = new TiffBitmapEncoder();
+        tiff.Frames.Add(BitmapFrame.Create(picture));
+        using (var file = File.Create(Path.Combine(folder, "disc.tif"))) tiff.Save(file);
+        using (var drawn = SkiaSharp.SKBitmap.Decode(png))
+        using (var data = SkiaSharp.SKImage.FromBitmap(drawn).Encode(SkiaSharp.SKEncodedImageFormat.Webp, 100))
+            File.WriteAllBytes(Path.Combine(folder, "disc.webp"), data.ToArray());
+        foreach (var name in new[] { "disc.tif", "disc.webp" })
+        {
+            var read = ImageInterop.ToRaster(PictureFiles.Bitmap(Path.Combine(folder, name)));
+            Require(PictureFiles.Among([Path.Combine(folder, name)]).Count == 1 && read.Width == expected.Width
+                && read.Pixels.Zip(expected.Pixels).All(p => Math.Abs(p.First - p.Second) <= 6), name + " is read");
+        }
+        File.WriteAllText(Path.Combine(folder, "damaged.webp"), "RIFF\0\0\0\0WEBPVP8 nothing");
+        bool refused = false;
+        try { PictureFiles.Bitmap(Path.Combine(folder, "damaged.webp")); }
+        catch (NotSupportedException) { refused = true; }
+        Require(refused, "a damaged one is refused");
+
+        Said(folder);
+
+        var clear = new RasterImage(2, 1);
+        clear.SetPixel(1, 0, Red);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(ImageInterop.ToBitmapSource(clear)));
+        var copied = new MemoryStream();
+        encoder.Save(copied);
+        var clipboard = new System.Windows.DataObject();
+        clipboard.SetData("PNG", copied);
+        var pasted = ImageInterop.ToRaster(PictureFiles.Copied(clipboard)!);
+        Require(pasted.Pixels[3] == 0 && pasted.Pixels[7] == 255 && pasted.Pixels[4] == Red.R, "a copied picture keeps its transparency");
+        Require(PictureFiles.Copied(new System.Windows.DataObject("text")) == null, "text is no picture");
+    }
+
+    /// <summary>Each trouble with a file has its own words.</summary>
+    static void Said(string folder)
+    {
+        string Why(string name, string? content = null)
+        {
+            var file = Path.Combine(folder, name);
+            if (content != null) File.WriteAllText(file, content);
+            try { PictureFiles.Read(file); }
+            catch (Exception e) { return PictureFiles.WhyNot(e, file); }
+            return "read";
+        }
+        string[] all = [Why("gone.png"), Why("drawing.svg", "<svg/>"), Why("letter.docx", "PK"), Why("damaged.png", "nothing")];
+        Require(all.Distinct().Count() == 4 && all[1].Contains("drawing already") && all[2].Contains("WebP"), "why not: " + string.Join(" | ", all));
+        using (File.Open(Path.Combine(folder, "damaged.png"), FileMode.Open, FileAccess.Read, FileShare.None))
+            Require(Why("damaged.png").Contains("another program"), "a file in use: " + Why("damaged.png"));
+    }
+
+    /// <summary>What a browser hands over when a picture is dragged out of it.</summary>
+    sealed class Browser(string name, byte[] content) : System.Runtime.InteropServices.ComTypes.IDataObject
+    {
+        static short Format(string of) => unchecked((short)System.Windows.DataFormats.GetDataFormat(of).Id);
+
+        public void GetData(ref FORMATETC wanted, out STGMEDIUM medium)
+        {
+            bool names = wanted.cfFormat == Format("FileGroupDescriptorW");
+            if (!names && (wanted.cfFormat != Format("FileContents") || wanted.lindex != 0)) throw new COMException("no", unchecked((int)0x80040064));
+            var bytes = names ? new byte[4 + 592] : content;
+            if (names)
+            {
+                bytes[0] = 1;
+                System.Text.Encoding.Unicode.GetBytes(name).CopyTo(bytes, 4 + 72);
+            }
+            nint memory = Marshal.AllocHGlobal(bytes.Length);
+            Marshal.Copy(bytes, 0, memory, bytes.Length);
+            medium = new() { tymed = TYMED.TYMED_HGLOBAL, unionmember = memory };
+        }
+
+        public int QueryGetData(ref FORMATETC format) => format.cfFormat == Format("FileGroupDescriptorW") || format.cfFormat == Format("FileContents") ? 0 : unchecked((int)0x80040064);
+        public IEnumFORMATETC EnumFormatEtc(DATADIR direction) => throw new NotImplementedException();
+        public void GetDataHere(ref FORMATETC format, ref STGMEDIUM medium) => throw new NotImplementedException();
+        public int GetCanonicalFormatEtc(ref FORMATETC from, out FORMATETC to) => throw new NotImplementedException();
+        public void SetData(ref FORMATETC format, ref STGMEDIUM medium, bool release) => throw new NotImplementedException();
+        public int DAdvise(ref FORMATETC format, ADVF how, IAdviseSink sink, out int connection) => throw new NotImplementedException();
+        public void DUnadvise(int connection) => throw new NotImplementedException();
+        public int EnumDAdvise(out IEnumSTATDATA? all) => throw new NotImplementedException();
+    }
+
+    static void Dragged(string png)
+    {
+        var bytes = File.ReadAllBytes(png);
+        var data = new System.Windows.DataObject(new Browser("logo.png", bytes));
+        Require(PromisedFile.In(data) && PromisedFile.Take(data) is ("logo.png", { } content) && content.AsSpan(0, bytes.Length).SequenceEqual(bytes), "a picture out of a browser");
+        Require(PromisedFile.Take(new System.Windows.DataObject("text")) == null, "nothing was promised");
     }
 
     /// <summary>A blue disc 60 pixels wide in a picture of 96.</summary>

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **EPS export,** for print shops, cutters and older drawing programs, with colors, fades and real sizes. On the command line:
+  `-o logo.eps`.
+- **WebP and TIFF pictures.** The app opens them like PNG and JPG, also on a Windows that cannot show WebP itself.
+- **Drag a picture straight out of a web browser** into Vecto, without saving it first.
+- **Pasting takes copied files, too,** and a picture copied in a browser or drawing program keeps its transparency.
+- **Large plans open.** A PDF page of about 68 cm and more on a side was refused; now it is drawn with fewer dots per inch.
+- **Plain words when a file cannot be opened,** at the lower edge of the window, in place of a message from Windows.
 - **Copy pastes a real graphic into Word and PowerPoint.** Until now they got the SVG as text, a page full of code. Drawing
   programs still take it as before.
 - **Drag the drawing out of Vecto.** Pull the export button into a folder, a mail or another program.

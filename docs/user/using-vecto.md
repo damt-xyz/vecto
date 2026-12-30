@@ -2,12 +2,12 @@
 
 ![The Vecto app with a sunset picture: the original on the left of the divider, the drawing on the right, and the settings beside it](../../assets/readme/app.png)
 
-1. **Drop in a picture,** or several. Open a file, drag it in or paste it with Ctrl + V. PNG, JPG, BMP, GIF and PDF work, and
-   transparency is kept. You can also open pictures with Vecto from File Explorer; they land in the window that is
+1. **Drop in a picture,** or several. Open a file, drag it in or paste it with Ctrl + V. You can also drag a picture straight out of a web
+   browser. PNG, JPG, WebP, BMP, GIF, TIFF and PDF work, and transparency is kept. You can also open pictures with Vecto from File Explorer; they land in the window that is
    already open. No picture at hand? Try one of the four examples.
 2. **Look at the result.** Pull the divider across the picture to compare the original with the drawing. Change a setting
    and it traces again.
-3. **Take it with you.** Choose SVG, PNG, PDF or DXF and press **Export**, or press **Copy** and paste it into Word, PowerPoint, Figma,
+3. **Take it with you.** Choose SVG, PNG, PDF, EPS or DXF and press **Export**, or press **Copy** and paste it into Word, PowerPoint, Figma,
    Illustrator, Inkscape, Affinity or your cutting software.
 
 ## What you see

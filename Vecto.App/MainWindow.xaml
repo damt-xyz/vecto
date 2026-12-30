@@ -105,10 +105,11 @@
                             <TextBlock Text="{Binding Facts}" Foreground="{DynamicResource VFgMuted}" FontSize="12" Margin="0,0,0,10"/>
                             <Border Style="{StaticResource Bar}" Margin="0,0,0,9">
                                 <UniformGrid x:Name="Formats" Rows="1">
-                                    <RadioButton Style="{StaticResource BarPart}" Content="SVG" IsChecked="True" Checked="OnFormat" AutomationProperties.HelpText="For drawing programs and the web"/>
-                                    <RadioButton Style="{StaticResource BarPart}" Content="PNG" Checked="OnFormat" AutomationProperties.HelpText="A picture"/>
-                                    <RadioButton Style="{StaticResource BarPart}" Content="PDF" Checked="OnFormat" AutomationProperties.HelpText="For printing"/>
-                                    <RadioButton Style="{StaticResource BarPart}" Content="DXF" Checked="OnFormat" AutomationProperties.HelpText="For CAD programs"/>
+                                    <RadioButton Style="{StaticResource BarPart}" Padding="0,5" Content="SVG" IsChecked="True" Checked="OnFormat" AutomationProperties.HelpText="For drawing programs and the web"/>
+                                    <RadioButton Style="{StaticResource BarPart}" Padding="0,5" Content="PNG" Checked="OnFormat" AutomationProperties.HelpText="A picture"/>
+                                    <RadioButton Style="{StaticResource BarPart}" Padding="0,5" Content="PDF" Checked="OnFormat" AutomationProperties.HelpText="For printing"/>
+                                    <RadioButton Style="{StaticResource BarPart}" Padding="0,5" Content="EPS" Checked="OnFormat" AutomationProperties.HelpText="For print shops, cutters and older programs"/>
+                                    <RadioButton Style="{StaticResource BarPart}" Padding="0,5" Content="DXF" Checked="OnFormat" AutomationProperties.HelpText="For CAD programs"/>
                                 </UniformGrid>
                             </Border>
                             <DockPanel Margin="0,0,0,9">

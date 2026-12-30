@@ -46,8 +46,11 @@
               <uap:FileType>.png</uap:FileType>
               <uap:FileType>.jpg</uap:FileType>
               <uap:FileType>.jpeg</uap:FileType>
+              <uap:FileType>.webp</uap:FileType>
               <uap:FileType>.bmp</uap:FileType>
               <uap:FileType>.gif</uap:FileType>
+              <uap:FileType>.tif</uap:FileType>
+              <uap:FileType>.tiff</uap:FileType>
             </uap:SupportedFileTypes>
             <uap:DisplayName>Image</uap:DisplayName>
           </uap:FileTypeAssociation>

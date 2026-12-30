@@ -1,5 +1,8 @@
 using System.IO;
+using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using SkiaSharp;
 using Vecto.Core;
 
 namespace Vecto.App;
@@ -7,7 +10,10 @@ namespace Vecto.App;
 /// <summary>Pictures come in from files, and drawings go out into files.</summary>
 internal static class PictureFiles
 {
-    static readonly string[] Endings = [".png", ".jpg", ".jpeg", ".bmp", ".gif", ".pdf"];
+    static readonly string[] Endings = [".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff", ".pdf"];
+
+    /// <summary>For the window that asks for a file: "*.png;*.jpg;…".</summary>
+    public static string Pattern => string.Join(";", Endings.Select(e => "*" + e));
 
     /// <summary>The pictures among what was dropped or chosen; of a folder those directly in it, of a PDF every page.</summary>
     public static List<string> Among(IEnumerable<string> paths) => paths
@@ -42,11 +48,14 @@ internal static class PictureFiles
         }
     }
 
-    public static BitmapSource Bitmap(string path)
+    // not by its address: WPF would show a picture that was changed meanwhile as it was before, and would keep a file
+    // open that it cannot read
+    public static BitmapSource Bitmap(string path) => Bitmap(File.ReadAllBytes(path));
+
+    public static BitmapSource Bitmap(byte[] bytes)
     {
-        // not by its address: WPF would show a picture that was changed meanwhile as it was before, and would keep a file
-        // open that it cannot read
-        var bytes = File.ReadAllBytes(path);
+        // Windows reads WebP only where the user has installed an extension for it
+        if (bytes.AsSpan().StartsWith("RIFF"u8) && bytes.AsSpan(8).StartsWith("WEBP"u8)) return WebP(bytes);
         using var file = new MemoryStream(bytes);
         var bmp = new BitmapImage();
         bmp.BeginInit();
@@ -58,11 +67,54 @@ internal static class PictureFiles
         return orientation == 1 ? bmp : ImageInterop.ToBitmapSource(Upright.Turn(ImageInterop.ToRaster(bmp), orientation));
     }
 
+    /// <summary>
+    /// A picture that browsers and drawing programs have copied as a PNG. The usual form on the clipboard has no
+    /// transparency: a logo without a background would arrive on a black or white one.
+    /// </summary>
+    public static BitmapSource? Copied(IDataObject data)
+    {
+        try
+        {
+            return data.GetData("PNG") is MemoryStream png ? Bitmap(png.ToArray()) : null;
+        }
+        catch (Exception e) when (e is NotSupportedException or IOException or System.Runtime.InteropServices.COMException)
+        {
+            return null;
+        }
+    }
+
+    static BitmapSource WebP(byte[] bytes)
+    {
+        using var data = SKData.CreateCopy(bytes);
+        using var codec = SKCodec.Create(data) ?? throw new NotSupportedException("The picture is damaged.");
+        var bitmap = new SKBitmap(new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888, SKAlphaType.Unpremul));
+        using (bitmap)
+        {
+            if (codec.GetPixels(bitmap.Info, bitmap.GetPixels()) != SKCodecResult.Success) throw new NotSupportedException("The picture is damaged.");
+            var picture = BitmapSource.Create(bitmap.Width, bitmap.Height, 96, 96, PixelFormats.Bgra32, null, bitmap.GetPixels(), bitmap.ByteCount, bitmap.RowBytes);
+            picture.Freeze();
+            return picture;
+        }
+    }
+
+    /// <summary>For people: why a file could not be opened. What Windows says about pictures helps nobody.</summary>
+    public static string WhyNot(Exception reason, string? file) => reason switch
+    {
+        InsufficientMemoryException or OutOfMemoryException or OverflowException or ArgumentOutOfRangeException => "This picture is too large for the memory of this computer.",
+        PDFtoImage.Exceptions.PdfPasswordProtectedException => "This PDF is locked with a password.",
+        FileNotFoundException or DirectoryNotFoundException => "This file is not there any more.",
+        IOException or UnauthorizedAccessException => "This file cannot be opened. Is another program using it?",
+        _ when Path.GetExtension(file) is ".svg" or ".SVG" => "This file is a drawing already. Vecto makes drawings from pictures.",
+        _ when file != null && !Endings.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase) =>
+            "Vecto cannot read this kind of file. It reads PNG, JPG, WebP, BMP, GIF, TIFF and PDF.",
+        _ => "This picture is damaged, or it is of a kind that Vecto cannot read.",
+    };
+
     /// <summary>The pixels of a picture, or of a page of a PDF.</summary>
     public static RasterImage Read(string picture) => PdfImport.IsPdf(picture) ? PdfImport.Load(picture) : ImageInterop.ToRaster(Bitmap(picture));
 
-    /// <param name="format">SVG, PNG, PDF or DXF.</param>
-    /// <param name="closed">No light lines between the shapes (<see cref="Seams"/>); SVG and PDF.</param>
+    /// <param name="format">SVG, PNG, PDF, EPS or DXF.</param>
+    /// <param name="closed">No light lines between the shapes (<see cref="Seams"/>); SVG, PDF and EPS.</param>
     public static void Save(VectorDocument doc, string format, string file, bool closed)
     {
         switch (format)
@@ -74,6 +126,7 @@ internal static class PictureFiles
                 using (var stream = File.Create(file)) encoder.Save(stream);
                 break;
             case "PDF": PdfWriter.Write(doc, file, closed); break;
+            case "EPS": EpsWriter.Write(doc, file, closed); break;
             case "DXF": DxfWriter.Write(doc, file); break;
             default: File.WriteAllText(file, SvgWriter.Write(doc, closed)); break;
         }

@@ -181,7 +181,7 @@ public partial class MainWindow : Window
     {
         if (Export == null) return;
         Export.Content = "Export " + Format;
-        NoLines.Visibility = Format is "SVG" or "PDF" ? Visibility.Visible : Visibility.Collapsed;
+        NoLines.Visibility = Format is "SVG" or "PDF" or "EPS" ? Visibility.Visible : Visibility.Collapsed;
         ShowPixels();
     }
 
@@ -326,19 +326,25 @@ public partial class MainWindow : Window
             _ = ViewModel.LoadPdf(path);   // reports its own failures
             return;
         }
+        Take(() => ViewModel.LoadFile(path), path);
+    }
+
+    /// <summary>Opens a picture, or says why not; the one before it stays.</summary>
+    void Take(Action open, string? name)
+    {
         try
         {
-            ViewModel.LoadFile(path);
+            open();
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Vecto", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Say(PictureFiles.WhyNot(ex, name));
         }
     }
 
     void OnOpen(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFileDialog { Filter = "Images and PDFs|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.pdf|All files|*.*", Multiselect = true };
+        var dlg = new OpenFileDialog { Filter = $"Pictures and PDFs|{PictureFiles.Pattern}|All files|*.*", Multiselect = true };
         if (dlg.ShowDialog(this) == true) Open(dlg.FileNames);
     }
 
@@ -348,13 +354,20 @@ public partial class MainWindow : Window
         BitmapSource? bmp = null;
         try
         {
-            if (!Clipboard.ContainsImage())
+            var data = Clipboard.GetDataObject();
+            // files copied in a folder
+            if (data?.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files)
+            {
+                Open(files);
+                return;
+            }
+            bmp = data == null ? null : PictureFiles.Copied(data);
+            if (bmp == null && !Clipboard.ContainsImage())
             {
                 Say("There is no picture on the clipboard.");
                 return;
             }
-            var img = Clipboard.GetImage();
-            if (img != null) bmp = BitmapFrame.Create(img);
+            if (bmp == null && Clipboard.GetImage() is { } img) bmp = BitmapFrame.Create(img);
         }
         catch (Exception ex) when (ex is COMException or ExternalException)
         {
@@ -366,15 +379,8 @@ public partial class MainWindow : Window
             Say("The picture on the clipboard cannot be read.");
             return;
         }
-        try
-        {
-            ViewModel.Files = [];
-            ViewModel.LoadPastedBitmap(bmp);
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this, ex.Message, "Vecto", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
+        ViewModel.Files = [];
+        Take(() => ViewModel.LoadPastedBitmap(bmp), null);
     }
 
     bool _saving;
@@ -480,7 +486,7 @@ public partial class MainWindow : Window
 
     void OnDragOver(object sender, DragEventArgs e)
     {
-        bool file = e.Data.GetDataPresent(DataFormats.FileDrop);
+        bool file = e.Data.GetDataPresent(DataFormats.FileDrop) || PromisedFile.In(e.Data);
         e.Effects = file ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
         Invite(file);
@@ -497,7 +503,20 @@ public partial class MainWindow : Window
     void OnDrop(object sender, DragEventArgs e)
     {
         Invite(false);
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] files && !Many.IsOpen) Open(files);
+        if (Many.IsOpen) return;
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] files) Open(files);
+        else if (PromisedFile.Take(e.Data) is { } promised)
+        {
+            Welcome.Close();
+            Offers.Close();
+            Take(() =>
+            {
+                var picture = PictureFiles.Bitmap(promised.Content);
+                ViewModel.Files = [];
+                ViewModel.LoadBitmap(picture, promised.Name);
+            }, promised.Name);
+        }
+        else Say("This picture did not arrive. Copy it there, and paste it here.");
     }
 
     void OnKeyDown(object sender, KeyEventArgs e)
