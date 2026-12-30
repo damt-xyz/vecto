@@ -67,7 +67,8 @@ internal static class Program
         var opt = new TraceOptions();
         int pdfDpi = PdfInput.DefaultDpi;
         string pdfPages = "1";
-        bool check = false, stats = false, noBackground = false;
+        bool check = false, stats = false, noBackground = false, trim = false;
+        (double Length, LengthUnit Unit, bool Height)? size = null;
         for (int i = 0; i < args.Length; i++)
         {
             var a = args[i];
@@ -108,6 +109,18 @@ internal static class Program
                     break;
                 case "--no-background":
                     noBackground = true;
+                    break;
+                case "--trim":
+                    trim = true;
+                    break;
+                case "--width" or "--height":
+                    if (size != null) throw new ArgumentException("give either --width or --height; the other side follows");
+                    var wanted = Next(args, ref i);
+                    if (!Sizing.TryParse(wanted, out double length, out var unit))
+                        throw new ArgumentException($"{a} needs a size such as 100mm, 10cm, 4in or 800px, got \"{wanted}\"");
+                    if (length > Sizing.Longest(unit))
+                        throw new ArgumentException(FormattableString.Invariant($"{a}: at most {Sizing.MaxMillimeters / 1000:0} meters or {Sizing.MaxPixels:0} pixels"));
+                    size = (length, unit, a == "--height");
                     break;
                 case "--epsilon":
                     opt.PolygonEpsilon = double.Parse(Next(args, ref i), CultureInfo.InvariantCulture);
@@ -161,11 +174,18 @@ internal static class Program
                 var img = page.Image;
                 var res = Tracer.Trace(img, opt);
                 var doc = noBackground ? Recolor.WithoutBackground(res.Document, enclosed: res.Document.Strokes.Count > 0) : res.Document;
+                if (trim) doc = Sizing.Trimmed(doc);
+                if (size is { } s) doc = Sizing.Sized(doc, s.Length, s.Unit, s.Height);
                 var ext = Path.GetExtension(outPath);
                 if (ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
                     PdfWriter.Write(doc, outPath);
                 else if (ext.Equals(".dxf", StringComparison.OrdinalIgnoreCase))
                     DxfWriter.Write(doc, outPath);
+                else if (ext.Equals(".png", StringComparison.OrdinalIgnoreCase))
+                {
+                    var (width, height, dpi) = Sizing.Picture(doc);
+                    ImageIo.SavePng(Rasterizer.Render(doc, width, height), outPath, dpi);
+                }
                 else
                     File.WriteAllText(outPath, SvgWriter.Write(doc));
                 Console.WriteLine(FormattableString.Invariant(
@@ -422,8 +442,8 @@ internal static class Program
 
             options:
               -o, --out <file>      output path; .pdf writes a vector PDF, .dxf an ASCII
-                                    DXF R12 (CAD linework), anything else SVG (default:
-                                    input with .svg), single input only
+                                    DXF R12 (CAD linework), .png a picture, anything else
+                                    SVG (default: input with .svg), single input only
               --out-dir <dir>       output directory for batches (default: next to each input)
               --colors <n|auto>     fixed palette size, or automatic (default auto)
               --max-colors <n>      cap for automatic palette (default 32)
@@ -433,6 +453,10 @@ internal static class Program
                                     (a fixed --colors number does the same)
               --polygons            skip curve fitting, emit simplified polygons
               --no-background       leave out the color along the picture's edge
+              --trim                cut off the empty edge around what is drawn
+              --width <size>        how wide it comes out: 100mm, 10cm, 4in or 800px;
+                                    the height follows. PNG: 300 pixels per inch
+              --height <size>       the same by its height
               --epsilon <px>        polygon simplification tolerance (0 = exact lattice)
               --seed <n>            random seed for palette clustering (default 1)
               --pdf-dpi <n>         rasterization DPI for PDF pages (default 600)

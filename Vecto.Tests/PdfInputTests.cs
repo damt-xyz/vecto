@@ -17,8 +17,7 @@ public class PdfInputTests
     // keeps a single shared fixture
     static readonly Lazy<string> Fixture = new(() =>
     {
-        var dir = Path.Combine(Path.GetTempPath(), "vecto-pdf-tests");
-        Directory.CreateDirectory(dir);
+        var dir = TestFolder.Sub("pdf-input");
         var (scan, _) = SampleGen.CadScan();
         File.WriteAllBytes(Path.Combine(dir, "cad.pdf"), SampleGen.CadPdf());
         ImageIo.SavePng(scan, Path.Combine(dir, "cad.png"));

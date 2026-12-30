@@ -36,8 +36,8 @@ input.
 
 ## Next (maintainer, 2026-12-29)
 
-**Real sizes**: type the width in millimetres, and SVG, PDF and DXF come out that size, for cutters and CAD. Not started.
-After that, more languages (ROADMAP v0.4.6). The web version waits; the maintainer chose the app first.
+"Make the app better, add features, make the engine cleaner and faster" (2026-12-30). Real sizes are done (`Sizing.cs`). The web
+version waits; the maintainer chose the app first. More languages: ROADMAP v0.4.6.
 
 ## Priorities (maintainer, 2026-12-07)
 

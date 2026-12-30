@@ -68,11 +68,12 @@
     <Style x:Key="BarPart" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{DynamicResource VFgMuted}"/>
         <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Padding" Value="13,5"/>
         <Setter Property="FocusVisualStyle" Value="{DynamicResource Focus}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Bd" CornerRadius="7" Padding="13,5" Background="Transparent">
+                    <Border x:Name="Bd" CornerRadius="7" Padding="{TemplateBinding Padding}" Background="Transparent">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -82,6 +83,37 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource VBarOn}"/>
                             <Setter Property="Foreground" Value="{DynamicResource VFg}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="TextBox">
+        <Setter Property="Background" Value="{DynamicResource VCanvas}"/>
+        <Setter Property="Foreground" Value="{DynamicResource VFg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource VBorder}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource VFg}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource VAccent}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Height" Value="33"/>
+        <Setter Property="Padding" Value="5,0"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="Bd" CornerRadius="8" BorderThickness="1" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Focusable="False"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource VAccent}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

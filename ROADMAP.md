@@ -26,6 +26,9 @@
    and dashes are measured in the grey picture (`engine/src/centerline/ruler.rs`, `dashes.rs`). Next: dashed circles,
    ellipses as one curve, straightening a crooked page, drawing layers in DXF, speed on pages full of text.
 
+6. ~~**Real sizes**~~ — **done 2026-12-30** (unreleased): width or height in mm, cm, inches or pixels for every format,
+   empty edge cut off, PNG of any size (`Vecto.Core/Sizing.cs`).
+
 ## Next version (v0.4.5) — MUST
 - [x] **First-launch onboarding** — done 2026-12-29, unreleased (`WelcomePanel`) (owner requirement 2026-10-15, same for Laydown and Eqho). A short, skippable
   welcome on the very first start, plain language a first-time user understands:
@@ -139,7 +142,7 @@ Vecto stays in beta: every release is 0.4.x.
   hand-written ASCII R12 — filled regions/text export as unfilled closed contours); EPS, AI remain (mirror VM's
   formats.dll split as Vecto.Formats)
 - Segmentation editor: pencil/zap/fill-gaps (VM's edit-result tools)
-- ~~PNG/bitmap export of the vector render~~ **done 2026-07-19** (1×; scale picker later)
+- ~~PNG/bitmap export of the vector render~~ **done 2026-07-19**; any size **2026-12-30**
 - Copy vector to clipboard for design apps (SVG clipboard format works for Figma/Inkscape)
 
 ## Tuning backlog (quality, engine)

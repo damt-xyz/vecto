@@ -35,8 +35,11 @@ public sealed class StrokePath
 
 public sealed class VectorDocument
 {
-    public int Width { get; init; }
-    public int Height { get; init; }
+    /// <summary>In pixels of the picture; whole ones unless the empty edge was cut off.</summary>
+    public double Width { get; init; }
+    public double Height { get; init; }
+    /// <summary>How large it comes out; without one, a pixel stays a pixel.</summary>
+    public Measure? Size { get; init; }
     public required List<PaletteEntry> Palette { get; init; }
     /// <summary>Largest area first, so backgrounds paint below details regardless of renderer.</summary>
     public required List<RegionPath> Regions { get; init; }

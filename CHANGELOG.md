@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Real sizes.** Type "100 mm" as the width or the height, and SVG, PDF, DXF and PNG come out exactly that large, for
+  cutters, printing and CAD. In pixels, millimeters, centimeters or inches. "Cut off the empty edge" ends the file where the
+  drawing ends, so that 100 mm is the width of the drawing itself. On the command line: `--width`, `--height`, `--trim`.
+- **Sharp PNG files of any size.** Up to 20,000 pixels on a side, drawn from the shapes and not enlarged, with soft edges also
+  in very large files; until now edges were jagged above about 20 million pixels. Drawing a PNG is several times faster. The
+  command line writes PNG, too (`-o logo.png`).
+- **An SVG opens as large as its picture was.** Browsers showed it a third larger, because the size was written in points.
+- **A PDF with a transparent background is transparent.** It had a white page underneath, which showed as a white box in
+  other programs.
 - **Several pictures at once.** Drop or choose as many as you like, or a whole folder. Set everything up with the first one,
   go through the others with the arrows (or Page up and Page down), and export them all into one folder with the same
   settings. Colors changed in one picture stay with it. A file that cannot be read does not stop the others, and nothing is

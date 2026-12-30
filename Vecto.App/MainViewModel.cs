@@ -210,6 +210,91 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public bool OffersInside { get; private set; }
     public string InsideText { get; private set; } = "";
 
+    bool _trim;
+    /// <summary>What goes out is only as large as what is drawn.</summary>
+    public bool Trim
+    {
+        get => _trim;
+        set { _trim = value; Raise(); Finish(); }
+    }
+
+    public bool HasEmptyEdge { get; private set; }
+
+    // the size as it was typed: a width or a height, or nothing for the size of the picture
+    LengthUnit _unit;
+    double? _length;
+    bool _byHeight;
+    string _widthText = "", _heightText = "";
+    VectorDocument? _finished;
+
+    /// <summary>The drawing as it goes out: with the user's changes, and as large as they want it.</summary>
+    public VectorDocument? Finished => _finished;
+
+    public (LengthUnit Unit, double? Length, bool ByHeight) Size
+    {
+        get => (_unit, _length, _byHeight);
+        set
+        {
+            (_unit, _length, _byHeight) = value;
+            Finish();
+            Raise(nameof(UnitIndex));
+        }
+    }
+
+    public string WidthText { get => _widthText; set => TypeSize(value, height: false); }
+    public string HeightText { get => _heightText; set => TypeSize(value, height: true); }
+
+    /// <summary>The other side follows while one is typed; the box that is typed in is left alone.</summary>
+    void TypeSize(string text, bool height)
+    {
+        if (height) _heightText = text;
+        else _widthText = text;
+        if (Sizing.TryNumber(text, out double length)) (_length, _byHeight) = (length, height);
+        else if (text.Trim() == "") _length = null;
+        else return;
+        Finish(typed: height ? nameof(HeightText) : nameof(WidthText));
+    }
+
+    /// <summary>Typing is over: both boxes show what will be used.</summary>
+    public void TidySize() => Finish();
+
+    /// <summary>The same size in another unit.</summary>
+    public int UnitIndex
+    {
+        get => (int)_unit;
+        set
+        {
+            var unit = (LengthUnit)value;
+            if (unit == _unit) return;
+            if (_finished is { } d) (_length, _byHeight) = (Math.Round(Sizing.Convert(OutWidth(d), _unit, unit), unit == LengthUnit.Pixel ? 0 : 2), false);
+            else _length = null;
+            _unit = unit;
+            if (unit == LengthUnit.Pixel && _finished != null && _length == Math.Round(_finished.Width)) _length = null;
+            Raise();
+            Finish();
+        }
+    }
+
+    static double OutWidth(VectorDocument d) => d.Width * (d.Size?.PerPixel ?? 1);
+
+    static VectorDocument Finish(VectorDocument d, bool trim, LengthUnit unit, double? length, bool byHeight)
+    {
+        if (trim) d = Sizing.Trimmed(d);
+        // a real unit always has a size; on the web 96 pixels are an inch
+        if (length == null && unit != LengthUnit.Pixel) (length, byHeight) = (Sizing.Convert(d.Width, LengthUnit.Pixel, unit), false);
+        return length is { } l ? Sizing.Sized(d, l, unit, byHeight) : d;
+    }
+
+    void Finish(string? typed = null)
+    {
+        _finished = _document is { } d ? Finish(d, _trim, _unit, _length, _byHeight) : null;
+        var digits = _unit == LengthUnit.Pixel ? "0" : "0.##";
+        if (typed != nameof(WidthText)) _widthText = _finished == null ? "" : OutWidth(_finished).ToString(digits);
+        if (typed != nameof(HeightText)) _heightText = _finished == null ? "" : (_finished.Height * (_finished.Size?.PerPixel ?? 1)).ToString(digits);
+        foreach (var name in new[] { nameof(WidthText), nameof(HeightText), nameof(Finished) })
+            if (name != typed) Raise(name);
+    }
+
     /// <summary>The traced drawing with everything the user has changed about it.</summary>
     void Redraw()
     {
@@ -224,6 +309,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (NoBackground) doc = Recolor.WithoutBackground(doc, InsideToo || lines);
         doc = Recolor.Apply(doc, _trying == null ? _changes : _changes.Append(_trying));
         _document = doc;
+        HasEmptyEdge = Sizing.HasEmptyEdge(doc);
+        Finish();
         Swatches = doc.Palette.Select((p, i) => new PaletteSwatch
         {
             Index = i,
@@ -234,7 +321,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             Tooltip = p.Gradient is { } g ? $"Gradient {Hex(g.Stops[0].Color)} → {Hex(g.Stops[^1].Color)}" : Hex(p.Color),
         }).ToList();
         Facts = $"{Count(doc.Regions.Count + doc.Strokes.Count, "shape", "shapes")}, {Count(doc.Regions.Sum(r => r.Loops.Sum(l => l.Count)), "point", "points")}, {_result.Diagnostics.TotalMs / 1000.0:0.0} s";
-        foreach (var name in new[] { nameof(HasResult), nameof(CanUndo), nameof(HasBackground), nameof(OffersInside), nameof(InsideText) }) Raise(name);
+        foreach (var name in new[] { nameof(HasResult), nameof(CanUndo), nameof(HasBackground), nameof(OffersInside), nameof(InsideText), nameof(HasEmptyEdge) }) Raise(name);
     }
 
     string? _picture;
@@ -257,6 +344,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             _files = value.Count > 1 ? value : [];
             _changesOf.Clear();
+            // a number of pixels was meant for that picture; 100 mm is what the user's work needs
+            if (_unit == LengthUnit.Pixel) _length = null;
             RaisePlace();
         }
     }
@@ -278,12 +367,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
         Remember();
         var options = BuildOptions();
         var changes = _changesOf.ToDictionary(c => c.Key, c => c.Value.ToArray(), StringComparer.OrdinalIgnoreCase);
-        bool noBackground = NoBackground, insideToo = InsideToo;
+        bool noBackground = NoBackground, insideToo = InsideToo, trim = _trim;
+        var (unit, length, byHeight) = Size;
         return (file, picture, stop) =>
         {
             var doc = Tracer.Trace(picture, options, stop).Document;
             if (noBackground) doc = Recolor.WithoutBackground(doc, insideToo || doc.Strokes.Count > 0);
-            return Recolor.Apply(doc, changes.GetValueOrDefault(file, []));
+            return Finish(Recolor.Apply(doc, changes.GetValueOrDefault(file, [])), trim, unit, length, byHeight);
         };
     }
 
@@ -378,8 +468,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _result = null;
         _document = null;
         _trying = null;
-        HasBackground = OffersInside = false;
-        foreach (var name in new[] { nameof(HasResult), nameof(CanUndo), nameof(HasBackground), nameof(OffersInside) }) Raise(name);
+        HasBackground = OffersInside = HasEmptyEdge = false;
+        Finish();
+        foreach (var name in new[] { nameof(HasResult), nameof(CanUndo), nameof(HasBackground), nameof(OffersInside), nameof(HasEmptyEdge) }) Raise(name);
         Swatches = new();
         Facts = "";
         Tip = "";
@@ -456,5 +547,5 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public Drawing? Draw(int? only = null) => _document is { } d ? VectorRendering.ToDrawing(d, only) : null;
     public Drawing? DrawOutlines(double zoom) => _document is { } d ? ((DrawingImage)VectorRendering.ToWireframeImage(d, zoom)).Drawing : null;
 
-    public string BuildSvg() => SvgWriter.Write(_document ?? throw new InvalidOperationException("no trace result yet"));
+    public string BuildSvg() => SvgWriter.Write(_finished ?? throw new InvalidOperationException("no trace result yet"));
 }

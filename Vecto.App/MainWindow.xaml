@@ -111,6 +111,29 @@
                                     <RadioButton Style="{StaticResource BarPart}" Content="DXF" Checked="OnFormat" AutomationProperties.HelpText="For CAD programs"/>
                                 </UniformGrid>
                             </Border>
+                            <DockPanel Margin="0,0,0,9">
+                                <Border DockPanel.Dock="Right" Style="{StaticResource Bar}" Margin="8,0,0,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource BarPart}" Padding="6,5" GroupName="Unit" Content="px" IsChecked="{Binding UnitIndex, Converter={StaticResource Is}, ConverterParameter=0}" AutomationProperties.Name="Pixels"/>
+                                        <RadioButton Style="{StaticResource BarPart}" Padding="6,5" GroupName="Unit" Content="mm" IsChecked="{Binding UnitIndex, Converter={StaticResource Is}, ConverterParameter=1}" AutomationProperties.Name="Millimeters"/>
+                                        <RadioButton Style="{StaticResource BarPart}" Padding="6,5" GroupName="Unit" Content="cm" IsChecked="{Binding UnitIndex, Converter={StaticResource Is}, ConverterParameter=2}" AutomationProperties.Name="Centimeters"/>
+                                        <RadioButton Style="{StaticResource BarPart}" Padding="6,5" GroupName="Unit" Content="in" IsChecked="{Binding UnitIndex, Converter={StaticResource Is}, ConverterParameter=3}" AutomationProperties.Name="Inches"/>
+                                    </StackPanel>
+                                </Border>
+                                <Grid IsEnabled="{Binding HasResult}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Text="{Binding WidthText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Width. The height follows." AutomationProperties.Name="Width" MaxLength="9"
+                                             GotKeyboardFocus="OnSizeFocus" LostKeyboardFocus="OnSizeDone" PreviewMouseLeftButtonDown="OnSizeClick"/>
+                                    <TextBlock Grid.Column="1" Text="×" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource VFgMuted}"/>
+                                    <TextBox Grid.Column="2" Text="{Binding HeightText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Height. The width follows." AutomationProperties.Name="Height" MaxLength="9"
+                                             GotKeyboardFocus="OnSizeFocus" LostKeyboardFocus="OnSizeDone" PreviewMouseLeftButtonDown="OnSizeClick"/>
+                                </Grid>
+                            </DockPanel>
+                            <TextBlock x:Name="Pixels" FontSize="12" Foreground="{DynamicResource VFgMuted}" Margin="0,0,0,10" Visibility="Collapsed"/>
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Content="Copy" Click="OnCopySvg" IsEnabled="{Binding HasResult}" Height="42" Padding="15,0" Margin="8,0,0,0"
                                         ToolTip="Copies the SVG"/>
@@ -216,6 +239,9 @@
                             <CheckBox Content="{Binding InsideText}" IsChecked="{Binding InsideToo}" Margin="23,9,0,0"
                                       ToolTip="The same color inside the drawing, for example the hole of an O"
                                       Visibility="{Binding OffersInside, Converter={StaticResource Shown}}"/>
+                            <CheckBox Content="Cut off the empty edge" IsChecked="{Binding Trim}" Margin="0,9,0,0"
+                                      ToolTip="The file ends where the drawing ends. The size below is then the size of the drawing itself."
+                                      Visibility="{Binding HasEmptyEdge, Converter={StaticResource Shown}}"/>
                             <Border CornerRadius="10" Background="{DynamicResource VSurfaceAlt}" Padding="12,10" Margin="0,18,0,4">
                                 <Border.Style>
                                     <Style TargetType="Border">

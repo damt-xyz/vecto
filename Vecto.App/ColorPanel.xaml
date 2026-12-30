@@ -68,9 +68,8 @@
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="Remove" Click="OnRemove" Height="32" Margin="8,0,0,0" ToolTip="Leaves it empty (transparent)"/>
                 <Button DockPanel.Dock="Right" Content="Copy" Click="OnCopy" Height="32" Margin="8,0,0,0" ToolTip="Copies the color's number"/>
-                <TextBox x:Name="Number" Height="32" VerticalContentAlignment="Center" Padding="8,0" TextChanged="OnNumber" MaxLength="7"
-                         AutomationProperties.Name="Color as a number" Background="{DynamicResource VCanvas}" Foreground="{DynamicResource VFg}"
-                         BorderBrush="{DynamicResource VBorder}" CaretBrush="{DynamicResource VFg}"/>
+                <TextBox x:Name="Number" Height="32" HorizontalContentAlignment="Left" Padding="6,0" TextChanged="OnNumber" MaxLength="7"
+                         AutomationProperties.Name="Color as a number"/>
             </DockPanel>
         </StackPanel>
     </Border>
