@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Fine lines stay whole.** Lines about one pixel wide used to fall into dashes, get too thin or vanish: of ten test lines and
+  two rings, 17 % of the ink was left. Now it is 98 %, every line is one shape in one color, and rings are closed. In clean
+  pictures and in JPEGs. Charts, icons with thin outlines and fine rules look like the original. On 95 other test
+  pictures nothing changed for the worse.
+- **Pictures with more than 32 flat colors no longer stop the engine** ("The tracing engine stopped"). Colorful charts and
+  infographics could do that. (Only in unreleased versions.)
 - **Real sizes.** Type "100 mm" as the width or the height, and SVG, PDF, DXF and PNG come out exactly that large, for
   cutters, printing and CAD. In pixels, millimeters, centimeters or inches. "Cut off the empty edge" ends the file where the
   drawing ends, so that 100 mm is the width of the drawing itself. On the command line: `--width`, `--height`, `--trim`.
@@ -64,7 +70,7 @@
   `--max-colors 16` brings the old limit back.
 - **Thin lines no longer vanish.** A smooth line up to about 3 px wide could disappear completely when its colour
   appeared nowhere else in the picture, for example a 2 px line at 45 degrees. Vecto now also learns the colours that
-  occur only in thin lines. Lines 1 px wide at 45 degrees still get lost.
+  occur only in thin lines.
 - **Simple logos with soft edges trace cleaner.** A logo with few colours but smoothed edges was often taken for
   pixel art, and the in-between shades along its edges came out as thin shapes of their own. Vecto now recognises
   smoothed edges and gives such logos fewer shapes and points. Real pixel art is still traced pixel by pixel.

@@ -79,7 +79,7 @@ pub fn build(img: &Image, edges: &[bool], p: &Params, taken: &[Lab], ct: Cancel)
     if p.exact_palette
         && let Some(exact) = try_exact(img, cap)
     {
-        return Ok(Palette { centers: exact.into_iter().map(Center::from).collect(), to_solid: 1.0 });
+        return Ok(Palette { centers: exact, to_solid: 1.0 });
     }
     let (samples, busy) = collect_samples(img, p.exclude_edge_samples.then_some(edges), ct)?;
     if samples.is_empty() {
@@ -108,7 +108,8 @@ pub fn build(img: &Image, edges: &[bool], p: &Params, taken: &[Lab], ct: Cancel)
     let mut centers = solids;
     if p.merge_clusters {
         let mut level = vec![0i64; groups.len()];
-        for s in &rest {
+        // without a group left, all that remains goes to the solid colours
+        for s in rest.iter().filter(|_| k > 0) {
             level[nearest(&s.color, &groups).0] += s.level;
         }
         // a few pixels that fill no area of their own are the noise and the soft edges of the solid
@@ -435,7 +436,7 @@ fn lab_of(key: u32) -> Lab {
     Lab::from_rgb((key >> 16) as u8, (key >> 8) as u8, key as u8)
 }
 
-fn try_exact(img: &Image, cap: usize) -> Option<Vec<Lab>> {
+fn try_exact(img: &Image, cap: usize) -> Option<Vec<Center>> {
     let px = &img.pixels;
     let mut seen = HashSet::new();
     let mut order = Vec::new();
@@ -447,7 +448,8 @@ fn try_exact(img: &Image, cap: usize) -> Option<Vec<Lab>> {
             }
         }
     }
-    Some(order.into_iter().map(lab_of).collect())
+    let color = |k: u32| Rgba::opaque((k >> 16) as u8, (k >> 8) as u8, k as u8);
+    Some(order.into_iter().map(|k| Center { lab: lab_of(k), solid: Some(color(k)) }).collect())
 }
 
 /// Unique colours with how often they occur: collapses flat artwork to a handful of points. With
