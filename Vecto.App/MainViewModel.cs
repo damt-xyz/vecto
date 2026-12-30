@@ -30,7 +30,6 @@ public sealed class MainViewModel : INotifyPropertyChanged
     readonly DispatcherTimer _debounce;
     string? _sourcePath;
     string? _name;
-    string? _sourceNote;   // extra tip for the loaded source (PDF page count)
 
     public MainViewModel()
     {
@@ -152,7 +151,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         set { _detailIndex = value; Raise(); Retrace(); }
     }
 
-    public string SuggestedName => Path.GetFileNameWithoutExtension(_sourcePath ?? "vecto") + ".svg";
+    public string SuggestedName => PictureFiles.DrawingOf(_sourcePath ?? "vecto") + ".svg";
 
     VectorDocument? _document;
     /// <summary>The drawing as it is exported: traced, and then changed as the user wants it.</summary>
@@ -418,7 +417,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Rasterizes a PDF's first page (600 DPI, no image smoothing — same flags as the CLI) on a
+    /// Rasterizes a page of a PDF (600 DPI, no image smoothing — same flags as the CLI) on a
     /// background thread and traces it like any image. Failures (unreadable, no pages, over the
     /// pixel cap) land in the status line and leave the previously loaded image untouched.
     /// </summary>
@@ -429,13 +428,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
         int load = ++_loads;
         try
         {
-            var page = await Task.Run(() => PdfImport.LoadFirstPage(path));
+            var page = await Task.Run(() => PdfImport.Load(path));
             // a page takes a while to render: whatever was opened in the meantime wins
             if (load != _loads) return;
             // display-only conversion: the pipeline consumes the rasterized page
             // directly, never round-tripped through WPF pixel formats
-            AdoptLoaded(page.Image, ImageInterop.ToBitmapSource(page.Image), path);
-            _sourceNote = page.PageCount > 1 ? $"This is page 1 of {page.PageCount}. The command line can take other pages." : null;
+            AdoptLoaded(page, ImageInterop.ToBitmapSource(page), path);
         }
         catch (Exception ex)
         {
@@ -463,8 +461,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         Keep();
         Remember();
         _sourcePath = path;
-        _name = path == null ? "Pasted picture" : Path.GetFileName(path);
-        _sourceNote = null;
+        _name = path == null ? "Pasted picture" : PictureFiles.NameOf(path);
         _raster = raster;
         _picture = null;
         _example = false;
@@ -538,7 +535,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             Work = null;
             Redraw();
             OffersLines = hint.Hint == ImageHint.LineDrawing && options.Style != ImageStyle.LineArt;
-            Tip = string.Join("\n", new[] { HintText(hint, result.Diagnostics.GradientCount > 0, options), _sourceNote }.Where(t => !string.IsNullOrEmpty(t)));
+            Tip = HintText(hint, result.Diagnostics.GradientCount > 0, options);
         }
         catch (OperationCanceledException)
         {

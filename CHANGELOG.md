@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Copy pastes a real graphic into Word and PowerPoint.** Until now they got the SVG as text, a page full of code. Drawing
+  programs still take it as before.
+- **Drag the drawing out of Vecto.** Pull the export button into a folder, a mail or another program.
+- **All pages of a PDF.** A PDF with several pages opens like several pictures: go through them with the arrows, and export
+  them all at once. Until now the app took the first page only.
 - **Fine lines stay whole.** Lines about one pixel wide used to fall into dashes, get too thin or vanish: of ten test lines and
   two rings, 17 % of the ink was left. Now it is 98 %, every line is one shape in one color, and rings are closed. In clean
   pictures and in JPEGs. Charts, icons with thin outlines and fine rules look like the original. On 95 other test

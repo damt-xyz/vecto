@@ -29,6 +29,7 @@ public partial class App : Application
             return;
         }
         Exit += (_, _) => one.Dispose();
+        PictureFiles.ForgetDragged();
         var window = new MainWindow();
         window.Show();
         if (file != null) window.TryLoad(file);

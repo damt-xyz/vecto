@@ -21,6 +21,43 @@ internal static class ManySmoke
         }
     }
 
+    /// <summary>A PDF of a red page and a blue one: two pictures.</summary>
+    static void Pages(MainViewModel vm, string folder, string output)
+    {
+        var pdf = Path.Combine(folder, "two.pdf");
+        static string Page(int id, string color) => $"{id} 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 12 12]/Contents {id + 2} 0 R>>endobj\n"
+            + $"{id + 2} 0 obj<</Length {color.Length + 17}>>stream\n{color} rg 3 3 6 6 re f\nendstream endobj\n";
+        File.WriteAllText(pdf, "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>endobj\n"
+            + Page(3, "0.784 0.118 0.118") + Page(4, "0.078 0.235 0.784") + "trailer<</Root 1 0 R>>\n%%EOF\n");
+        var pages = PictureFiles.Among([pdf]);
+        Require(pages.Count == 2 && pages.All(PdfImport.IsPdf), "every page is a picture: " + string.Join(" ", pages));
+        vm.Files = pages;
+        var opening = vm.LoadPdf(pages[1]);
+        PumpUntil(() => opening.IsCompleted, "the second page was read");
+        WaitForResult(vm);
+        Require(Shows(vm, Blue) && !Shows(vm, Red) && vm.PlaceText == "2 of 2", "the second page is shown: " + vm.PlaceText);
+        Require(vm.SuggestedName == "two page 2.svg" && vm.WindowTitle.StartsWith("two.pdf, page 2", StringComparison.Ordinal), "and has a name of its own: " + vm.SuggestedName);
+        var panel = new ManyPanel();
+        var run = panel.Run(pages, output, "SVG", vm.Recipe(), vm.Closed, null);
+        PumpUntil(() => run.IsCompleted, "both pages were exported", () => panel.Heading.Text);
+        Require(File.ReadAllText(Path.Combine(output, "two page 1.svg")).Contains("#c81e1e") && File.Exists(Path.Combine(output, "two page 2.svg")), "one file for each page");
+        opening = vm.LoadPdf(pdf + "?3");
+        PumpUntil(() => opening.IsCompleted, "a page that is not there was refused");
+        Require(vm.SuggestedName == "two page 2.svg", "and the picture before it stays");
+    }
+
+    /// <summary>What other programs get when the drawing is copied or dragged.</summary>
+    static void Leaving(MainViewModel vm)
+    {
+        var svg = vm.BuildSvg();
+        var data = MainWindow.AsGraphic(svg);
+        Require((string)data.GetData(System.Windows.DataFormats.UnicodeText) == svg, "text for drawing programs");
+        Require(data.GetData("image/svg+xml") is MemoryStream m && System.Text.Encoding.UTF8.GetString(m.ToArray()) == svg, "a graphic for Office");
+        var file = PictureFiles.ForDragging(vm.Finished!, "PDF", vm.SuggestedName, vm.Closed);
+        Require(Path.GetFileName(file) == "two page 2.pdf" && new FileInfo(file).Length > 100, "a file to drag: " + file);
+        Directory.Delete(Path.GetDirectoryName(file)!, recursive: true);
+    }
+
     static void Test(string folder)
     {
         string Sub(string name) => Directory.CreateDirectory(Path.Combine(folder, name)).FullName;
@@ -103,5 +140,8 @@ internal static class ManySmoke
 
         vm.Files = [red];
         Require(!vm.HasMany, "one picture is not several");
+
+        Pages(vm, folder, Sub("pages"));
+        Leaving(vm);
     }
 }

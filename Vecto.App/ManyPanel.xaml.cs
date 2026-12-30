@@ -11,7 +11,7 @@ namespace Vecto.App;
 public sealed class ManyItem(string file) : INotifyPropertyChanged
 {
     public string File { get; } = file;
-    public string Name { get; } = Path.GetFileName(file);
+    public string Name { get; } = PictureFiles.NameOf(file);
     string _state = "";
     public string State
     {
@@ -63,7 +63,7 @@ public partial class ManyPanel : UserControl
             var trouble = "could not be read";
             try
             {
-                var (picture, pages) = await Task.Run(() => PictureFiles.Read(item.File));
+                var picture = await Task.Run(() => PictureFiles.Read(item.File));
                 var key = limit is { Applies: true } ? await Task.Run(() => MainViewModel.KeyOf(picture)) : null;
                 if (limit != null && !limit.Allows(key))
                 {
@@ -77,7 +77,7 @@ public partial class ManyPanel : UserControl
                 await Task.Run(() => PictureFiles.Save(doc, format, PictureFiles.FreeName(folder, item.File, format), closed));
                 limit?.Count(key);
                 saved++;
-                item.State = pages > 1 ? $"saved, page 1 of {pages}" : "saved";
+                item.State = "saved";
             }
             catch (OperationCanceledException)
             {
