@@ -330,6 +330,20 @@ result is there at once, and the engine stays as it is.
 - **Background** is the colour along at least half of the picture's edge. The same colour inside stays unless asked: a hole in
   an O and white paint on a badge look alike to a program. Between the lines of a line drawing everything is paper.
 
+## A thin line is measured by its ink, not by where half is covered (2026-12-30)
+
+An edge lies where half of a pixel is covered. That holds for a line only when its middle is fully covered: one pixel wide, it may
+never reach half anywhere, and then both sides fell together or the line broke. What always holds is the sum: the ink across a
+line is as much as the line is wide. So `chain::thin_edge` sums the cover along the normal and puts the two edges half of that
+beside the middle, up to 2.2 px; above that the old rule is exact.
+
+Before that, `hairline.rs` makes sure there is a line to measure: it finds middles (the same background two or three pixels away on
+both sides), joins them, gives the line one colour and closes diagonal steps. The line's own pixels vote on the colour: picking any
+palette colour that fits turned a blue line into dashes of a paler blue. A colour without any area of its own is drawn like its
+strongest pixels, not like the average.
+
+Not in photos, and stricter in JPEGs (contrast 75 instead of 16 levels, 20 px long instead of 8): ringing makes middles, too.
+
 ## Lines under the shared borders instead of overlapping shapes (2026-12-30)
 
 Where two shapes meet, a renderer softens each edge by itself, and up to a quarter of the page behind them shines through.

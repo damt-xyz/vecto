@@ -200,6 +200,58 @@ struct Flank {
     pinned: bool,
 }
 
+/// A line one pixel wide ends in a single step across it: too little for the polygon, which puts one
+/// corner somewhere near. Such ends are found on the lattice chain, and get both their corners.
+pub fn square_ends(pts: &[Vec2], closed: bool, corners: &mut Vec<i32>) {
+    const SIDE: i32 = SHORT_RUN as i32;
+    let n = (if closed { pts.len() - 1 } else { pts.len() }) as i32;
+    if n < 2 * SIDE + 2 {
+        return;
+    }
+    let at = |i: i32| if closed { Some(pts[wrap(i, n) as usize]) } else { (0..n).contains(&i).then(|| pts[i as usize]) };
+    for i in 0..n {
+        let (Some(a), Some(b), Some(far_a), Some(far_b)) = (at(i), at(i + 1), at(i - SIDE), at(i + 1 + SIDE)) else { continue };
+        let (back, fore) = (far_a - a, far_b - b);
+        // both sides are straight, exactly side by side, and the step goes across
+        if back != fore || back.length_sq() < 0.8 * (SIDE * SIDE) as f64 || (b - a).dot(back.normalized()).abs() > 0.35 {
+            continue;
+        }
+        let next = if closed { wrap(i + 1, n) } else { i + 1 };
+        corners.retain(|&c| {
+            let far = |c: i32| (0..=SIDE).all(|s| c != if closed { wrap(i - s, n) } else { i - s } && c != if closed { wrap(i + 1 + s, n) } else { i + 1 + s });
+            far(c)
+        });
+        corners.extend([i, next]);
+        corners.sort_unstable();
+        corners.dedup();
+    }
+}
+
+/// Two corners side by side: the end of a line about one pixel wide, if long sides run back from both
+/// in parallel and stay as close as that. Such an end is too short to be measured, and without its corners the whole line
+/// would be one closed curve.
+fn bar_end(pts: &[Vec2], closed: bool, corners: &[i32], c: i32) -> bool {
+    /// px between the two sides
+    const BAR: f64 = 1.8;
+    let n = (if closed { pts.len() - 1 } else { pts.len() }) as i32;
+    let at = |i: i32| if closed { Some(wrap(i, n)) } else { (0..n).contains(&i).then_some(i) };
+    let is_corner = |i: i32| at(i).is_some_and(|i| corners.binary_search(&i).is_ok());
+    // the long side that leaves corner `i` towards `dir`: how it runs, and a point some way along
+    let side = |i: i32, dir: i32| -> Option<(Vec2, Vec2)> {
+        for s in 1..=SHORT_RUN as i32 {
+            if is_corner(i + dir * s) {
+                return None;
+            }
+        }
+        let far = pts[at(i + dir * SHORT_RUN as i32)? as usize];
+        Some(((far - pts[at(i)? as usize]).normalized(), far))
+    };
+    [-1, 1].into_iter().any(|dir| {
+        is_corner(c + dir)
+            && matches!((side(c, -dir), side(c + dir, dir)), (Some((a, p)), Some((b, q))) if a.dot(b) > 0.9 && p.dist_sq(q) <= BAR * BAR)
+    })
+}
+
 /// Corner validation on the current (refined) geometry, using only the vertex's own two polygon
 /// edges. The corner stays when (1) the turn between its flank lines reaches `min_turn_deg` and
 /// (2) the source image actually fills the corner: at the flank lines' intersection the convex
@@ -245,7 +297,7 @@ pub fn validate(pts: &[Vec2], closed: bool, corners: &[i32], c: i32, min_turn_de
     };
     let (f_in, f_out) = (flank(-1), flank(1));
     if f_in.count == 0 || f_out.count == 0 {
-        return false;
+        return bar_end(pts, closed, corners, c);
     }
     let (d_in, d_out) = (-f_in.dir, f_out.dir); // the first points into the corner
     let deg = turn(d_in, d_out);

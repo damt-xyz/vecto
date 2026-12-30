@@ -11,6 +11,7 @@ mod fades;
 pub mod ffi;
 pub mod geometry;
 pub mod gradient;
+mod hairline;
 pub mod image;
 mod junction;
 mod math;

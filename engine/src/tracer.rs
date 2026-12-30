@@ -12,6 +12,7 @@ use crate::document::{Diagnostics, Document, PaletteEntry, RegionPath, Trace};
 use crate::fades;
 use crate::geometry::{Cubic, Vec2, v2};
 use crate::gradient::Gradient;
+use crate::hairline;
 use crate::image::{Image, Rgba};
 use crate::junction;
 use crate::math;
@@ -107,6 +108,12 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
             ramp_lines = keep_ramp_lines(&mut labels, &before, &centers);
         }
     }
+    let mut line_colors = Vec::new();
+    if !p.textured && p.style != Style::LineArt {
+        let measure = if pre_share < noise::NOISY_SHARE { &hairline::CLEAN } else { &hairline::NOISY };
+        line_colors = hairline::keep(img, &edges, measure, &mut labels, &centers, ct)?;
+    }
+    let lines = line_colors.iter().any(Option::is_some);
     let opaque = labels.iter().filter(|&&l| l >= 0).count() as i32;
     let speck_cap = (opaque / 4).max(1);
     let min_area = p.min_region_area.min(speck_cap);
@@ -121,6 +128,11 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     // picture is traced
     let entry = |color: Rgba, gradient: Option<Arc<Gradient>>| PaletteEntry { color, pixel_count: 0, solid: gradient.is_none(), gradient };
     let mut fixed: Vec<Option<PaletteEntry>> = colors.iter().map(|c| c.solid.map(|s| entry(s, None))).collect();
+    for (e, color) in fixed.iter_mut().zip(line_colors) {
+        if e.is_none() {
+            *e = color.map(|c| entry(c, None));
+        }
+    }
     if let Some(f) = &fades {
         fixed.extend(f.list.iter().map(|f| Some(entry(f.target, Some(f.gradient.clone())))));
     }
@@ -184,17 +196,18 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     // the outlines of a drawing's ink are read from the grey picture
     let img = drawn.as_ref().map_or(img, |d| &d.rest);
     if p.curve_fitting {
-        let refined = par::map(graph.chains.len(), ct, |c| refine(&graph.chains[c], img, &color_of, &p))?;
-        let mut corners = Vec::with_capacity(refined.len());
-        for (c, (points, at)) in graph.chains.iter_mut().zip(refined) {
-            c.points = points;
-            corners.push(at);
+        let refined = par::map(graph.chains.len(), ct, |c| refine(&graph.chains[c], img, &color_of, &p, !p.textured && (lines || !p.noisy)))?;
+        let (mut corners, mut tolerance) = (Vec::with_capacity(refined.len()), Vec::with_capacity(refined.len()));
+        for (c, o) in graph.chains.iter_mut().zip(refined) {
+            c.points = o.points;
+            corners.push(o.corners);
+            tolerance.push(o.tolerance_sq);
         }
         // hard pixel edges meet on pixel corners
         if p.subpixel_max_shift > HARD_EDGE_SHIFT || p.exclude_edge_samples {
             junction::relocate(&mut graph.chains, &mut corners, w, h, p.noisy, ct)?;
         }
-        let curves = par::map(graph.chains.len(), ct, |c| bezier::fit_chain(&graph.chains[c].points, graph.chains[c].closed, &corners[c], p.fit_tolerance_sq))?;
+        let curves = par::map(graph.chains.len(), ct, |c| bezier::fit_chain(&graph.chains[c].points, graph.chains[c].closed, &corners[c], tolerance[c]))?;
         for (c, curve) in graph.chains.iter_mut().zip(curves) {
             c.curve = curve;
             c.points = Vec::new();
@@ -245,13 +258,26 @@ pub fn trace(image: &Image, options: &Options, ct: Cancel, progress: Option<Prog
     Ok(Trace { document: Document { width: w, height: h, palette, regions, strokes }, labels, diagnostics })
 }
 
-/// Corners, smoothing and sub-pixel refinement for one chain: its points and which are corners.
-fn refine(c: &boundary::Chain, img: &Image, color_of: &(dyn Fn(i32) -> Option<Rgba> + Sync), p: &Params) -> (Vec<Vec2>, Vec<i32>) {
+/// What may be off by half a pixel in a large shape is half the width of a thin line. Not for hard
+/// pixels: there the curve would follow their steps.
+const THIN_TOLERANCE: f64 = 0.4;
+
+/// A chain ready for its curves.
+struct Outline {
+    points: Vec<Vec2>,
+    corners: Vec<i32>,
+    tolerance_sq: f64,
+}
+
+/// Corners, smoothing and sub-pixel refinement for one chain: its points and which are corners. With
+/// `thin`, lines about a pixel wide are measured by their ink.
+fn refine(c: &boundary::Chain, img: &Image, color_of: &(dyn Fn(i32) -> Option<Rgba> + Sync), p: &Params, thin: bool) -> Outline {
     let (left, right) = (color_of(c.left), color_of(c.right));
+    let is_thin = std::cell::Cell::new(false);
     let process = |pins: &[i32]| -> Vec<Vec2> {
         let mut pts = c.points.clone();
         chain::smooth(&mut pts, c.closed, pins, p.smooth_iterations, p.smooth_lambda, p.smooth_clamp);
-        chain::subpixel_refine(&mut pts, c.closed, pins, img, left, right, p.subpixel_max_shift);
+        is_thin.set(chain::subpixel_refine(&mut pts, c.closed, pins, img, left, right, p.subpixel_max_shift, thin));
         // light second pass: per-point refinement estimates jitter; smoothing them (clamped to the
         // refined positions) costs under 0.25 px but many fewer nodes
         chain::smooth(&mut pts, c.closed, pins, 3, 0.5, 0.25);
@@ -261,6 +287,9 @@ fn refine(c: &boundary::Chain, img: &Image, color_of: &(dyn Fn(i32) -> Option<Rg
     // own two edges
     let mut poly = corner::optimal_polygon(&c.points, c.closed).expect("a lattice staircase always has a polygon");
     let mut corners = corner::corners(&c.points, c.closed, &mut poly, p.corner_threshold_deg);
+    if thin {
+        corner::square_ends(&c.points, c.closed, &mut corners);
+    }
     let mut pts = process(&corners);
     if !corners.is_empty() {
         // corner validation: re-measure on the refined geometry, where the staircase's spikes are
@@ -278,7 +307,8 @@ fn refine(c: &boundary::Chain, img: &Image, color_of: &(dyn Fn(i32) -> Option<Rg
         // intersection of its refined flank lines instead
         chain::relocate_corners(&mut pts, c.closed, &corners, p.corner_relocate_max_shift, p.angle_snap_deg);
     }
-    (pts, corners)
+    let tolerance_sq = p.fit_tolerance_sq * if is_thin.get() && p.exclude_edge_samples { THIN_TOLERANCE * THIN_TOLERANCE } else { 1.0 };
+    Outline { points: pts, corners, tolerance_sq }
 }
 
 /// What tracing the letters takes, per pixel of their fine lattice.
@@ -311,8 +341,8 @@ fn trace_text(patch: &TextPatch, p: &Params, ct: Cancel) -> Result<Letters, Halt
         (region >= 0).then(|| if seg.palette[region as usize] == 1 { Rgba::opaque(255, 255, 255) } else { Rgba::opaque(0, 0, 0) })
     };
     let letter = |c: &boundary::Chain| {
-        let (points, corners) = refine(c, &patch.coverage, &color_of, &fine);
-        bezier::fit_chain(&points, c.closed, &corners, fine.fit_tolerance_sq)
+        let o = refine(c, &patch.coverage, &color_of, &fine, false);
+        bezier::fit_chain(&o.points, c.closed, &o.corners, o.tolerance_sq)
     };
     let curves: Vec<_> = graph.chains.iter().map(|c| ct.check().map(|_| letter(c))).collect::<Result<_, _>>()?;
     for (c, curve) in graph.chains.iter_mut().zip(curves) {

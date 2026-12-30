@@ -500,6 +500,8 @@ fn ellipse(ring: &[Vec2], tol_sq: f64) -> Option<[Cubic; 4]> {
     const SPREAD: f64 = 0.2;
     /// Axes nearer to each other than this (px) make a circle.
     const ROUND: f64 = 0.25;
+    /// Half the height (px) up to which a long shape is a line.
+    const FLAT: f64 = 2.0;
     /// A tilt this small (degrees) is none.
     const UPRIGHT: f64 = 1.5;
     let n = ring.len();
@@ -530,6 +532,10 @@ fn ellipse(ring: &[Vec2], tol_sq: f64) -> Option<[Cubic; 4]> {
         return None;
     }
     let (mut a, mut b) = (2.0 * big.sqrt(), 2.0 * small.sqrt());
+    // a line with rounded ends is within a fraction of a pixel of a very flat ellipse, except at its tips
+    if b < FLAT && a > 5.0 * b {
+        return None;
+    }
     let mut tilt = 0.5 * math::atan2(2.0 * xy, xx - yy);
     if a - b < ROUND {
         a = (a * b).sqrt();

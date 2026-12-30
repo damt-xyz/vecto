@@ -50,9 +50,7 @@ version waits; the maintainer chose the app first. More languages: ROADMAP v0.4.
 
 Known weak spots, none scheduled:
 
-- lines 1 px wide at 45 degrees disappear;
-- other lines 1 px wide can lose their width: both sides are drawn in the same place, so the shape is there but paints
-  nothing (in 20 of 116 pictures, together about 3,100 px);
+- hard pixel lines (no soft edges) keep their place, but on a slope they are thinner than they look, and waver a little;
 - a gradient under film grain or dithering (about 2 levels of noise and more) is taken for a photo and comes out as bands;
 - the last crumbs of memory: when a thread's stack cannot grow, the system still ends the program. Seen only within a
   few megabytes of the limit, and rarely;

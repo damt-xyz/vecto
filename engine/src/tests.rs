@@ -2,6 +2,7 @@
 //! same public door the app uses.
 
 use crate::color::Lab;
+use crate::document::RegionPath;
 use crate::geometry::Cubic;
 use crate::image::{Image, Rgba};
 use crate::math;
@@ -582,4 +583,80 @@ fn odd_pictures_do_not_stop_the_engine() {
             }
         }
     }
+}
+
+// ------------------------------------------------------------------------------------- hairlines
+
+/// A line of this width (px) between two points, softened, dark blue on near white.
+fn hairline(w: usize, h: usize, a: (f64, f64), b: (f64, f64), width: f64) -> Image {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let len = (dx * dx + dy * dy).sqrt();
+    shape(w, h, |x, y| {
+        let (u, v) = (((x - a.0) * dx + (y - a.1) * dy) / len, ((x - a.0) * dy - (y - a.1) * dx) / len);
+        (0.0..=len).contains(&u) && v.abs() <= width / 2.0
+    })
+}
+
+/// Area of the shapes that are dark, in pixels of the full colour `full` (its red), and how many
+/// there are. A line that lies between two rows of pixels is wider and paler, with the same ink.
+fn ink(t: &Trace, page: f64, full: f64) -> (f64, usize) {
+    let red = |r: &RegionPath| t.document.palette[r.palette_index].color.r as f64;
+    let dark: Vec<_> = t.document.regions.iter().filter(|r| red(r) < 128.0).collect();
+    let area = |loops: &[Vec<Cubic>]| -> f64 {
+        let points = |l: &Vec<Cubic>| l.iter().flat_map(|c| (0..16).map(|i| c.eval(i as f64 / 16.0))).collect::<Vec<_>>();
+        loops.iter().map(points).map(|p| (0..p.len()).map(|i| p[i].cross(p[(i + 1) % p.len()])).sum::<f64>() / 2.0).sum::<f64>().abs()
+    };
+    (dark.iter().map(|r| area(&r.loops) * (page - red(r)) / (page - full)).sum(), dark.len())
+}
+
+#[test]
+fn a_line_one_pixel_wide_is_one_line_at_every_angle() {
+    for degrees in [0.0, 3.0, 10.0, 22.0, 35.0, 45.0, 60.0, 77.0, 90.0, 135.0] {
+        for width in [1.0, 1.5] {
+            let (s, c) = (math::sin(degrees * std::f64::consts::PI / 180.0), math::cos(degrees * std::f64::consts::PI / 180.0));
+            let img = hairline(160, 160, (80.3 - 60.0 * c, 80.4 - 60.0 * s), (80.3 + 60.0 * c, 80.4 + 60.0 * s), width);
+            let t = run(&img);
+            let (area, shapes) = ink(&t, 250.0, 40.0);
+            assert_eq!(shapes, 1, "{degrees} degrees, {width} px: in {shapes} pieces");
+            assert!((area / (120.0 * width) - 1.0).abs() < 0.16, "{degrees} degrees, {width} px: {area:.0} px of ink instead of {}", 120.0 * width);
+        }
+    }
+}
+
+#[test]
+fn a_thin_ring_stays_closed() {
+    let img = shape(120, 120, |x, y| (((x - 60.2) * (x - 60.2) + (y - 59.7) * (y - 59.7)).sqrt() - 40.0).abs() <= 0.5);
+    let (area, shapes) = ink(&run(&img), 250.0, 40.0);
+    assert_eq!(shapes, 1);
+    assert!((area / (2.0 * std::f64::consts::PI * 40.0) - 1.0).abs() < 0.12, "{area:.0} px");
+}
+
+#[test]
+fn a_diagonal_of_hard_pixels_is_one_line_in_its_own_colour() {
+    let ink = Rgba::opaque(17, 24, 39);
+    let t = run(&picture(100, 100, |x, y| if x == y && (10..90).contains(&x) { ink } else { WHITE }));
+    assert!(has(&t, ink), "{:?}", t.document.palette.iter().map(|e| e.color).collect::<Vec<_>>());
+    assert_eq!(self::ink(&t, 255.0, 17.0).1, 1);
+}
+
+#[test]
+fn a_flat_line_is_no_ellipse() {
+    let t = run(&picture(160, 40, |x, y| if y == 20 && (20..140).contains(&x) { BLACK } else { WHITE }));
+    let line = t.document.regions.iter().find(|r| t.document.palette[r.palette_index].color.r < 128).expect("the line");
+    for p in line.loops[0].iter().map(|c| c.p0) {
+        assert!((19.0..=141.0).contains(&p.x) && (19.0..=22.0).contains(&p.y), "{p:?} lies beside the line");
+    }
+    assert!((ink(&t, 255.0, 0.0).0 - 120.0).abs() < 15.0, "{}", ink(&t, 255.0, 0.0).0);
+}
+
+#[test]
+fn more_solid_colours_than_the_palette_holds() {
+    // 40 fields of their own colour, and a few pixels of others: once this stopped the engine
+    let img = picture(400, 250, |x, y| {
+        let k = (x / 50 + y / 50 * 8) as u32;
+        let shift = if x % 50 >= 40 && y % 50 >= 40 { 20 } else { 0 };
+        Rgba::opaque((k * 37 % 230) as u8 + shift, (k * 83 % 230) as u8, (k * 149 % 230) as u8 + shift)
+    });
+    let t = run(&img);
+    assert_eq!(t.document.palette.len(), 32);
 }
