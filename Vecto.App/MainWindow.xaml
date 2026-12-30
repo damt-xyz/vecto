@@ -141,9 +141,10 @@
                             <TextBlock x:Name="Pixels" FontSize="12" Foreground="{DynamicResource VFgMuted}" Margin="0,0,0,10" Visibility="Collapsed"/>
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Content="Copy" Click="OnCopySvg" IsEnabled="{Binding HasResult}" Height="42" Padding="15,0" Margin="8,0,0,0"
-                                        ToolTip="Copies the SVG"/>
+                                        ToolTip="For Word, PowerPoint and drawing programs"/>
                                 <Button x:Name="Export" Content="Export SVG" Click="OnExport" IsEnabled="{Binding HasResult}" Height="42"
-                                        FontSize="15" Style="{StaticResource AccentButton}" ToolTip="Ctrl + S"/>
+                                        FontSize="15" Style="{StaticResource AccentButton}" ToolTip="Ctrl + S, or drag it into a folder or another program"
+                                        PreviewMouseLeftButtonDown="OnExportDown" PreviewMouseMove="OnExportMove"/>
                             </DockPanel>
                             <Button Content="{Binding ExportAllText}" Click="OnExportAll" Height="36" FontSize="13" Margin="0,8,0,0"
                                     ToolTip="With these settings, into a folder of your choice" Visibility="{Binding HasMany, Converter={StaticResource Shown}}"/>

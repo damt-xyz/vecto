@@ -7,7 +7,7 @@
    already open. No picture at hand? Try one of the four examples.
 2. **Look at the result.** Pull the divider across the picture to compare the original with the drawing. Change a setting
    and it traces again.
-3. **Take it with you.** Choose SVG, PNG, PDF or DXF and press **Export**, or press **Copy** and paste the SVG into Figma,
+3. **Take it with you.** Choose SVG, PNG, PDF or DXF and press **Export**, or press **Copy** and paste it into Word, PowerPoint, Figma,
    Illustrator, Inkscape, Affinity or your cutting software.
 
 ## What you see
@@ -56,12 +56,20 @@ SVG they are one group called *under-the-edges* at the very bottom, which you ca
 Leave it off for cutting machines: they would follow these lines. With a size in *mm*, *cm* or *in* it is off unless you turn it
 on.
 
+## Into other programs
+
+**Copy** puts the drawing on the clipboard as a graphic. In Word and PowerPoint it can be enlarged without getting blurred, and *Convert to
+Shape* there makes it editable. You can also drag the **Export** button into a folder, a mail or another program: it takes the file
+type you have chosen.
+
 ## Several pictures
 
 Drop or choose several pictures, or drop a folder. The first one opens: choose your settings with it. The arrows at the bottom
 left (or Page up and Page down) show the others. **Export all** writes one file for each into a folder you choose, with the
 settings you see and the file type you picked. Colors you change belong to the picture you change them in. Existing files are
-never replaced; a second *logo* becomes *logo (2)*. Of a PDF the first page is taken.
+never replaced; a second *logo* becomes *logo (2)*.
+
+A PDF with several pages is several pictures: go through the pages with the arrows, and **Export all** makes one file of each.
 
 ## Changing colors
 

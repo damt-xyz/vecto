@@ -6,7 +6,7 @@ using Vecto.Core;
 namespace Vecto.App;
 
 /// <summary>
-/// PDF input for the app: rasterizes the first page in memory with PDFium (via the same
+/// PDF input for the app: rasterizes a page in memory with PDFium (via the same
 /// PDFtoImage wrapper and render flags as the CLI's PdfInput) and hands the result to the
 /// tracing pipeline as a RasterImage — no temp files. Image smoothing is disabled
 /// (PDFium's RENDER_NO_SMOOTHIMAGE): scanned drawings must not be blurred by resampling
@@ -20,29 +20,51 @@ internal static class PdfImport
     /// <summary>Pages that would rasterize to more than this on a side are rejected (pathological MediaBox guard).</summary>
     public const int MaxSidePx = 16000;
 
-    /// <summary>One rasterized PDF page plus the document's total page count (for the status line).</summary>
-    public sealed record FirstPage(RasterImage Image, int PageCount);
+    /// <summary>
+    /// A PDF of several pages is several pictures: each page goes by the name of the file with <c>?</c> and its number
+    /// behind it, which no file on Windows can have.
+    /// </summary>
+    public static (string File, int Page) Split(string picture)
+    {
+        int at = picture.LastIndexOf('?');
+        return at > 0 && int.TryParse(picture.AsSpan(at + 1), out int page) ? (picture[..at], page) : (picture, 1);
+    }
 
-    public static bool IsPdf(string path) =>
-        Path.GetExtension(path).Equals(".pdf", StringComparison.OrdinalIgnoreCase);
+    public static bool IsPdf(string picture) =>
+        Path.GetExtension(Split(picture).File).Equals(".pdf", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The pages of a PDF as pictures; the file itself when it has one, or cannot be read: then opening it says why.</summary>
+    public static IEnumerable<string> Pages(string file)
+    {
+        try
+        {
+            int count = Conversion.GetPageSizes(File.ReadAllBytes(file)).Count;
+            return count > 1 ? Enumerable.Range(1, count).Select(p => $"{file}?{p}") : [file];
+        }
+        catch (Exception)
+        {
+            return [file];
+        }
+    }
 
     /// <summary>
-    /// Rasterizes page 1 at <see cref="Dpi"/>. Page size comes from PDFium in points (1/72");
+    /// Rasterizes a page at <see cref="Dpi"/>. Page size comes from PDFium in points (1/72");
     /// a page that would exceed <see cref="MaxSidePx"/> on a side is rejected. Throws on any
     /// failure — the caller shows the message in the status line and keeps the current image.
     /// </summary>
-    public static FirstPage LoadFirstPage(string path)
+    public static RasterImage Load(string picture)
     {
+        var (path, number) = Split(picture);
         var bytes = File.ReadAllBytes(path);
         var sizes = Conversion.GetPageSizes(bytes);
-        if (sizes.Count == 0)
-            throw new ArgumentException($"{Path.GetFileName(path)}: PDF has no pages");
-        var size = sizes[0];
+        if (number < 1 || number > sizes.Count)
+            throw new ArgumentException($"{Path.GetFileName(path)}: PDF has {(sizes.Count == 0 ? "no pages" : "no page " + number)}");
+        var size = sizes[number - 1];
         int w = (int)Math.Ceiling(size.Width * Dpi / 72.0);
         int h = (int)Math.Ceiling(size.Height * Dpi / 72.0);
         if (w > MaxSidePx || h > MaxSidePx)
             throw new ArgumentException(FormattableString.Invariant(
-                $"{Path.GetFileName(path)}: page 1 would rasterize to {w}x{h} px at {Dpi} DPI (cap is {MaxSidePx} px per side)"));
+                $"{Path.GetFileName(path)}: page {number} would rasterize to {w}x{h} px at {Dpi} DPI (cap is {MaxSidePx} px per side)"));
         var options = new RenderOptions(Dpi)
         {
             // no Images flag => PDFium renders with RENDER_NO_SMOOTHIMAGE; text and vector
@@ -50,7 +72,7 @@ internal static class PdfImport
             AntiAliasing = PdfAntiAliasing.Text | PdfAntiAliasing.Paths,
         };
         SKBitmap? bitmap = null;
-        foreach (var page in Conversion.ToImages(bytes, [0], options: options))
+        foreach (var page in Conversion.ToImages(bytes, [number - 1], options: options))
         {
             bitmap = page;
             break;
@@ -58,7 +80,7 @@ internal static class PdfImport
         if (bitmap == null)
             throw new ArgumentException($"{Path.GetFileName(path)}: PDF has no pages");
         using (bitmap)
-            return new FirstPage(ToRasterImage(bitmap), sizes.Count);
+            return ToRasterImage(bitmap);
     }
 
     /// <summary>SKBitmap (Bgra8888 premultiplied) → RasterImage (straight RGBA8888, row-major).</summary>

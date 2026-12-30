@@ -97,7 +97,7 @@ Vecto stays in beta: every release is 0.4.x.
   **2026-12-29: the front end changed.** Lines, arcs, circles and dashes are found in the grey picture and taken out of
   it with their ink; the stages above see only what is left. Hatching is solved on the test drawings
   (`tools/line_drawings`) and looks right on five scanned book pages from before 1923. Also open:
-  app-side PDF page picker; steam-engine render for the showcase; perf watch beyond 14k-px sheets. Keeping real
+  ~~app-side PDF page picker~~ (**done 2026-12-30**: pages are gone through like pictures); steam-engine render for the showcase; perf watch beyond 14k-px sheets. Keeping real
   glyphs filled and legible stays mandatory. Deskew and OCR/editable-text recognition stay optional/later.
 - ~~**App-owned 15-day Windows trial enforcement**~~ — replaced on 2026-12-29 by 10 free pictures a day (built, not yet
   tried with the real Store; see DECISIONS and `docs/store/SUBMISSION.md`).
@@ -143,7 +143,7 @@ Vecto stays in beta: every release is 0.4.x.
   formats.dll split as Vecto.Formats)
 - Segmentation editor: pencil/zap/fill-gaps (VM's edit-result tools)
 - ~~PNG/bitmap export of the vector render~~ **done 2026-07-19**; any size **2026-12-30**
-- Copy vector to clipboard for design apps (SVG clipboard format works for Figma/Inkscape)
+- ~~Copy vector to clipboard~~ **done 2026-12-30**: text for design programs, `image/svg+xml` for Office
 
 ## Tuning backlog (quality, engine)
 - ~~Sub-pixel edge placement from AA gradients~~ **done 2026-07-08** (`SubpixelRefine`;

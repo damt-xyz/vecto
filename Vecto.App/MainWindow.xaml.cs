@@ -275,12 +275,12 @@ public partial class MainWindow : Window
     {
         var files = PictureFiles.Among(paths);
         if (files.Count == 0 && paths.Length > 0 && Directory.Exists(paths[0])) Say("There are no pictures in this folder.");
-        else if (files.Count > 1)
+        else if (paths.Length > 0)
         {
-            ViewModel.Files = files;
-            Show(files[0]);
+            ViewModel.Files = files;   // one alone is not kept there
+            if (files.Count > 1) Show(files[0]);
+            else Load(files.Count == 1 ? files[0] : paths[0]);
         }
-        else if (paths.Length > 0) TryLoad(files.Count == 1 ? files[0] : paths[0]);
     }
 
     /// <summary>Another one of several pictures.</summary>
@@ -314,11 +314,8 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog(this) == true) await Many.Run(ViewModel.Files, dlg.FolderName, Format, ViewModel.Recipe(), ViewModel.Closed, _limit);
     }
 
-    public void TryLoad(string path)
-    {
-        ViewModel.Files = [];
-        Load(path);
-    }
+    /// <summary>A picture that Windows handed over.</summary>
+    public void TryLoad(string path) => Open([path]);
 
     void Load(string path)
     {
@@ -414,11 +411,13 @@ public partial class MainWindow : Window
         Say(Path.GetFileName(dlg.FileName) + (format == "PNG" ? $" saved, {width:N0} × {height:N0} pixels" : " saved"));
     }
 
-    bool Copy(string text)
+    bool Copy(string text) => Copy(new DataObject(DataFormats.UnicodeText, text));
+
+    bool Copy(DataObject data)
     {
         try
         {
-            Clipboard.SetText(text);
+            Clipboard.SetDataObject(data, copy: true);
             return true;
         }
         catch (Exception ex) when (ex is COMException or ExternalException)
@@ -430,9 +429,49 @@ public partial class MainWindow : Window
 
     void OnCopySvg(object sender, RoutedEventArgs e)
     {
-        if (!ViewModel.HasResult || !MayExport(ViewModel.Picture) || !Copy(ViewModel.BuildSvg())) return;
+        if (!ViewModel.HasResult || !MayExport(ViewModel.Picture) || !Copy(AsGraphic(ViewModel.BuildSvg()))) return;
         _limit?.Count(ViewModel.Picture);
-        Say("SVG copied. Paste it into Figma, Illustrator, Inkscape or Affinity.");
+        Say("Copied. Paste it into Word, PowerPoint, Figma, Illustrator, Inkscape or Affinity.");
+    }
+
+    /// <summary>
+    /// The drawing as other programs take it. Design programs read the SVG as text; Word, PowerPoint and Excel would show that
+    /// text, and paste a graphic only from the format named after it.
+    /// </summary>
+    internal static DataObject AsGraphic(string svg)
+    {
+        var data = new DataObject(DataFormats.UnicodeText, svg);
+        data.SetData("image/svg+xml", new MemoryStream(System.Text.Encoding.UTF8.GetBytes(svg)), autoConvert: false);
+        return data;
+    }
+
+    // the export button can also be dragged: into a folder, a mail or another program
+
+    Point? _pressed;
+
+    void OnExportDown(object sender, MouseButtonEventArgs e) => _pressed = e.GetPosition(this);
+
+    void OnExportMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || _pressed is not { } from) return;
+        var way = e.GetPosition(this) - from;
+        if (Math.Abs(way.X) < 2 * SystemParameters.MinimumHorizontalDragDistance && Math.Abs(way.Y) < 2 * SystemParameters.MinimumVerticalDragDistance) return;
+        _pressed = null;
+        ViewModel.TidySize();
+        if (_saving || ViewModel.Finished is not { } doc) return;
+        Export.ReleaseMouseCapture();   // the button must not take this for a click
+        var picture = ViewModel.Picture;
+        if (!MayExport(picture)) return;
+        try
+        {
+            var data = new DataObject();
+            data.SetFileDropList([PictureFiles.ForDragging(doc, Format, ViewModel.SuggestedName, ViewModel.Closed)]);
+            if (DragDrop.DoDragDrop(Export, data, DragDropEffects.Copy) != DragDropEffects.None) _limit?.Count(picture);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException)
+        {
+            Say("Could not export: " + ex.Message);
+        }
     }
 
     void OnZoomIn(object sender, RoutedEventArgs e) => View.ZoomBy(1.5);
