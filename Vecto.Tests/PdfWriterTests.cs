@@ -16,12 +16,7 @@ namespace Vecto.Tests;
 /// </summary>
 public class PdfWriterTests
 {
-    static readonly Lazy<string> Dir = new(() =>
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "vecto-pdfwriter-tests");
-        Directory.CreateDirectory(dir);
-        return dir;
-    });
+    static readonly Lazy<string> Dir = new(() => TestFolder.Sub("pdf-writer"));
 
     // ---- structure -------------------------------------------------------
 
@@ -60,7 +55,7 @@ public class PdfWriterTests
     [Fact]
     public void Structure_ContentStreamOperators()
     {
-        // opaque document: no white underlay, y is flipped (image (20,20) -> PDF (20,60))
+        // y is flipped (image (20,20) -> PDF (20,60))
         var content = Content(PdfWriter.Write(SquareDoc(opaque: true)));
         Assert.DoesNotContain(" re ", content);
         Assert.Contains("1 1 1 rg\n", content);
@@ -71,11 +66,11 @@ public class PdfWriterTests
     }
 
     [Fact]
-    public void Structure_TransparentDocumentGetsWhiteUnderlay()
+    public void Structure_NothingIsPaintedWhereNothingIsDrawn()
     {
         var content = Content(PdfWriter.Write(SquareDoc(opaque: false)));
-        Assert.Contains("1 1 1 rg\n0 0 100 80 re f\n", content);
-        Assert.Contains("0 0 0 rg\n", content);
+        Assert.StartsWith("0 0 0 rg\n", content);
+        Assert.DoesNotContain("1 1 1 rg", content);
     }
 
     // ---- determinism -----------------------------------------------------

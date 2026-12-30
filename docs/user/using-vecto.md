@@ -35,6 +35,18 @@
 - **Detail:** simple, balanced or fine.
 - **Colors:** automatic, or a number from 2 to 32.
 
+## Size
+
+Under the file types you see how large the drawing comes out. Type a width or a height, the other side follows; *mm*, *cm* and
+*in* are real sizes that cutters, printers and CAD programs use. A real size stays for the next pictures, a number of
+pixels is for this one. An empty box brings back the size of the picture.
+
+- **Cut off the empty edge** (under Background, when there is one) makes the file end where the drawing ends. Then *100 mm* is
+  the width of the drawing itself.
+- **PNG:** pixels are exactly what you type, up to 20,000 on the longer side, with sharp edges at every size. With a real size
+  it has 300 pixels per inch; the number is written below.
+- **DXF** is in millimeters, or in inches when you chose *in*. Some programs ask when they open the file.
+
 ## Several pictures
 
 Drop or choose several pictures, or drop a folder. The first one opens: choose your settings with it. The arrows at the bottom

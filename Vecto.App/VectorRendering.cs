@@ -199,7 +199,7 @@ internal static class VectorRendering
     }
 
     /// <summary>RasterImage (RGBA) → frozen BitmapSource, for PNG encoding.</summary>
-    public static BitmapSource ToBitmapSource(RasterImage img)
+    public static BitmapSource ToBitmapSource(RasterImage img, double dpi = 96)
     {
         int w = img.Width, h = img.Height;
         var src = img.Pixels;
@@ -211,7 +211,7 @@ internal static class VectorRendering
             buf[i + 2] = src[i];
             buf[i + 3] = src[i + 3];
         }
-        var bmp = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, buf, w * 4);
+        var bmp = BitmapSource.Create(w, h, dpi, dpi, PixelFormats.Bgra32, null, buf, w * 4);
         bmp.Freeze();
         return bmp;
     }

@@ -54,7 +54,8 @@ internal static class PictureFiles
         {
             case "PNG":
                 var encoder = new PngBitmapEncoder();
-                encoder.Frames.Add(BitmapFrame.Create(VectorRendering.ToBitmapSource(Rasterizer.Render(doc))));
+                var (width, height, dpi) = Sizing.Picture(doc);
+                encoder.Frames.Add(BitmapFrame.Create(VectorRendering.ToBitmapSource(Rasterizer.Render(doc, width, height), dpi)));
                 using (var stream = File.Create(file)) encoder.Save(stream);
                 break;
             case "PDF": PdfWriter.Write(doc, file); break;

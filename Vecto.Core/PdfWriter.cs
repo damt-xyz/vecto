@@ -5,9 +5,10 @@ using System.Text;
 namespace Vecto.Core;
 
 /// <summary>
-/// PDF 1.4 output: one page sized w×h pt (1 px = 1 pt), one filled path per region with
+/// PDF 1.4 output: one page in the size of the drawing (1 px = 1 pt without one), one filled path per region with
 /// all loops as subpaths and nonzero winding (<c>f</c>) — holes wind opposite, so they
-/// render as holes, exactly like the SVG output. Hand-assembled from text operators,
+/// render as holes, exactly like the SVG output. Where nothing is drawn the page is empty: a viewer shows it white,
+/// and a print shop or another program puts it on its own background. Hand-assembled from text operators,
 /// BCL only, culture-invariant by construction; the same document always produces
 /// byte-identical bytes (no timestamps, explicit compression level).
 /// </summary>
@@ -18,10 +19,8 @@ public static class PdfWriter
     public static byte[] Write(VectorDocument doc)
     {
         var content = new StringBuilder(1 << 16);
-        // PDF has no per-page alpha in this model: documents whose regions don't tile the
-        // page (transparent backgrounds) get a white page first, like a viewer would show
-        if (!CoversPage(doc))
-            content.Append("1 1 1 rg\n0 0 ").Append(doc.Width).Append(' ').Append(doc.Height).Append(" re f\n");
+        double scale = doc.Size is not { } size ? 1 : size.Unit == LengthUnit.Pixel ? size.PerPixel : size.PerPixel / Sizing.PerInch(size.Unit) * 72;
+        if (scale != 1) content.Append(N(scale)).Append(" 0 0 ").Append(N(scale)).Append(" 0 0 cm\n");
         foreach (var region in doc.Regions)
         {
             if (!region.Loops.Any(l => l.Count > 0)) continue;
@@ -59,7 +58,7 @@ public static class PdfWriter
         offsets[0] = pdf.Position; Put("1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n");
         offsets[1] = pdf.Position; Put("2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n");
         offsets[2] = pdf.Position; Put(FormattableString.Invariant(
-            $"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 {doc.Width} {doc.Height}] /Resources {resources} /Contents 4 0 R >> endobj\n"));
+            $"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 {N(doc.Width * scale)} {N(doc.Height * scale)}] /Resources {resources} /Contents 4 0 R >> endobj\n"));
         offsets[3] = pdf.Position; Put(FormattableString.Invariant(
             $"4 0 obj << /Filter /FlateDecode /Length {stream.Length} >> stream\n"));
         pdf.Write(stream);
@@ -67,7 +66,7 @@ public static class PdfWriter
         for (int k = 0; k < gradients.Count; k++)
         {
             offsets[4 + k] = pdf.Position;
-            Put(FormattableString.Invariant($"{5 + k} 0 obj {Pattern(doc.Palette[gradients[k]].Gradient!, doc.Height)} endobj\n"));
+            Put(FormattableString.Invariant($"{5 + k} 0 obj {Pattern(doc.Palette[gradients[k]].Gradient!, doc.Height, scale)} endobj\n"));
         }
         long xref = pdf.Position;
         Put(FormattableString.Invariant($"xref\n0 {offsets.Length + 1}\n0000000000 65535 f \n"));
@@ -81,11 +80,11 @@ public static class PdfWriter
 
     /// <summary>
     /// A gradient as an axial or radial shading pattern. Coordinates are the image's own; the
-    /// pattern matrix flips y (and stretches the circle of an elliptical gradient).
+    /// pattern matrix flips y (and stretches the circle of an elliptical gradient). It counts from the page and not from
+    /// the scaled drawing.
     /// </summary>
-    static string Pattern(Gradient g, int height)
+    static string Pattern(Gradient g, double height, double scale)
     {
-        static string N(double v) => v.ToString("0.####", CultureInfo.InvariantCulture);
         static string Rgb(Rgba32 c) => $"{C(c.R)} {C(c.G)} {C(c.B)}";
         // the function covers offsets 0-1: constant up to the first stop and beyond the last
         var stops = g.Stops.ToList();
@@ -95,14 +94,14 @@ public static class PdfWriter
         var function = parts.Count == 1 ? parts[0]
             : $"<< /FunctionType 3 /Domain [0 1] /Functions [{string.Join(" ", parts)}] /Bounds [{string.Join(" ", stops.Skip(1).SkipLast(1).Select(s => N(s.Offset)))}] /Encode [{string.Join(" ", parts.Select(_ => "0 1"))}] >>";
         var (matrix, coords, type) = g.Radial
-            ? ($"{N(g.RadiusX)} 0 0 {N(-g.RadiusY)} {N(g.Start.X)} {N(height - g.Start.Y)}", "0 0 0 0 0 1", 3)
-            : ($"1 0 0 -1 0 {height.ToString(CultureInfo.InvariantCulture)}", $"{N(g.Start.X)} {N(g.Start.Y)} {N(g.End.X)} {N(g.End.Y)}", 2);
+            ? ($"{N(g.RadiusX * scale)} 0 0 {N(-g.RadiusY * scale)} {N(g.Start.X * scale)} {N((height - g.Start.Y) * scale)}", "0 0 0 0 0 1", 3)
+            : ($"{N(scale)} 0 0 {N(-scale)} 0 {N(height * scale)}", $"{N(g.Start.X)} {N(g.Start.Y)} {N(g.End.X)} {N(g.End.Y)}", 2);
         return $"<< /Type /Pattern /PatternType 2 /Matrix [{matrix}] /Shading << /ShadingType {type.ToString(CultureInfo.InvariantCulture)} /ColorSpace /DeviceRGB /Coords [{coords}] /Extend [true true] /Function {function} >> >>";
     }
 
     /// <summary>One loop as one subpath: move, line/curve operators, close. y is flipped
     /// (PDF origin is bottom-left); mirroring preserves the outer/hole winding relation.</summary>
-    static void AppendLoop(StringBuilder sb, List<CubicBezier> loop, int height)
+    static void AppendLoop(StringBuilder sb, List<CubicBezier> loop, double height)
     {
         if (loop.Count == 0) return;
         P(sb, loop[0].P0.X, height - loop[0].P0.Y);
@@ -129,7 +128,7 @@ public static class PdfWriter
 
     /// <summary>Stroked centerline path: same operators, but h only closes true rings — an open
     /// stroke must not gain a closing chord. Stroked, not filled, by the caller's S.</summary>
-    static void AppendStroke(StringBuilder sb, StrokePath stroke, int height)
+    static void AppendStroke(StringBuilder sb, StrokePath stroke, double height)
     {
         P(sb, stroke.Segments[0].P0.X, height - stroke.Segments[0].P0.Y);
         sb.Append(" m\n");
@@ -153,6 +152,8 @@ public static class PdfWriter
         if (stroke.Closed) sb.Append("h\n");
     }
 
+    static string N(double v) => v.ToString("0.######", CultureInfo.InvariantCulture);
+
     static string D(double v) => v.ToString("0.00", CultureInfo.InvariantCulture);
 
     static void P(StringBuilder sb, double x, double y)
@@ -171,30 +172,5 @@ public static class PdfWriter
         using (var zlib = new ZLibStream(raw, CompressionLevel.Optimal, leaveOpen: true))
             zlib.Write(data, 0, data.Length);
         return raw.ToArray();
-    }
-
-    /// <summary>
-    /// Whether the regions tile the whole page (opaque document). Same 16-sample
-    /// quadrature the CLI planarity check uses; holes subtract because they wind opposite.
-    /// </summary>
-    static bool CoversPage(VectorDocument doc)
-    {
-        double sum = 0;
-        foreach (var region in doc.Regions)
-            foreach (var loop in region.Loops)
-            {
-                if (loop.Count == 0) continue;
-                double signed = 0;
-                var prev = loop[0].P0;
-                foreach (var seg in loop)
-                    for (int s = 1; s <= 16; s++)
-                    {
-                        var cur = seg.Eval(s / 16.0);
-                        signed += prev.X * cur.Y - cur.X * prev.Y;
-                        prev = cur;
-                    }
-                sum += signed * 0.5;
-            }
-        return Math.Abs(sum) >= 0.999 * (double)doc.Width * doc.Height;
     }
 }

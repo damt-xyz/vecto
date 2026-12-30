@@ -77,6 +77,8 @@ internal static class ExportSmoke
         Require(vm.HasResult && Shows(vm, green), "a retrace of the same image keeps its drawing");
         vm.OriginalColors();
 
+        Sizes(vm, folder);
+
         // a PDF page takes longer to open than a picture: the picture opened after it stays
         var pdf = Path.Combine(folder, "slow.pdf");
         File.WriteAllBytes(pdf, PdfWriter.Write(vm.Document!));
@@ -93,6 +95,51 @@ internal static class ExportSmoke
         PumpUntil(() => opening.IsCompleted, "the PDF was read again");
         WaitForResult(vm);
         Require(vm.SuggestedName == "slow.svg" && Shows(vm, Blue), "a PDF opened last is shown");
+    }
+
+    /// <summary>A blue disc 60 pixels wide in a picture of 96.</summary>
+    static void Sizes(MainViewModel vm, string folder)
+    {
+        string Svg() => vm.BuildSvg();
+        Require(vm.WidthText == "96" && vm.HeightText == "96" && Svg().Contains("width=\"96\"") && !vm.HasEmptyEdge, "at first as large as the picture");
+        vm.UnitIndex = 1;
+        Require(vm.WidthText == 25.4.ToString() && Svg().Contains("width=\"25.4mm\""), "96 pixels are an inch: " + vm.WidthText);
+        vm.WidthText = "1";
+        vm.WidthText = "10";
+        vm.WidthText = "100";
+        Require(vm.WidthText == "100" && vm.HeightText == "100" && Svg().Contains("width=\"100mm\""), "the height follows while the width is typed");
+        vm.HeightText = "50,5";
+        Require(vm.HeightText == "50,5" && vm.WidthText == 50.5.ToString() && Svg().Contains("height=\"50.5mm\""), "and the other way round, with a comma or a point");
+        vm.WidthText = "5x";
+        Require(Svg().Contains("height=\"50.5mm\""), "what is no number changes nothing");
+        vm.TidySize();
+        Require(vm.WidthText == 50.5.ToString() && vm.HeightText == 50.5.ToString(), "and is replaced by what is used");
+
+        vm.NoBackground = true;
+        Require(vm.HasEmptyEdge, "without its background the disc has room around it");
+        vm.Trim = true;
+        vm.WidthText = "30";
+        var disc = vm.Finished!;
+        Require(Svg().Contains("width=\"30mm\"") && Math.Abs(disc.Width - 60) < 1.5 && vm.Document!.Width == 96, "the disc itself is 30 mm wide: " + disc.Width);
+        var png = Path.Combine(folder, "sized.png");
+        PictureFiles.Save(disc, "PNG", png);
+        var saved = PictureFiles.Bitmap(png);
+        Require(saved.PixelWidth == 354 && Math.Abs(saved.DpiX - 300) < 0.1, $"30 mm at 300 dots per inch: {saved.PixelWidth} at {saved.DpiX}");
+
+        // another picture: 30 mm stay, a number of pixels does not
+        vm.Files = [];
+        Require(vm.Size.Length == 30 && Svg().Contains("width=\"30mm\""), "a real size stays");
+        vm.UnitIndex = 0;
+        vm.WidthText = "1000";
+        Require(Svg().Contains("width=\"1000\""), "a thousand pixels");
+        vm.WidthText = "";
+        vm.TidySize();
+        Require(vm.Size.Length == null && vm.WidthText == disc.Width.ToString("0"), "an empty box is the picture's own size again");
+        vm.WidthText = "1000";
+        vm.Files = [];
+        Require(vm.Size.Length == null, "pixels are for one picture");
+        vm.Trim = vm.NoBackground = false;
+        Require(Svg().Contains("width=\"96\""), "back at the beginning");
     }
 
     internal static bool Shows(MainViewModel vm, Rgba32 color) => vm.Document!.Palette.Any(p =>

@@ -19,9 +19,14 @@ public static class ImageIo
         return Upright.Turn(new RasterImage(image.Width, image.Height, buf), Upright.Orientation(bytes));
     }
 
-    public static void SavePng(RasterImage img, string path)
+    public static void SavePng(RasterImage img, string path, double dpi = 96)
     {
         using var image = Image.LoadPixelData<ISRgba32>(img.Pixels, img.Width, img.Height);
+        if (dpi != 96)
+        {
+            image.Metadata.ResolutionUnits = SixLabors.ImageSharp.Metadata.PixelResolutionUnit.PixelsPerInch;
+            image.Metadata.HorizontalResolution = image.Metadata.VerticalResolution = dpi;
+        }
         image.SaveAsPng(path);
     }
 }

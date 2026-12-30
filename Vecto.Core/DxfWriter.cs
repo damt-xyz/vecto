@@ -16,13 +16,14 @@ namespace Vecto.Core;
 /// carries no width becomes a CIRCLE entity — R12 CIRCLE has no stroke width, so a
 /// width-bearing ring stays a closed bulged polyline. Never SPLINE, LWPOLYLINE or
 /// HATCH: R12 predates them, and CAD users re-drawing scans want editable primitives.
-/// Units: the document has no physical DPI, so 1 pixel = 1 drawing unit, unitless.
-/// $INSUNITS is written as 0 as advisory metadata — the variable postdates R12, and
-/// strict R12 readers simply ignore it; nothing claims pixels are mm. Coordinates
+/// Units: a drawing with a real size is written in millimeters, or in inches when it was
+/// given in inches; without one 1 pixel = 1 drawing unit, unitless.
+/// $INSUNITS says which (4, 1 or 0) as advisory metadata — the variable postdates R12, and
+/// strict R12 readers simply ignore it. Coordinates
 /// flip to the CAD convention, yCAD = Height − y, so the canvas origin is the
 /// lower-left corner and $EXTMIN/$EXTMAX span the canvas. General (non-circular)
 /// cubics use control-hull-bounded subdivision and cleanup checked against all
-/// original subdivision vertices, within 0.1 px including serialization. Recognized
+/// original subdivision vertices, within 0.1 px of the picture including serialization. Recognized
 /// circular control constructions recover the intended analytic circle (rather than
 /// the scale-dependent cubic approximation). Culture-invariant and deterministic.
 /// </summary>
@@ -43,13 +44,15 @@ public static class DxfWriter
     public static string Write(VectorDocument doc)
     {
         var sb = new StringBuilder(1 << 16);
+        var size = doc.Size ?? new Measure(1, LengthUnit.Pixel);
+        double scale = size.Unit == LengthUnit.Centimeter ? size.PerPixel * 10 : size.PerPixel;
 
         // HEADER — version, advisory units, canvas extents (lower-left origin)
         Section(sb, "HEADER");
         Pair(sb, 9, "$ACADVER"); Pair(sb, 1, "AC1009");
-        Pair(sb, 9, "$INSUNITS"); Pair(sb, 70, 0);
+        Pair(sb, 9, "$INSUNITS"); Pair(sb, 70, size.Unit switch { LengthUnit.Pixel => 0, LengthUnit.Inch => 1, _ => 4 });
         Pair(sb, 9, "$EXTMIN"); Pair(sb, 10, 0.0); Pair(sb, 20, 0.0); Pair(sb, 30, 0.0);
-        Pair(sb, 9, "$EXTMAX"); Pair(sb, 10, doc.Width); Pair(sb, 20, doc.Height); Pair(sb, 30, 0.0);
+        Pair(sb, 9, "$EXTMAX"); Pair(sb, 10, doc.Width * scale); Pair(sb, 20, doc.Height * scale); Pair(sb, 30, 0.0);
         EndSection(sb);
 
         // TABLES — the CONTINUOUS linetype every layer references, plus one LAYER per
@@ -71,8 +74,8 @@ public static class DxfWriter
         foreach (var (name, dash) in patterns)
         {
             Pair(sb, 0, "LTYPE"); Pair(sb, 2, name); Pair(sb, 70, 0);
-            Pair(sb, 3, "Vecto dashes"); Pair(sb, 72, 65); Pair(sb, 73, dash.Length); Pair(sb, 40, dash.Sum());
-            for (int i = 0; i < dash.Length; i++) Pair(sb, 49, i % 2 == 0 ? dash[i] : -dash[i]);
+            Pair(sb, 3, "Vecto dashes"); Pair(sb, 72, 65); Pair(sb, 73, dash.Length); Pair(sb, 40, dash.Sum() * scale);
+            for (int i = 0; i < dash.Length; i++) Pair(sb, 49, (i % 2 == 0 ? dash[i] : -dash[i]) * scale);
         }
         Pair(sb, 0, "ENDTAB");
         Pair(sb, 0, "TABLE"); Pair(sb, 2, "LAYER"); Pair(sb, 70, layers.Count);
@@ -88,9 +91,9 @@ public static class DxfWriter
         Section(sb, "ENTITIES");
         foreach (var region in doc.Regions)
             foreach (var loop in region.Loops)
-                WriteContour(sb, loop, closed: true, width: 0, doc.Height, Layer(region.PaletteIndex));
+                WriteContour(sb, loop, closed: true, width: 0, doc.Height, scale, Layer(region.PaletteIndex));
         foreach (var stroke in doc.Strokes)
-            WriteContour(sb, stroke.Segments, stroke.Closed, stroke.Width, doc.Height, Layer(stroke.PaletteIndex), LineType(patterns, stroke));
+            WriteContour(sb, stroke.Segments, stroke.Closed, stroke.Width, doc.Height, scale, Layer(stroke.PaletteIndex), LineType(patterns, stroke));
         EndSection(sb);
         Pair(sb, 0, "EOF");
         return sb.ToString();
@@ -115,7 +118,7 @@ public static class DxfWriter
 
     /// <summary>One contour as CIRCLE (exact full circle, no width) or POLYLINE with
     /// VERTEX bulges and a SEQEND; degenerate contours are skipped.</summary>
-    static void WriteContour(StringBuilder sb, List<CubicBezier> segs, bool closed, double width, int height, string layer, string? lineType = null)
+    static void WriteContour(StringBuilder sb, List<CubicBezier> segs, bool closed, double width, double height, double scale, string layer, string? lineType = null)
     {
         if (segs.Count == 0 || segs.Any(s => !IsFinite(s.P0) || !IsFinite(s.P1) ||
             !IsFinite(s.P2) || !IsFinite(s.P3))) return;
@@ -123,8 +126,8 @@ public static class DxfWriter
         if (width == 0 && closed && TryFullCircle(segs, height, out var center, out var radius))
         {
             Pair(sb, 0, "CIRCLE"); Pair(sb, 8, layer);
-            Pair(sb, 10, center.X); Pair(sb, 20, center.Y); Pair(sb, 30, 0.0);
-            Pair(sb, 40, radius);
+            Pair(sb, 10, center.X * scale); Pair(sb, 20, center.Y * scale); Pair(sb, 30, 0.0);
+            Pair(sb, 40, radius * scale);
             return;
         }
         var verts = BuildVertices(segs, closed, height);
@@ -134,11 +137,11 @@ public static class DxfWriter
         Pair(sb, 66, 1);                                    // vertices follow
         Pair(sb, 10, 0.0); Pair(sb, 20, 0.0); Pair(sb, 30, 0.0);
         Pair(sb, 70, (closed ? 1 : 0) | (lineType != null ? 128 : 0));   // 128: the pattern runs on round corners
-        Pair(sb, 40, width); Pair(sb, 41, width);            // global start/end width
+        Pair(sb, 40, width * scale); Pair(sb, 41, width * scale);            // global start/end width
         foreach (var (p, b) in verts)
         {
             Pair(sb, 0, "VERTEX"); Pair(sb, 8, layer);
-            Pair(sb, 10, p.X); Pair(sb, 20, p.Y); Pair(sb, 30, 0.0);
+            Pair(sb, 10, p.X * scale); Pair(sb, 20, p.Y * scale); Pair(sb, 30, 0.0);
             Pair(sb, 42, b);                                 // bulge of the segment starting here
         }
         Pair(sb, 0, "SEQEND"); Pair(sb, 8, layer);
@@ -147,7 +150,7 @@ public static class DxfWriter
     /// <summary>Contour segments to (point, bulge) vertices. Vertex i carries the bulge
     /// of the segment from vertex i to vertex i+1; a closed contour never repeats its
     /// first vertex (the last vertex's bulge closes the ring). Null when degenerate.</summary>
-    static List<(Vec2 P, double B)>? BuildVertices(List<CubicBezier> segs, bool closed, int height)
+    static List<(Vec2 P, double B)>? BuildVertices(List<CubicBezier> segs, bool closed, double height)
     {
         foreach (var s in segs)
             if (!IsFinite(s.P0) || !IsFinite(s.P1) || !IsFinite(s.P2) || !IsFinite(s.P3))
@@ -177,7 +180,7 @@ public static class DxfWriter
     // so bounding both interior controls bounds the entire curve, including cusps.
     // Only original pieces may recover circular intent; subdivided general curves
     // must never acquire a new circular interpretation.
-    static void AppendSegment(List<(Vec2 P, double B)> verts, CubicBezier seg, int height, int depth)
+    static void AppendSegment(List<(Vec2 P, double B)> verts, CubicBezier seg, double height, int depth)
     {
         if (verts.Count >= MaxVertices)
             throw new InvalidOperationException("DXF geometry exceeds the bounded subdivision budget.");
@@ -242,7 +245,7 @@ public static class DxfWriter
         return IsFinite(center);
     }
 
-    static bool TryFullCircle(List<CubicBezier> loop, int height, out Vec2 center, out double radius)
+    static bool TryFullCircle(List<CubicBezier> loop, double height, out Vec2 center, out double radius)
     {
         center = default; radius = 0;
         if (loop.Count < 4 || !TryConstruction(loop[0], out var c, out double r, out double first)) return false;
@@ -342,7 +345,7 @@ public static class DxfWriter
 
     /// <summary>Image point to CAD point: y flips, x stays — the canvas origin becomes
     /// the lower-left corner.</summary>
-    static Vec2 Flip(Vec2 p, int height) => new(p.X, height - p.Y);
+    static Vec2 Flip(Vec2 p, double height) => new(p.X, height - p.Y);
 
     static bool IsFinite(Vec2 p) => double.IsFinite(p.X) && double.IsFinite(p.Y);
 

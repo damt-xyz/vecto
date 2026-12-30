@@ -37,6 +37,8 @@ public partial class MainWindow : Window
         ViewModel.StyleIndex = _settings.StyleIndex;
         ViewModel.DetailIndex = _settings.DetailIndex;
         ViewModel.NoBackground = _settings.NoBackground;
+        ViewModel.Trim = _settings.Trim;
+        ViewModel.Size = (_settings.Unit, _settings.Length, _settings.ByHeight);
         ViewModel.Said += Say;
         Offers.Said += Say;
         ViewModel.PropertyChanged += (_, e) =>
@@ -48,6 +50,7 @@ public partial class MainWindow : Window
                 ShowLeft();
             }
             else if (e.PropertyName == nameof(MainViewModel.Work)) ShowWork();
+            else if (e.PropertyName == nameof(MainViewModel.Finished)) ShowPixels();
         };
         View.Changed += () =>
         {
@@ -74,6 +77,8 @@ public partial class MainWindow : Window
             _settings.StyleIndex = ViewModel.StyleIndex;
             _settings.DetailIndex = ViewModel.DetailIndex;
             _settings.NoBackground = ViewModel.NoBackground;
+            _settings.Trim = ViewModel.Trim;
+            (_settings.Unit, _settings.Length, _settings.ByHeight) = ViewModel.Size;
             _settings.WindowMaximized = WindowState == WindowState.Maximized;
             if (WindowState == WindowState.Normal)
             {
@@ -171,8 +176,33 @@ public partial class MainWindow : Window
 
     void OnFormat(object sender, RoutedEventArgs e)
     {
-        if (Export != null) Export.Content = "Export " + Format;
+        if (Export == null) return;
+        Export.Content = "Export " + Format;
+        ShowPixels();
     }
+
+    /// <summary>A PNG with a real size: how many pixels that makes.</summary>
+    void ShowPixels()
+    {
+        bool shown = Format == "PNG" && ViewModel.Finished?.Size is { Unit: not LengthUnit.Pixel };
+        Pixels.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+        if (!shown) return;
+        var (width, height, dpi) = Sizing.Picture(ViewModel.Finished!);
+        Pixels.Text = $"{width:N0} × {height:N0} pixels, {dpi:0} per inch";
+    }
+
+    void OnSizeFocus(object sender, KeyboardFocusChangedEventArgs e) => ((TextBox)sender).SelectAll();
+
+    /// <summary>The first click into a box selects its number, so that typing replaces it.</summary>
+    void OnSizeClick(object sender, MouseButtonEventArgs e)
+    {
+        var box = (TextBox)sender;
+        if (box.IsKeyboardFocusWithin) return;
+        box.Focus();
+        e.Handled = true;
+    }
+
+    void OnSizeDone(object sender, KeyboardFocusChangedEventArgs e) => ViewModel.TidySize();
 
     void OnExample(object sender, RoutedEventArgs e)
     {
@@ -275,6 +305,7 @@ public partial class MainWindow : Window
             Offers.Open(_limit);
             return;
         }
+        ViewModel.TidySize();
         var dlg = new OpenFolderDialog { Title = $"Where should the {ViewModel.Files.Count:N0} drawings go?" };
         if (dlg.ShowDialog(this) == true) await Many.Run(ViewModel.Files, dlg.FolderName, Format, ViewModel.Recipe(), _limit);
     }
@@ -345,26 +376,37 @@ public partial class MainWindow : Window
         }
     }
 
-    void OnExport(object sender, RoutedEventArgs e)
+    bool _saving;
+
+    async void OnExport(object sender, RoutedEventArgs e)
     {
         // taken before the dialog: a load can finish while it is open
-        if (ViewModel.Document is not { } doc) return;
+        ViewModel.TidySize();
+        if (_saving || ViewModel.Finished is not { } doc) return;
         var picture = ViewModel.Picture;
         if (!MayExport(picture)) return;
         string format = Format, extension = "." + format.ToLowerInvariant();
         var dlg = new SaveFileDialog { Filter = $"{format}|*{extension}", FileName = Path.ChangeExtension(ViewModel.SuggestedName, extension) };
         if (dlg.ShowDialog(this) != true) return;
+        _saving = true;
+        Export.Content = "Saving …";   // a large PNG takes a moment
         try
         {
-            PictureFiles.Save(doc, format, dlg.FileName);
+            await Task.Run(() => PictureFiles.Save(doc, format, dlg.FileName));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Say("Could not export: " + ex.Message);
             return;
         }
+        finally
+        {
+            _saving = false;
+            Export.Content = "Export " + Format;
+        }
         _limit?.Count(picture);
-        Say(Path.GetFileName(dlg.FileName) + " saved");
+        var (width, height, _) = Sizing.Picture(doc);
+        Say(Path.GetFileName(dlg.FileName) + (format == "PNG" ? $" saved, {width:N0} × {height:N0} pixels" : " saved"));
     }
 
     bool Copy(string text)
@@ -434,6 +476,12 @@ public partial class MainWindow : Window
             return;
         }
         if (Colors.IsOpen) return;
+        if (Keyboard.FocusedElement is TextBox)
+        {
+            // digits, Ctrl + V and Ctrl + Z belong to the box
+            if (e.Key == Key.Enter) ViewModel.TidySize();
+            if (Keyboard.Modifiers != ModifierKeys.Control || e.Key is not (Key.S or Key.O)) return;
+        }
         if (Keyboard.Modifiers == ModifierKeys.None && ViewModel.HasImage && !Welcome.IsOpen) e.Handled = OnPlainKey(e.Key);
         if (Keyboard.Modifiers != ModifierKeys.Control) return;
         switch (e.Key)

@@ -20,12 +20,7 @@ namespace Vecto.Tests;
 /// </summary>
 public class DxfWriterTests
 {
-    static readonly Lazy<string> Dir = new(() =>
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "vecto-dxfwriter-tests");
-        Directory.CreateDirectory(dir);
-        return dir;
-    });
+    static readonly Lazy<string> Dir = new(() => TestFolder.Sub("dxf-writer"));
 
     // ---- parsing helpers -------------------------------------------------
 
@@ -232,8 +227,8 @@ public class DxfWriterTests
         i = pairs.FindIndex(p => p is (9, "$EXTMIN"));
         Assert.Equal((10, "0.0"), (pairs[i + 1].Code, pairs[i + 1].Value));
         i = pairs.FindIndex(p => p is (9, "$EXTMAX"));
-        Assert.Equal((10, "100"), (pairs[i + 1].Code, pairs[i + 1].Value));
-        Assert.Equal((20, "80"), (pairs[i + 2].Code, pairs[i + 2].Value));
+        Assert.Equal((10, "100.0"), (pairs[i + 1].Code, pairs[i + 1].Value));
+        Assert.Equal((20, "80.0"), (pairs[i + 2].Code, pairs[i + 2].Value));
 
         var ltype = RecordsIn(dxf, "TABLES", "LTYPE");
         var lt = Assert.Single(ltype);

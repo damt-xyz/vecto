@@ -12,6 +12,7 @@ vecto trace photo.jpg --style photo --colors 24   # a photo with a larger palett
 vecto trace *.png --out-dir out                   # trace a batch
 vecto trace icon.png --check                      # verify the no-gaps guarantee
 vecto trace scan.png --style lineart -o cad.dxf   # CAD linework (ASCII DXF R12)
+vecto trace logo.png --no-background --trim --width 100mm -o cut.dxf   # for a cutter, exactly 100 mm wide
 vecto trace drawing.pdf --pages 1-2 --out-dir out # trace PDF pages (rasterized at 600 DPI)
 vecto bench original.svg --scale 2                # round-trip quality benchmark vs the original vector
 vecto samples out/                                # write test images
@@ -31,7 +32,7 @@ vecto samples out/                                # write test images
 
 | Option | Meaning |
 |---|---|
-| `-o, --out <file>` | Output path, single input only: `.pdf` writes a vector PDF, `.dxf` an ASCII DXF R12 (CAD linework), anything else SVG (default: the input name with `.svg`) |
+| `-o, --out <file>` | Output path, single input only: `.pdf` writes a vector PDF, `.dxf` an ASCII DXF R12 (CAD linework), `.png` a picture, anything else SVG (default: the input name with `.svg`) |
 | `--out-dir <dir>` | Output folder for batches (default: next to each input) |
 | `--colors <n\|auto>` | Fixed palette size, or automatic (default `auto`) |
 | `--max-colors <n>` | Cap for the automatic palette (default 32) |
@@ -39,6 +40,9 @@ vecto samples out/                                # write test images
 | `--style <style>` | `auto`, `crisp`, `blended`, `photo` or `lineart` (default `auto`) |
 | `--flat` | Flat colors only: smooth fades become bands instead of gradients. A fixed `--colors` number does the same |
 | `--no-background` | Leave out the color along the picture's edge, if one holds at least half of it. The same color inside the drawing stays, except between the lines of a line drawing |
+| `--trim` | Cut off the empty edge around what is drawn, for example together with `--no-background` |
+| `--width <size>` | How wide it comes out: `100mm`, `10cm`, `4in` or `800px`; the height follows. A PNG with a real size has 300 pixels per inch |
+| `--height <size>` | The same by its height |
 | `--polygons` | Skip curve fitting and write simplified polygons |
 | `--epsilon <px>` | Polygon simplification tolerance (0 = exact pixel lattice) |
 | `--seed <n>` | Random seed for palette clustering (default 1) |
@@ -66,8 +70,10 @@ recovering the intended analytic circle even when its cubic approximation differ
 by more than 0.1 px at large radii. Other cubics use control-hull-bounded subdivision
 and cleanup checked against all subdivision vertices (combined error ≤0.1 px).
 Export fails explicitly if the bounded subdivision budget cannot meet tolerance.
-Units are unitless: 1 image pixel = 1 drawing unit (`$INSUNITS` is written as 0 —
-advisory metadata that strict R12 readers ignore; scale to mm/inch in your CAD tool).
+With `--width` or `--height` the drawing is in millimeters, or in inches when the size was given
+in inches; without one, 1 image pixel = 1 drawing unit. `$INSUNITS` says which (4, 1 or 0), as
+advisory metadata: strict R12 readers ignore it, and some programs ask for the unit when they
+open the file.
 Colours map to the nearest standard ACI pen on one layer per palette colour
 (`VECTO_0`, `VECTO_1`, …), so traces toggle per colour. The complete conventional 255-colour palette
 is searched by squared RGB distance, with ties going to the lower index; ACI 7

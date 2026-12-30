@@ -71,7 +71,7 @@ public class DashedLineTests
     public void DrawnAgainItLooksLikeTheOriginal()
     {
         var again = Rasterizer.Render(Doc);
-        bool Ink(int x) => again.Pixels[(70 * Doc.Width + x) * 4] < 160 || again.Pixels[(69 * Doc.Width + x) * 4] < 160;
+        bool Ink(int x) => again.Pixels[(70 * again.Width + x) * 4] < 160 || again.Pixels[(69 * again.Width + x) * 4] < 160;
         for (int x = 27; x < 393; x++)
         {
             double s = (x + 0.5 - 25) % 43;

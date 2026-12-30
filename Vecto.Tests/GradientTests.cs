@@ -321,7 +321,7 @@ public class GradientTests
     public void Svg_ReadsBackToTheSamePicture(bool radial, double radiusY)
     {
         var doc = Painted(Sample(radial, radiusY));
-        var path = Path.Combine(Path.GetTempPath(), $"vecto-gradient-{radial}-{radiusY}.svg");
+        var path = Path.Combine(TestFolder.Sub("gradient"), $"{radial}-{radiusY}.svg");
         File.WriteAllText(path, SvgWriter.Write(doc));
         Assert.Equal(Rasterizer.Render(doc).Pixels, Rasterizer.Render(SvgReader.ReadFile(path)).Pixels);
     }
@@ -330,7 +330,7 @@ public class GradientTests
     public void Pdf_LooksTheSameInPdfium(bool radial, double radiusY)
     {
         var doc = Painted(Sample(radial, radiusY));
-        var path = Path.Combine(Path.GetTempPath(), $"vecto-gradient-{radial}-{radiusY}.pdf");
+        var path = Path.Combine(TestFolder.Sub("gradient"), $"{radial}-{radiusY}.pdf");
         PdfWriter.Write(doc, path);
         var page = Assert.Single(PdfInput.Load(path, 72, "1")).Image;
         Assert.Equal((160, 120), (page.Width, page.Height));

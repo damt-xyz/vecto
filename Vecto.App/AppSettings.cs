@@ -12,6 +12,11 @@ public sealed class AppSettings
     public int StyleIndex { get; set; }
     public int DetailIndex { get; set; } = 1;
     public bool NoBackground { get; set; }
+    public bool Trim { get; set; }
+    public LengthUnit Unit { get; set; }
+    /// <summary>The width, or the height, in this unit; not kept for pixels.</summary>
+    public double? Length { get; set; }
+    public bool ByHeight { get; set; }
     public double WindowWidth { get; set; } = 1280;
     public double WindowHeight { get; set; } = 780;
     public bool WindowMaximized { get; set; }
@@ -55,6 +60,8 @@ public sealed class AppSettings
         ColorCount = Math.Clamp(ColorCount, 2, 32);                       // matches the UI slider
         if (!Enum.IsDefined(typeof(ImageStyle), StyleIndex)) StyleIndex = 0;
         if (!Enum.IsDefined(typeof(DetailLevel), DetailIndex)) DetailIndex = 1;
+        if (!Enum.IsDefined(Unit)) Unit = LengthUnit.Pixel;
+        if (Unit == LengthUnit.Pixel || Length is not > 0 || !double.IsFinite(Length.Value)) Length = null;
         if (double.IsNaN(WindowWidth) || double.IsInfinity(WindowWidth)) WindowWidth = 1280;
         if (double.IsNaN(WindowHeight) || double.IsInfinity(WindowHeight)) WindowHeight = 780;
         WindowWidth = Math.Clamp(WindowWidth, 320, 16384);

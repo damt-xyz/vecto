@@ -15,8 +15,11 @@ public static class SvgWriter
         var sb = new StringBuilder(1 << 16);
         sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n");
         sb.Append("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">\n");
-        sb.Append("<svg width=\"").Append(doc.Width).Append("pt\" height=\"").Append(doc.Height)
-          .Append("pt\" viewBox=\"0 0 ").Append(doc.Width).Append(' ').Append(doc.Height)
+        // without a unit it is the web's pixel: the drawing opens as large as the picture was
+        var size = doc.Size ?? new Measure(1, LengthUnit.Pixel);
+        var unit = size.Unit switch { LengthUnit.Millimeter => "mm", LengthUnit.Centimeter => "cm", LengthUnit.Inch => "in", _ => "" };
+        sb.Append("<svg width=\"").Append(N(doc.Width * size.PerPixel)).Append(unit).Append("\" height=\"").Append(N(doc.Height * size.PerPixel)).Append(unit)
+          .Append("\" viewBox=\"0 0 ").Append(N(doc.Width)).Append(' ').Append(N(doc.Height))
           .Append("\" version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\">\n");
         AppendGradients(sb, doc.Palette);
         foreach (var region in doc.Regions)
@@ -118,6 +121,8 @@ public static class SvgWriter
         }
         if (stroke.Closed) sb.Append(" Z");
     }
+
+    static string N(double v) => v.ToString("0.####", CultureInfo.InvariantCulture);
 
     static string F(double v) => v.ToString("0.00", CultureInfo.InvariantCulture);
 }

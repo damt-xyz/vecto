@@ -330,6 +330,18 @@ result is there at once, and the engine stays as it is.
 - **Background** is the colour along at least half of the picture's edge. The same colour inside stays unless asked: a hole in
   an O and white paint on a badge look alike to a program. Between the lines of a line drawing everything is paper.
 
+## The size belongs to the drawing (2026-12-30)
+
+`VectorDocument.Size` says what one pixel measures outside; the coordinates stay those of the picture. Every writer turns it
+into its own terms: SVG into a unit beside an unchanged `viewBox`, PDF into a page and one matrix, DXF into scaled numbers,
+because CAD programs have no such factor. So the tolerances of the engine and the writers keep their meaning in pixels.
+
+- Pixels are the web's, 96 to the inch, wherever one unit is turned into another. In a PDF a drawing without a size keeps
+  1 px = 1 pt, as before.
+- DXF knows millimeters and inches only; centimeters are written as millimeters.
+- `Sizing.Trimmed` cuts to the shapes themselves, not to whole pixels, so the page can be 331.75 pixels wide.
+- A PNG with a real size has 300 pixels per inch, and fewer only above 100 million pixels.
+
 ## Few colours do not mean hard edges (2026-12-28)
 
 Auto took every picture with up to 64 colours for pixel art. A logo of three colours, smoothed with 4×4 samples, has
