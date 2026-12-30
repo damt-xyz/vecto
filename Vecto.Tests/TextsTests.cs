@@ -61,6 +61,28 @@ public class TextsTests
         Assert.Equal(files, package.Order(StringComparer.Ordinal));
     }
 
+    /// <summary>docs/store/listing: a page for every language of the app, within what the Microsoft Store allows.</summary>
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void EveryLanguage_HasItsStorePage(string tag)
+    {
+        var page = File.ReadAllText(Path.Combine(App, "..", "docs", "store", "listing", tag + ".md")).ReplaceLineEndings("\n");
+        string Part(string name) => page.Split("## " + name + "\n")[1].Split("\n## ")[0].Trim();
+        string[] Lines(string name) => Part(name).Split('\n').Where(l => l.StartsWith("- ", StringComparison.Ordinal)).Select(l => l[2..]).ToArray();
+        Assert.InRange(Part("Short description").Length, 60, 270);
+        Assert.InRange(Part("Description").Length, 500, 10_000);
+        Assert.InRange(Part("What's new").Length, 100, 1500);
+        Assert.InRange(Lines("Features").Length, 5, 20);
+        Assert.All(Lines("Features"), f => Assert.InRange(f.Length, 1, 200));
+        Assert.Equal(7, Lines("Search terms").Length);
+        Assert.All(Lines("Search terms"), t => Assert.InRange(t.Length, 1, 40));
+        Assert.InRange(string.Join(' ', Lines("Search terms")).Split(' ').Length, 7, 21);
+        var pictures = Part("Pictures").Split('\n');
+        Assert.Equal(8, pictures.Length);
+        Assert.All(pictures, p => Assert.Equal(2, p.Split(" | ").Length));
+        Assert.DoesNotContain("github", page, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void EveryTextThatIsUsed_IsThere_AndTheOtherWayRound()
     {

@@ -1,130 +1,75 @@
-# Microsoft Store listing — ready to paste
+# Microsoft Store listing
 
-Field-by-field copy for Partner Center. Tone matches the site: commercial, not arrogant.
+Built like the Store page of Eqho, our sister app. The texts are in [`listing/`](listing/), one file for each of the 25
+languages the app speaks, English is the source. The eight pictures are drawn in every language, see
+[`pictures/README.md`](pictures/README.md); the English ones are in [`store-pictures/`](store-pictures/).
 
-## Product name
-Vecto - Image to Vector
+**Owner rules:** no repository addresses and no names of competitors anywhere on the page.
 
-## Description* (required — this is the field with the red error)
-Vecto turns pictures into vector graphics — drop in a PNG or JPG logo, icon,
-illustration or scan, and get a clean SVG you can scale to any size and edit
-shape by shape.
+## How to write it
 
-Open an image and watch it trace live, side by side with the original. Adjust
-the colors, style and detail until it looks right, then export the SVG or copy
-it straight into Figma, Illustrator, Inkscape or your cutting software.
+The rule of Eqho's style guide: after reading, people have fewer questions than before.
 
-What you can do:
+- First say what the app does. Then what I have to do, and where it happens (on my PC, no cloud, no upload to a server).
+- Real things instead of praise: logo, T-shirt, 100 mm. No "powerful", no "seamless".
+- Short sentences, everyday words, one name for one thing: a *picture* goes in, a *drawing* comes out.
+- Every sentence is true in the app. Say what does not come out well, too.
+- "No" and "not" need a name: no account, no ads, not uploaded *to a server*.
 
-• Convert PNG, JPG, BMP or GIF into editable SVG
-• Compare original and vector side by side with synced zoom
-• Straight edges become true straight lines, circles become exact circles
-• No hairline gaps between shapes — clean edges at any size
-• Pick the number of colors, or let Vecto decide
-• Export SVG, PNG, PDF or DXF, or copy to the clipboard
+## All languages at once
 
-What it costs:
+Partner Center can read all pages from one table with pictures. Nobody has to paste 25 pages by hand.
 
-• Free: every feature, and 3 different pictures a day to export, for as long as you
-  like. Choose "Free trial" on this page; it does not run out
-• Unlimited exports: buy Vecto once, or subscribe by the month inside the app
-  (renews every month until you cancel in your Microsoft account)
+1. Partner Center → Vecto → the new submission → **Store listings** → **Export listing**. Keep the `.csv`.
+2. Draw the pictures (or take finished ones), then:
 
-Works best with flat-color artwork:
+   ```
+   py docs/store/fill.py exported.csv <folder with the pictures> vecto-listing
+   ```
 
-• Logos, icons, badges, stickers, flags and flat illustrations
-• Clean line drawings and scans
-• The largest, sharpest version of the image you have
+   It fills in every language and says which fields the table did not have. The name of the product is taken over from the
+   language that is already there.
+3. **Import listings** → choose the folder `vecto-listing`. Look at two or three languages before you submit.
 
-Not a good fit:
+Not tried with the real Partner Center yet; tested with a table made after Microsoft's description. If a language is refused,
+leave it out: one is enough, and people with other languages see English.
 
-• Smooth gradients and soft shadows: they are traced as bands of color
-• Small text: letters can lose their shape, so retype text in your vector editor
-• Small or low-resolution images (thumbnails, icons around 128 px): fine detail is lost, so use the largest version you have
-• Photos and painterly art: they come out posterized, not photo-real
+## The other fields
 
-Everything runs on your own computer, and nothing is uploaded. Vecto is open
-source; paying for it on the Store directly supports development.
+| Field | Value |
+|---|---|
+| Product name | Vecto - Image to Vector |
+| Category | Photo & video |
+| Copyright and trademark info | © 2026 damt.xyz |
+| Developed by | damt.xyz |
+| Additional license terms | see `LICENSE` in `fill.py`: AGPL-3.0, no warranty, address for questions |
+| Support contact | support@damt.xyz |
+| Privacy policy | `https://vecto.damt.xyz/privacy/` |
+| Accesses, collects or transmits personal information | **No.** Pictures never leave the PC. The app asks Windows' own Store interface for the licence and the prices. |
+| Age rating (IARC) | No violence, no user content, no data collection: everyone / 3+ |
+| Price | **$29.99 USD** (lifetime), **free trial: Unlimited**, and one add-on, the monthly subscription at **$3.99 USD**: [SUBMISSION.md](SUBMISSION.md#4-pricing-and-availability) |
 
-## Short description (optional, ~270 chars — shows near the top of the listing)
-Turn PNG and JPG images into clean, editable SVG vectors — true lines and
-exact circles, no gaps between shapes, live comparison. Runs on your computer.
-Free for 3 pictures a day; unlimited once or by the month.
+## The pictures
 
-## Product features (optional — up to 20 short bullets, one per row)
-- PNG, JPG, BMP or GIF in — clean SVG out
-- Live side-by-side compare with synced zoom
-- Exact straight lines and true circles
-- No hairline gaps between shapes
-- Automatic or manual color count
-- Export SVG, PNG, PDF or DXF, or copy to clipboard
-- Works offline — nothing is uploaded
-- Free for 3 pictures a day, without an end
+3840×2160, PNG. Every picture has its own composition: no laptops, no badges, no flags, no names of other apps, no small
+texts. Everything in them is what Vecto really makes of the pictures it comes with.
 
-## What's new in this version
-Version 0.4.3 — cleaner traces
-• Cleaner results on logos, icons and flags, with fewer stray specks
-• Straight edges in JPG images now come out straight
-• Sharper corners on logos and lettering, while rounded tips stay round
-• Large scans trace faster
-• A short message instead of a crash when a file can't be opened or saved
-
-## Keywords (up to 7, max 40 chars each, 21 words total — press Enter after each)
-png to svg
-jpg to svg
-svg converter
-vectorize
-image to svg
-image tracing
-bitmap to vector
-
-<!-- 7/7 slots, 17/21 words. The title already carries "Image to Vector", so these
-     cover what it does not: the file formats and the category verbs. "jpg to svg"
-     replaced "auto trace" — JPG is a supported input and a far more common query.
-     Do NOT add competitor names ("Vector Magic alternative"): Store policy bans
-     third-party product names in listings. They are fine on the website, not here. -->
-
-
-## Copyright and trademark info (optional)
-© 2026 damt.xyz
-
-## Developed by (optional)
-damt.xyz
-
-## Category
-Photo & video (or: Productivity; Photo & video fits a design tool better)
-
-## Privacy questionnaire
-- Does the app access, collect or transmit personal information? **No.**
-  (Pictures never leave the machine. The app asks Windows' own Store interface for the licence and the prices; it
-  receives and sends no personal information itself.)
-- Privacy policy URL: `https://vecto.damt.xyz/privacy/`
-
-## Screenshots (v0.4.3 presentation set — upload in this order)
-Folder: `Vecto/store-images/v0.4.3/` (outside the repo), 3840×2160 PNG, 1.5–2.7 MB each (Store: up to 10 desktop
-screenshots, PNG, 1366×768 to 3840×2160, under 50 MB).
-1. vecto-01-beauty — 2. vecto-02-app — 3. vecto-03-sharp-at-any-size — 4. vecto-04-lines-circles-no-gaps —
-5. vecto-05-private-offline — 6. vecto-06-best-results (the honest "Made for flat graphics" do/don't slide) —
-7. vecto-07-how-to — 8. vecto-08-style-guide — 9. vecto-09-detail-guide — 10. vecto-10-closing.
-Optional 16:9 hero image: vecto-hero-art-16x9-no-text.
-
-## Age rating (IARC questionnaire)
-No violence, no user content, no data collection → rates EVERYONE / 3+ everywhere.
-
-## Pricing & availability
-The app: **$29.99 USD** base price (lifetime) · **free trial: Unlimited** · public. Plus one add-on, the monthly
-subscription at **$3.99 USD**. Step by step in [SUBMISSION.md](SUBMISSION.md#4-pricing-and-availability).
-Set the single base price and let the Store auto-localize it to comparable local price
-points across all markets (€7.99, £6.99, etc.) — no per-market/PPP overrides; sanity-check
-US / EU / UK / CA / AU in the conversion table before publishing. The free open-source
-build stays on GitHub for anyone who prefers it (that is also the affordability path for
-lower-income markets, so no regional discounting is needed).
+1. **Turn pictures into sharp drawings.** A word, half pixels and half drawing. The right half is traced from exactly the
+   pixels on the left.
+2. **Pull the line to compare.** The app's window, in the language of the page.
+3. **Sharp at any size.** One sign four times, from tiny to larger than the picture.
+4. **Change any color.** The sign in four sets of colors.
+5. **Remove the background.** With the tick from the app.
+6. **Turn plans into real lines.** The house, with the points of its lines, exactly 100 mm wide.
+7. **Works without the cloud.** The crossed-out cloud of Eqho.
+8. **Works in 25 languages.** Their names, the most spoken first.
 
 ## Notes for certification (the free-text box)
-Desktop image-to-vector tracer (win32 full trust). Tracing is fully offline; only the
-Store interface of Windows (Windows.Services.Store) is asked for the licence and prices.
-To test: open any PNG or JPG (Open picture, paste, or drag & drop, or one of the four
-examples on the start page); pull the divider to compare; "Export SVG" writes the file.
-With a trial licence, 3 different pictures a day can be exported (the examples do not
-count). The line under the export button shows how many are left, and "Get unlimited"
-opens the two purchase options: the full app, and the monthly subscription add-on.
+
+Desktop app that turns pictures into vector drawings (win32 full trust). It works offline; only the Store interface of
+Windows (Windows.Services.Store) is asked for the licence and prices.
+To test: start the app and press "Show me around" for a tour of one minute, or click one of the four pictures on the start
+page. Pull the line to compare; "Export SVG" saves the file.
+With a trial licence, 3 different pictures a day can be exported (the four on the start page do not count). The line under
+the export button shows how many are left, and "Get unlimited" opens the two purchase options: the full app, and the monthly
+subscription add-on.

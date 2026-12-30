@@ -73,7 +73,7 @@ The desktop app runs on Windows 10 or 11, 64-bit.
 ## Best results
 
 Vecto is made for flat-color graphics: logos, icons, badges, stickers, flags, flat illustrations, clean line drawings
-and scans. Smooth gradients, photos and small text are not its strength. Use the largest, sharpest image you have;
+and scans. Photos, soft shadows and very small text are not its strength. Use the largest, sharpest image you have;
 [Best results](docs/user/best-results.md) explains why.
 
 ## Documentation

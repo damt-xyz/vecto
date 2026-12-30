@@ -48,7 +48,7 @@ allowed to differ; if it objects, set both to the reserved name.
 | Secondary category | (optional; leave blank) |
 | Privacy policy URL | `https://vecto.damt.xyz/privacy/` |
 | Website | `https://vecto.damt.xyz/` |
-| Support contact info | `https://github.com/damt-xyz/vecto/issues` |
+| Support contact info | `support@damt.xyz` (no repository addresses in the Store, as for Eqho) |
 
 **Product declarations** (checkboxes):
 - Uses the Microsoft commerce platform for purchases — **yes** (paid app with a trial, subscription add-on)
@@ -156,7 +156,8 @@ will show.
 | Min OS | `10.0.17763.0` | Windows 10 1809 |
 | Max tested | `10.0.26100.0` | Windows 11 24H2 |
 | Capability | `runFullTrust` | Ordinary desktop app (full trust). The **only** capability — no camera, mic, location, network, files-beyond-picker, etc. |
-| File association | `.png .jpg .jpeg .bmp .gif` | "Open with → Vecto" from Explorer (never the default handler) |
+| Languages | 25, the ones the app speaks (`TextsTests` keeps the list right) |
+| File association | `.png .jpg .jpeg .webp .bmp .gif .tif .tiff` | "Open with → Vecto" from Explorer (never the default handler) |
 | Entry point | `Windows.FullTrustApplication` | A packaged Win32 app |
 
 There are **no restricted capabilities beyond `runFullTrust`**, which keeps certification
@@ -167,7 +168,7 @@ There is nothing to configure. It's a self-contained MSIX:
 - No .NET, Visual C++ redistributable, or any runtime to install — bundled.
 - No license key, activation, or first-run setup.
 - No environment variables or config files required.
-- Settings the user *chooses* (colors/style/detail, window size) are one JSON file in the
+- Settings the user *chooses* (language, colors/style/detail, window size) are one JSON file in the
   per-user profile (`%APPDATA%\Vecto\settings.json`); nothing system-wide, nothing that
   needs pre-provisioning.
 
@@ -202,9 +203,7 @@ routinely approved for genuine desktop tools. (You do **not** need this for side
 only for the Store.)
 
 ## 9. Store listing (text + images)
-All the wording — description, short description, the 7 search terms, "what's new" — is in
-`docs/store/LISTING.md`. Screenshot: `assets/screenshot.png` (1600 × 975, meets the ≥768 px
-rule).
+Texts and pictures in 25 languages, and how to import them all at once: [LISTING.md](LISTING.md).
 
 ---
 

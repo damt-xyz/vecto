@@ -61,7 +61,7 @@ internal static class WordsSmoke
     static void Walk(MainWindow window, Language language, List<string> trouble)
     {
         var vm = window.ViewModel;
-        void Look(string step)
+        void Show(string step)
         {
             Settle(window);
             foreach (var cut in Cut(window)) trouble.Add($"{language.Tag} {step}: cut off: {cut}");
@@ -70,7 +70,7 @@ internal static class WordsSmoke
 
         window.Welcome.Open();
         ExportSmoke.PumpUntil(() => window.Welcome.Demo.HasPicture, "the welcome card has its drawing");
-        Look("0-hello");
+        Show("0-hello");
         window.Welcome.Close(tour: true);
         Require(window.Guide.IsOpen && !vm.HasImage, "the tour starts at the start page");
         var before = (vm.StyleIndex, vm.DetailIndex, vm.NoBackground, vm.Size);
@@ -79,7 +79,7 @@ internal static class WordsSmoke
         {
             Settle(window);
             names.Add(step.Name);
-            Look($"{i}-{step.Name}");
+            Show($"{i}-{step.Name}");
             var (hole, card, all) = (window.Guide.Hole, window.Guide.CardPlace, new Rect(window.Guide.RenderSize));
             if (hole.IsEmpty) trouble.Add($"{language.Tag} {step.Name}: nothing is shown");
             if (!all.Contains(card)) trouble.Add($"{language.Tag} {step.Name}: the card {card} leaves the window {all}");
@@ -101,7 +101,8 @@ internal static class WordsSmoke
         Require(!window.Guide.IsOpen && before == (vm.StyleIndex, vm.DetailIndex, vm.NoBackground, vm.Size) && !vm.CanUndo, "everything is as it was before the tour");
         vm.Unload();
         Require(!vm.HasImage && window.Title == "Vecto", "back at the start page: " + window.Title);
-        Look("start");
+        Show("start");
+        if (Pictures != null) Portraits(window, language);
     }
 
     /// <summary>The smallest window there can be: nothing in the bar at the top lies over something else.</summary>
@@ -118,6 +119,25 @@ internal static class WordsSmoke
         foreach (var cut in Cut(window)) trouble.Add($"{language.Tag} smallest window: cut off: {cut}");
         Save(window, language.Tag + "-small");
         (window.Width, window.Height) = (width, height);
+        Settle(window);
+    }
+
+    /// <summary>The window as it is used, light and dark, twice as large as on the screen: for the Store and the website.</summary>
+    static void Portraits(MainWindow window, Language language)
+    {
+        bool light = Look.IsLight;
+        window.ViewModel.LoadExample("sunset");
+        Settle(window);
+        window.View.Split = 0.42;
+        foreach (bool each in new[] { true, false })
+        {
+            Look.Use(each);
+            window.View.InvalidateVisual();
+            Settle(window);
+            Save(window, $"{language.Tag}-app-{(each ? "light" : "dark")}", 2);
+        }
+        Look.Use(light);
+        window.ViewModel.Unload();
         Settle(window);
     }
 
@@ -179,14 +199,14 @@ internal static class WordsSmoke
         }
     }
 
-    static void Save(MainWindow window, string name)
+    static void Save(MainWindow window, string name, int scale = 1)
     {
         if (Pictures == null) return;
         // short movements have come to rest
         var until = DateTime.UtcNow.AddSeconds(0.45);
         ExportSmoke.PumpUntil(() => DateTime.UtcNow > until, "a moment has passed");
         var root = (FrameworkElement)window.Content;
-        var shot = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        var shot = new RenderTargetBitmap((int)root.ActualWidth * scale, (int)root.ActualHeight * scale, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
         shot.Render(root);
         // the picture is taken inside the window, before Windows turns it around for a language that is read from the right
         BitmapSource seen = Words.Current.RightToLeft ? new TransformedBitmap(shot, new ScaleTransform(-1, 1)) : shot;
