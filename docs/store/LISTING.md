@@ -70,6 +70,6 @@ Desktop app that turns pictures into vector drawings (win32 full trust). It work
 Windows (Windows.Services.Store) is asked for the licence and prices.
 To test: start the app and press "Show me around" for a tour of one minute, or click one of the four pictures on the start
 page. Pull the line to compare; "Export SVG" saves the file.
-With a trial licence, 3 different pictures a day can be exported (the four on the start page do not count). The line under
+With a trial licence, 10 different pictures a day can be exported (the four on the start page do not count). The line under
 the export button shows how many are left, and "Get unlimited" opens the two purchase options: the full app, and the monthly
 subscription add-on.

@@ -1,7 +1,7 @@
 # Deutsch
 
 ## Short description
-Mach aus einem Bild eine Zeichnung, die in jeder Größe scharf bleibt. Zieh ein Logo, ein Icon oder einen Scan hinein und du bekommst eine SVG mit echten Formen, die du ändern kannst. Kostenlos für 3 Bilder am Tag. Dein Bild wird nie auf einen Server hochgeladen.
+Mach aus einem Bild eine Zeichnung, die in jeder Größe scharf bleibt. Zieh ein Logo, ein Icon oder einen Scan hinein und du bekommst eine SVG mit echten Formen, die du ändern kannst. Kostenlos für 10 Bilder am Tag. Dein Bild wird nie auf einen Server hochgeladen.
 
 ## Description
 Vecto macht aus einem Bild eine Zeichnung, die in jeder Größe scharf bleibt. Du ziehst ein Logo, ein Icon oder einen Scan hinein und bekommst eine SVG-Datei mit echten Formen, die du ändern kannst. Dein PC macht die ganze Arbeit. Dein Bild wird nie auf einen Server hochgeladen.
@@ -23,7 +23,7 @@ WAS GUT WIRD
 Logos, Icons, Aufkleber, flächige Bilder, Pixelgrafik und Strichzeichnungen. Nimm die größte Version, die du hast. Fotos sehen danach aus wie ein Plakat, und sehr kleine Schrift kann ihre Form verlieren.
 
 PREIS
-• Kostenlos: 3 verschiedene Bilder am Tag speichern oder kopieren, mit allen Funktionen. Wähle auf dieser Seite die kostenlose Testversion. Sie läuft nicht ab.
+• Kostenlos: 10 verschiedene Bilder am Tag speichern oder kopieren, mit allen Funktionen. Wähle auf dieser Seite die kostenlose Testversion. Sie läuft nicht ab.
 • Unbegrenzt für immer: Kauf Vecto auf dieser Seite. Du zahlst einmal.
 • Unbegrenzt im Monat: Schließ das Abo in der App ab. Es verlängert sich jeden Monat, bis du in deinem Microsoft-Konto kündigst.
 
@@ -42,10 +42,10 @@ GUT ZU WISSEN
 - Viele Bilder auf einmal, mit denselben Einstellungen
 - Ein kurzer Rundgang zeigt dir alles im echten Fenster
 - 25 Sprachen, hell und dunkel
-- Kostenlos für 3 Bilder am Tag, so lange du willst
+- Kostenlos für 10 Bilder am Tag, so lange du willst
 
 ## What's new
-Vecto sieht neu aus und ist kostenlos für 3 Bilder am Tag.
+Vecto sieht neu aus und ist kostenlos für 10 Bilder am Tag.
 
 - 25 Sprachen und ein kurzer Rundgang, der dir alles zeigt.
 - Jede Farbe ändern oder entfernen und den Hintergrund mit einem Klick entfernen.

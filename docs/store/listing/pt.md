@@ -1,7 +1,7 @@
 # Português
 
 ## Short description
-Transforme uma imagem em um desenho que fica nítido em qualquer tamanho. Solte um logo, um ícone ou uma digitalização e receba um SVG com formas de verdade que você pode mudar. Grátis para 3 imagens por dia. Sua imagem nunca é enviada a um servidor.
+Transforme uma imagem em um desenho que fica nítido em qualquer tamanho. Solte um logo, um ícone ou uma digitalização e receba um SVG com formas de verdade que você pode mudar. Grátis para 10 imagens por dia. Sua imagem nunca é enviada a um servidor.
 
 ## Description
 O Vecto transforma uma imagem em um desenho que fica nítido em qualquer tamanho. Você solta um logo, um ícone ou uma digitalização e recebe um arquivo SVG com formas de verdade que pode mudar. Seu PC faz todo o trabalho. Sua imagem nunca é enviada a um servidor.
@@ -23,7 +23,7 @@ O QUE FICA BOM
 Logos, ícones, adesivos, imagens planas, pixel art e desenhos a traço. Use a maior versão que tiver. Fotos ficam como um pôster, e textos muito pequenos podem perder a forma.
 
 PREÇO
-• Grátis: 3 imagens diferentes por dia para salvar ou copiar, com todos os recursos. Escolha a avaliação gratuita nesta página. Ela não expira.
+• Grátis: 10 imagens diferentes por dia para salvar ou copiar, com todos os recursos. Escolha a avaliação gratuita nesta página. Ela não expira.
 • Sem limite para sempre: compre o Vecto nesta página. Você paga uma vez.
 • Sem limite por mês: assine dentro do app. Renova todo mês até você cancelar na sua conta Microsoft.
 
@@ -42,10 +42,10 @@ BOM SABER
 - Muitas imagens de uma vez, com os mesmos ajustes
 - Um guia curto mostra tudo na janela real
 - 25 idiomas, claro e escuro
-- Grátis para 3 imagens por dia, por quanto tempo quiser
+- Grátis para 10 imagens por dia, por quanto tempo quiser
 
 ## What's new
-O Vecto está de cara nova e é grátis para 3 imagens por dia.
+O Vecto está de cara nova e é grátis para 10 imagens por dia.
 
 - 25 idiomas e um guia curto que mostra tudo.
 - Mude ou remova qualquer cor, e remova o fundo com um clique.

@@ -1,7 +1,7 @@
 # Čeština
 
 ## Short description
-Udělejte z obrázku kresbu, která zůstane ostrá v každé velikosti. Přetáhněte logo, ikonu nebo sken a získejte SVG se skutečnými tvary, které můžete měnit. Zdarma pro 3 obrázky denně. Váš obrázek se nikdy nenahrává na server.
+Udělejte z obrázku kresbu, která zůstane ostrá v každé velikosti. Přetáhněte logo, ikonu nebo sken a získejte SVG se skutečnými tvary, které můžete měnit. Zdarma pro 10 obrázků denně. Váš obrázek se nikdy nenahrává na server.
 
 ## Description
 Vecto udělá z obrázku kresbu, která zůstane ostrá v každé velikosti. Přetáhnete logo, ikonu nebo sken a dostanete soubor SVG se skutečnými tvary, které můžete měnit. Všechnu práci udělá váš počítač. Váš obrázek se nikdy nenahrává na server.
@@ -23,7 +23,7 @@ CO VYCHÁZÍ DOBŘE
 Loga, ikony, samolepky, ploché obrázky, pixel art a čárové kresby. Vezměte největší verzi, kterou máte. Fotky vypadají jako plakát a velmi malý text může ztratit tvar.
 
 CENA
-• Zdarma: 3 různé obrázky denně k uložení nebo kopírování, se všemi funkcemi. Zvolte na této stránce bezplatnou zkušební verzi. Nikdy nevyprší.
+• Zdarma: 10 různých obrázků denně k uložení nebo kopírování, se všemi funkcemi. Zvolte na této stránce bezplatnou zkušební verzi. Nikdy nevyprší.
 • Bez omezení napořád: kupte Vecto na této stránce. Zaplatíte jednou.
 • Bez omezení po měsících: předplaťte si ho v aplikaci. Obnovuje se každý měsíc, dokud ho nezrušíte ve svém účtu Microsoft.
 
@@ -42,10 +42,10 @@ DOBRÉ VĚDĚT
 - Mnoho obrázků najednou, se stejným nastavením
 - Krátký průvodce vám vše ukáže ve skutečném okně
 - 25 jazyků, světlý i tmavý vzhled
-- Zdarma pro 3 obrázky denně, jak dlouho chcete
+- Zdarma pro 10 obrázků denně, jak dlouho chcete
 
 ## What's new
-Vecto má nový vzhled a je zdarma pro 3 obrázky denně.
+Vecto má nový vzhled a je zdarma pro 10 obrázků denně.
 
 - 25 jazyků a krátký průvodce, který vám vše ukáže.
 - Změňte nebo odstraňte kteroukoli barvu a jedním kliknutím odstraňte pozadí.

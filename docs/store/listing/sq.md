@@ -1,7 +1,7 @@
 # Shqip
 
 ## Short description
-Ktheje një figurë në vizatim që mbetet i qartë në çdo madhësi. Lësho një logo, ikonë a skanim dhe merr një SVG me forma të vërteta që mund t'i ndryshosh. Falas për 3 figura në ditë. Figura jote nuk ngarkohet kurrë në një server.
+Ktheje një figurë në vizatim që mbetet i qartë në çdo madhësi. Lësho një logo, ikonë a skanim dhe merr një SVG me forma të vërteta që mund t'i ndryshosh. Falas për 10 figura në ditë. Figura jote nuk ngarkohet kurrë në një server.
 
 ## Description
 Vecto e kthen një figurë në vizatim që mbetet i qartë në çdo madhësi. Lëshon një logo, ikonë a skanim dhe merr një skedar SVG me forma të vërteta që mund t'i ndryshosh. Gjithë punën e bën kompjuteri yt. Figura jote nuk ngarkohet kurrë në një server.
@@ -23,7 +23,7 @@ Lësho një figurë në dritare, ngjite, ose tërhiqe drejt nga shfletuesi. Tër
 Logo, ikona, ngjitëse, figura të sheshta, pixel art dhe vizatime me vija. Merr versionin më të madh që ke. Fotot dalin si poster, dhe teksti shumë i vogël mund të humbë formën.
 
 ÇMIMI
-• Falas: 3 figura të ndryshme në ditë për t'i ruajtur ose kopjuar, me të gjitha funksionet. Zgjidh provën falas në këtë faqe. Ajo nuk skadon.
+• Falas: 10 figura të ndryshme në ditë për t'i ruajtur ose kopjuar, me të gjitha funksionet. Zgjidh provën falas në këtë faqe. Ajo nuk skadon.
 • Pa kufi përgjithmonë: bli Vecto në këtë faqe. Paguan një herë.
 • Pa kufi me muaj: abonohu brenda aplikacionit. Rinovohet çdo muaj derisa ta anulosh në llogarinë tënde të Microsoft.
 
@@ -42,10 +42,10 @@ MIRË TA DISH
 - Shumë figura njëherësh, me të njëjtat cilësime
 - Një udhëzues i shkurtër të tregon gjithçka në dritaren e vërtetë
 - 25 gjuhë, e çelët dhe e errët
-- Falas për 3 figura në ditë, sa kohë të duash
+- Falas për 10 figura në ditë, sa kohë të duash
 
 ## What's new
-Vecto ka pamje të re dhe është falas për 3 figura në ditë.
+Vecto ka pamje të re dhe është falas për 10 figura në ditë.
 
 - 25 gjuhë dhe një udhëzues i shkurtër që të tregon gjithçka.
 - Ndrysho ose hiq çdo ngjyrë, dhe hiq sfondin me një klikim.

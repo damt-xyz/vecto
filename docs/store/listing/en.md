@@ -1,7 +1,7 @@
 # English
 
 ## Short description
-Turn a picture into a drawing that stays sharp at any size. Drop in a logo, an icon or a scan, and get an SVG with real shapes that you can change. Free for 3 pictures a day. Your picture is never uploaded to a server.
+Turn a picture into a drawing that stays sharp at any size. Drop in a logo, an icon or a scan, and get an SVG with real shapes that you can change. Free for 10 pictures a day. Your picture is never uploaded to a server.
 
 ## Description
 Vecto turns a picture into a drawing that stays sharp at any size. You drop in a logo, an icon or a scan, and get an SVG file with real shapes that you can change. Your PC does all the work. Your picture is never uploaded to a server.
@@ -23,7 +23,7 @@ WHAT COMES OUT WELL
 Logos, icons, stickers, flat pictures, pixel art and line drawings. Take the largest version you have. Photos come out like a poster, and very small text can lose its shape.
 
 PRICE
-• Free: 3 different pictures a day to save or copy, with every feature. Choose the free trial on this page. It does not run out.
+• Free: 10 different pictures a day to save or copy, with every feature. Choose the free trial on this page. It does not run out.
 • Unlimited for life: buy Vecto on this page. You pay once.
 • Unlimited by the month: subscribe inside the app. It renews every month until you cancel in your Microsoft account.
 
@@ -42,10 +42,10 @@ GOOD TO KNOW
 - Many pictures at once, with the same settings
 - A short tour shows you everything in the real window
 - 25 languages, light and dark
-- Free for 3 pictures a day, for as long as you like
+- Free for 10 pictures a day, for as long as you like
 
 ## What's new
-Vecto has a new look, and it is free for 3 pictures a day.
+Vecto has a new look, and it is free for 10 pictures a day.
 
 - 25 languages, and a short tour that shows you everything.
 - Change or remove any color, and remove the background with one click.

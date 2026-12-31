@@ -1,7 +1,7 @@
 # Türkçe
 
 ## Short description
-Bir resmi her boyutta net kalan bir çizime dönüştür. Bir logo, simge veya tarama bırak ve değiştirebileceğin gerçek şekillerden oluşan bir SVG al. Günde 3 resim ücretsiz. Resmin hiçbir zaman bir sunucuya yüklenmez.
+Bir resmi her boyutta net kalan bir çizime dönüştür. Bir logo, simge veya tarama bırak ve değiştirebileceğin gerçek şekillerden oluşan bir SVG al. Günde 10 resim ücretsiz. Resmin hiçbir zaman bir sunucuya yüklenmez.
 
 ## Description
 Vecto bir resmi her boyutta net kalan bir çizime dönüştürür. Bir logo, simge veya tarama bırakırsın ve değiştirebileceğin gerçek şekillerden oluşan bir SVG dosyası alırsın. Bütün işi bilgisayarın yapar. Resmin hiçbir zaman bir sunucuya yüklenmez.
@@ -23,7 +23,7 @@ NELER İYİ ÇIKAR
 Logolar, simgeler, çıkartmalar, düz resimler, piksel sanatı ve çizgi çizimleri. Elindeki en büyük sürümü kullan. Fotoğraflar poster gibi çıkar, çok küçük yazılar biçimini kaybedebilir.
 
 FİYAT
-• Ücretsiz: tüm özelliklerle, kaydetmek veya kopyalamak için günde 3 farklı resim. Bu sayfada ücretsiz denemeyi seç. Süresi dolmaz.
+• Ücretsiz: tüm özelliklerle, kaydetmek veya kopyalamak için günde 10 farklı resim. Bu sayfada ücretsiz denemeyi seç. Süresi dolmaz.
 • Ömür boyu sınırsız: Vecto'yu bu sayfadan satın al. Bir kez ödersin.
 • Aylık sınırsız: uygulamanın içinden abone ol. Microsoft hesabından iptal edene kadar her ay yenilenir.
 
@@ -42,10 +42,10 @@ BİLMEKTE FAYDA VAR
 - Aynı ayarlarla aynı anda birçok resim
 - Kısa bir tur sana her şeyi gerçek pencerede gösterir
 - 25 dil, açık ve koyu görünüm
-- Günde 3 resim ücretsiz, istediğin sürece
+- Günde 10 resim ücretsiz, istediğin sürece
 
 ## What's new
-Vecto yeni bir görünüme kavuştu ve günde 3 resim için ücretsiz.
+Vecto yeni bir görünüme kavuştu ve günde 10 resim için ücretsiz.
 
 - 25 dil ve sana her şeyi gösteren kısa bir tur.
 - Herhangi bir rengi değiştir veya kaldır, arka planı tek tıkla kaldır.

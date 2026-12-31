@@ -302,11 +302,11 @@ Small leftover patches went to the neighbour with the longest shared border. A n
 a blue shape could turn blue, and edges became ragged. The border length is now weighted by how alike the colours are.
 Not in textured pictures: there neighbouring shades are alike by nature, and specks would grow into webs.
 
-## Three free pictures a day, unlimited by the month or for life (owner decision, 2026-12-29; three again since 2026-12-30)
+## Ten free pictures a day, unlimited by the month or for life (owner decision, 2026-12-30)
 
 Replaces the 15-day trial, whose enforcement needed a trusted clock and a protected start date. A daily number needs neither.
 
-- **Prices** (owner, 2026-12-30): $3.99 a month, $29.99 for life. For a few hours that day the limit was ten.
+- **Prices** (owner, 2026-12-30): $3.99 a month, $29.99 for life. The first plan had three free pictures a day.
 - **What is limited:** different pictures exported or copied per day, not traces. People have to see that a picture comes
   out well before they pay, and trying settings must not cost anything. A picture is recognised by its pixels.
 - **Lifetime is the app's own price, the free version is its trial without an end.** The other way, a free app with two

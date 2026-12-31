@@ -81,6 +81,9 @@ public class TextsTests
         Assert.Equal(8, pictures.Length);
         Assert.All(pictures, p => Assert.Equal(2, p.Split(" | ").Length));
         Assert.DoesNotContain("github", page, StringComparison.OrdinalIgnoreCase);
+        // what is free is said four times, and it is the number in the app
+        var free = Regex.Match(File.ReadAllText(Path.Combine(App, "DailyLimit.cs")), @"const int Free = (\d+);").Groups[1].Value;
+        Assert.Equal(4, Regex.Count(page.Split("## Pictures")[0], $@"(?<![\d.,]){free}(?![\d.,])"));
     }
 
     [Fact]
