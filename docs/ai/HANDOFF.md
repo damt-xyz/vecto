@@ -36,6 +36,8 @@ input.
 
 - **25 languages** (maintainer, 2026-12-30: "top 15 + Balkan + Czech and Slovak"): wave 1 of the roadmap and Arabic. Bosnian Windows
   gets Croatian, traditional Chinese gets English. Texts are written by AI and not yet read by native speakers.
+- **The Store page** is built like Eqho's (maintainer, 2026-12-30): texts and pictures in 25 languages, `docs/store/LISTING.md`. To be
+  imported with `docs/store/fill.py`; not tried with the real Partner Center.
 - **The tour runs in the real window** (maintainer, 2026-12-30: "interactive, not a static click through"). See DECISIONS.
 
 ## Next (maintainer, 2026-12-29)

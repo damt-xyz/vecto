@@ -13,3 +13,7 @@ site/node_modules/
 site/.astro/
 site/dist/
 site/src/env.d.ts
+
+# parts of the Store pictures, made by docs/store/pictures/prepare.py
+docs/store/pictures/work/
+__pycache__/
