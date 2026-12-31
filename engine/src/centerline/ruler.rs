@@ -26,6 +26,8 @@ const RIDGE_MIN: f64 = 0.045;
 const FREE_LENGTH: f64 = 20.0;
 /// Shorter ones count when both ends touch accepted ones; below this they never do.
 const TIED_LENGTH: f64 = 3.0;
+/// In a row of short ones that are tied only to one another (widths).
+const CHAIN_LENGTH: f64 = 5.0;
 /// Farthest a ridge point may lie from the line it belongs to (px), as a multiple of the scale.
 const STRAY: f64 = 0.8;
 /// Paper (px) a line may skip: ink that did not take, not the gap of a dashed line.
@@ -1142,6 +1144,7 @@ fn settle(mut found: Vec<Found>) -> Vec<Found> {
             break;
         }
     }
+    chained(&mut found, &places, &mut known);
     // the first ones could not know yet what else there is to end on
     let all: Vec<usize> = (0..found.len()).filter(|&i| known[i]).collect();
     tie(&mut found, &places, all.into_iter(), &known);
@@ -1149,6 +1152,48 @@ fn settle(mut found: Vec<Found>) -> Vec<Found> {
     found.retain(|_| *keep.next().unwrap());
     even_widths(&mut found);
     found
+}
+
+/// Short lines that only end on one another, like the three sides of a chimney on a roof: each of them waits for the
+/// next one to be certain. Together they are, when every end lies on another of them or on a certain stroke, and the
+/// row starts from a certain one. A letter has loose ends, or stands alone.
+fn chained(found: &mut [Found], places: &Places, known: &mut [bool]) {
+    let mut open: Vec<usize> = (0..found.len())
+        .filter(|&i| !known[i] && matches!(found[i].shape, Shape::Line { .. }) && found[i].shape.length() >= CHAIN_LENGTH * math::max(found[i].width, 1.0))
+        .collect();
+    let mut hope = known.to_vec();
+    open.iter().for_each(|&i| hope[i] = true);
+    // without one that has a loose end, its neighbours may have one, too
+    let tried = loop {
+        let mut trial = found.to_vec();
+        open.iter().for_each(|&i| trial[i].tied = [false; 2]);
+        tie(&mut trial, places, open.iter().copied(), &hope);
+        let before = open.len();
+        open.retain(|&i| {
+            hope[i] = trial[i].tied == [true; 2];
+            hope[i]
+        });
+        if open.len() == before {
+            break trial;
+        }
+    };
+    let touches = |i: usize, j: usize| {
+        (0..2).any(|k| {
+            let (s, off) = tried[j].shape.locate(tried[i].shape.end(k));
+            let reach = tried[i].width + tried[j].width;
+            off.abs() <= reach / 2.0 && s >= -reach && s <= tried[j].shape.length() + reach
+        })
+    };
+    loop {
+        let next: Vec<usize> = open.iter().copied().filter(|&i| !known[i] && (0..2).any(|k| places.near(tried[i].shape.end(k)).into_iter().any(|j| j != i && known[j] && (touches(i, j) || touches(j, i))))).collect();
+        if next.is_empty() {
+            return;
+        }
+        for i in next {
+            found[i] = tried[i].clone();
+            known[i] = true;
+        }
+    }
 }
 
 /// Is there an accepted line of the same direction and width beside it, as in a hatched area?

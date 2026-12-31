@@ -381,3 +381,20 @@ fn letters_are_no_lines() {
     assert!(measured(&img).is_empty(), "{:#?}", measured(&img));
 }
 
+
+/// Each side of a chimney is too short to be certain alone, and ends on another one that waits, too.
+#[test]
+fn short_lines_that_only_end_on_one_another_are_lines() {
+    let roof = (v2(20.0, 80.0), v2(300.0, 260.0));
+    let on_roof = |x: f64| v2(x, 80.0 + (x - 20.0) * 180.0 / 280.0);
+    let chimney = [(on_roof(120.0), v2(120.0, 60.0)), (v2(120.0, 60.0), v2(180.0, 60.0)), (v2(180.0, 60.0), on_roof(180.0))];
+    // the same corner standing free: its ends lie on nothing
+    let loose = [(v2(60.0, 200.0), v2(60.0, 250.0)), (v2(60.0, 250.0), v2(110.0, 250.0))];
+    let img = drawing(320, 280, 20.0, |p| line(p, roof.0, roof.1, 7.0) || chimney.iter().chain(&loose).any(|&(a, b)| line(p, a, b, 7.0)));
+    let found = measured(&img);
+    between(&found, roof.0, roof.1, 1.0);
+    for (a, b) in chimney {
+        between(&found, a, b, 1.0);
+    }
+    assert_eq!(found.len(), 1 + chimney.len(), "{found:#?}");
+}

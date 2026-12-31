@@ -11,6 +11,8 @@
   window, and in each you try the thing yourself: choose a picture, compare, look at the outlines, choose the kind,
   change a color, remove the background, set a size, export. Afterwards all settings are as they were. Behind the question
   mark you find it again, also with your own picture.
+- **Short lines in drawings are straight.** In "Line drawing", a chimney on a roof or a notch in a part came out in crooked pieces,
+  because each side was too short to be certain alone. Now sides that hold on to each other and to a longer line count together.
 - **EPS export,** for print shops, cutters and older drawing programs, with colors, fades and real sizes. On the command line:
   `-o logo.eps`.
 - **WebP and TIFF pictures.** The app opens them like PNG and JPG, also on a Windows that cannot show WebP itself.
