@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Vecto.Core;
+using static Vecto.App.Words;
 
 namespace Vecto.App;
 
@@ -29,7 +30,6 @@ public sealed class MainViewModel : INotifyPropertyChanged
     CancellationTokenSource? _cts;
     readonly DispatcherTimer _debounce;
     string? _sourcePath;
-    string? _name;
 
     public MainViewModel()
     {
@@ -61,10 +61,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public event Action<string>? Said;
     public void Say(string text) => Said?.Invoke(text);
 
+    /// <summary>The steps of the engine, and what they are called for people.</summary>
     static readonly Dictionary<string, string> Stages = new()
     {
-        ["palette"] = "Finding the colors", ["segmentation"] = "Finding the shapes", ["centerline"] = "Finding the lines",
-        ["boundaries"] = "Drawing the outlines", ["curves"] = "Smoothing the curves", ["emit"] = "Finishing",
+        ["palette"] = "work.palette", ["segmentation"] = "work.shapes", ["centerline"] = "work.lines",
+        ["boundaries"] = "work.outlines", ["curves"] = "work.curves", ["emit"] = "work.finish",
     };
 
     string? _work;
@@ -269,7 +270,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
         else if (text.Trim() == "") _length = null;
         else return;
         Finish(typed: height ? nameof(HeightText) : nameof(WidthText));
+        SizeTyped?.Invoke();
     }
+
+    public event Action? SizeTyped;
 
     /// <summary>Typing is over: both boxes show what will be used.</summary>
     public void TidySize() => Finish();
@@ -318,12 +322,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         if (_result?.Document is not { } doc) return;
         HasBackground = Recolor.Background(doc) != null;
-        static string Count(int n, string one, string many) => $"{n:N0} {(n == 1 ? one : many)}";
         // the paper of a line drawing is all one background, also between closed lines
         bool lines = doc.Strokes.Count > 0;
         int inside = lines ? 0 : Recolor.Enclosed(doc);
         OffersInside = NoBackground && inside > 0;
-        InsideText = $"Also inside the drawing ({Count(inside, "area", "areas")})";
+        InsideText = T("ground.inside", inside.ToString("N0"));
         if (NoBackground) doc = Recolor.WithoutBackground(doc, InsideToo || lines);
         doc = Recolor.Apply(doc, _trying == null ? _changes : _changes.Append(_trying));
         _document = doc;
@@ -336,9 +339,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
             Average = p.Color,
             Color = p.Gradient == null ? p.Color : null,
             Brush = VectorRendering.ToSwatchBrush(p),
-            Tooltip = p.Gradient is { } g ? $"Gradient {Hex(g.Stops[0].Color)} → {Hex(g.Stops[^1].Color)}" : Hex(p.Color),
+            Tooltip = p.Gradient is { } g ? T("colors.fade", Hex(g.Stops[0].Color), Hex(g.Stops[^1].Color)) : Hex(p.Color),
         }).ToList();
-        Facts = $"{Count(doc.Regions.Count + doc.Strokes.Count, "shape", "shapes")}, {Count(doc.Regions.Sum(r => r.Loops.Sum(l => l.Count)), "point", "points")}, {_result.Diagnostics.TotalMs / 1000.0:0.0} s";
+        Facts = string.Join(" · ", Count("facts.shapes", doc.Regions.Count + doc.Strokes.Count), Count("facts.points", doc.Regions.Sum(r => r.Loops.Sum(l => l.Count))),
+            T("facts.seconds", (_result.Diagnostics.TotalMs / 1000.0).ToString("0.0")));
         foreach (var name in new[] { nameof(HasResult), nameof(CanUndo), nameof(HasBackground), nameof(OffersInside), nameof(InsideText), nameof(HasEmptyEdge) }) Raise(name);
     }
 
@@ -370,8 +374,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public bool HasMany => _files.Count > 0;
     public int Place => _sourcePath == null ? -1 : _files.ToList().FindIndex(f => f.Equals(_sourcePath, StringComparison.OrdinalIgnoreCase));
-    public string PlaceText => $"{Place + 1:N0} of {_files.Count:N0}";
-    public string ExportAllText => $"Export all {_files.Count:N0}";
+    public string PlaceText => T("view.place", (Place + 1).ToString("N0"), _files.Count.ToString("N0"));
+    public string ExportAllText => T("export.all", _files.Count.ToString("N0"));
 
     void RaisePlace()
     {
@@ -400,7 +404,16 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (Place >= 0) _changesOf[_sourcePath!] = _changes.ToList();
     }
 
-    public string WindowTitle => _name == null ? "Vecto" : $"{_name} — Vecto";
+    public string WindowTitle => SourceBitmap == null ? "Vecto" : $"{(_sourcePath == null ? T("app.pasted") : PictureFiles.NameOf(_sourcePath))} — Vecto";
+
+    /// <summary>Another language: everything that was put into words before is said again.</summary>
+    public void Speak()
+    {
+        Redraw();
+        ShowTip();
+        RaisePlace();
+        Raise(nameof(WindowTitle));
+    }
 
     public void LoadPastedBitmap(BitmapSource bmp) => LoadBitmap(bmp, null);
 
@@ -423,7 +436,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// </summary>
     public async Task LoadPdf(string path)
     {
-        Work = "Opening the PDF";
+        Work = T("work.pdf");
         Done = 0;
         int load = ++_loads;
         try
@@ -461,7 +474,6 @@ public sealed class MainViewModel : INotifyPropertyChanged
         Keep();
         Remember();
         _sourcePath = path;
-        _name = path == null ? "Pasted picture" : PictureFiles.NameOf(path);
         _raster = raster;
         _picture = null;
         _example = false;
@@ -489,9 +501,45 @@ public sealed class MainViewModel : INotifyPropertyChanged
         foreach (var name in new[] { nameof(HasResult), nameof(CanUndo), nameof(HasBackground), nameof(OffersInside), nameof(HasEmptyEdge) }) Raise(name);
         Swatches = new();
         Facts = "";
-        Tip = "";
-        OffersLines = false;
+        _seen = null;
+        ShowTip();
     }
+
+    /// <summary>Back to the start page, as if nothing had been opened.</summary>
+    public void Unload()
+    {
+        _loads++;
+        _cts?.Cancel();
+        _debounce.Stop();
+        Files = [];
+        _raster = null;
+        _sourcePath = _picture = null;
+        _changes.Clear();
+        ClearResult();
+        Work = null;
+        SourceBitmap = null;
+        Raise(nameof(WindowTitle));
+    }
+
+    /// <summary>The colours the user has changed so far, to come back to.</summary>
+    internal IReadOnlyList<ColorChange> Changes
+    {
+        get
+        {
+            Keep();
+            return _changes.ToList();
+        }
+        set
+        {
+            _trying = null;
+            _changes.Clear();
+            _changes.AddRange(value);
+            Redraw();
+        }
+    }
+
+    /// <summary>One of the pictures that come with Vecto is open.</summary>
+    public bool IsExample => _example && _raster != null;
 
     public void Retrace(bool immediate = false)
     {
@@ -517,13 +565,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _cts = cts;
         var raster = _raster;
         var options = BuildOptions();
-        Work = Stages["palette"];
+        Work = T(Stages["palette"]);
         Done = 0;
         var ui = SynchronizationContext.Current;
         void Report(string stage, double done) => ui?.Post(_ =>
         {
             if (cts != _cts || cts.IsCancellationRequested) return;
-            Work = Stages.GetValueOrDefault(stage, Work ?? "");
+            if (Stages.TryGetValue(stage, out var words)) Work = T(words);
             Done = done;
         }, null);
         try
@@ -534,8 +582,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             _result = result;
             Work = null;
             Redraw();
-            OffersLines = hint.Hint == ImageHint.LineDrawing && options.Style != ImageStyle.LineArt;
-            Tip = HintText(hint, result.Diagnostics.GradientCount > 0, options);
+            _seen = (hint, result.Diagnostics.GradientCount > 0, options);
+            ShowTip();
         }
         catch (OperationCanceledException)
         {
@@ -544,21 +592,27 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             if (cts.IsCancellationRequested) return;   // a newer trace owns the status line
             Work = null;
-            Say(ex.Message);
+            Say(T(ex is InsufficientMemoryException or OutOfMemoryException ? "why.memory" : "why.trace"));
         }
     }
 
     static string Hex(Rgba32 c) => $"#{c.R:x2}{c.G:x2}{c.B:x2}";
 
-    static string HintText(ImageHints.Result h, bool hasGradients, TraceOptions o) => h.Hint switch
+    /// <summary>What was noticed about the picture the last time it was traced.</summary>
+    (ImageHints.Result Hint, bool HasGradients, TraceOptions Options)? _seen;
+
+    void ShowTip()
     {
-        ImageHint.LineDrawing when o.Style != ImageStyle.LineArt => "This looks like a line drawing. As one, every line becomes a real line that you can select and measure.",
-        ImageHint.SmallPicture => $"This picture is small ({h.ContentWidth} × {h.ContentHeight}). A bigger version gives a cleaner result.",
-        ImageHint.SmoothGradients when hasGradients => "",
-        ImageHint.SmoothGradients when o.PaletteMode != PaletteMode.Auto => "With a fixed number of colors, smooth fades come out as bands. Automatic turns them into gradients.",
-        ImageHint.SmoothGradients => "The color fades here are too irregular for a gradient and come out as bands of color.",
-        _ => "",
-    };
+        OffersLines = _seen is { Hint.Hint: ImageHint.LineDrawing, Options.Style: not ImageStyle.LineArt };
+        Tip = _seen is not { } s ? "" : s.Hint.Hint switch
+        {
+            ImageHint.LineDrawing when OffersLines => T("hint.lines"),
+            ImageHint.SmallPicture => T("hint.small", s.Hint.ContentWidth, s.Hint.ContentHeight),
+            ImageHint.SmoothGradients when s.HasGradients => "",
+            ImageHint.SmoothGradients => T(s.Options.PaletteMode != PaletteMode.Auto ? "hint.bands" : "hint.fades"),
+            _ => "",
+        };
+    }
 
     /// <summary>What one colour paints.</summary>
     public Drawing? Draw(int only) => _document is { } d ? VectorRendering.ToDrawing(d, only) : null;

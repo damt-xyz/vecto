@@ -34,6 +34,10 @@ input.
   them there only when the Store has changed.
 - Work goes through pull requests into `dev`, merged with a merge commit once CI passes. `main` and releases only on the maintainer's explicit request.
 
+- **25 languages** (maintainer, 2026-12-30: "top 15 + Balkan + Czech and Slovak"): wave 1 of the roadmap and Arabic. Bosnian Windows
+  gets Croatian, traditional Chinese gets English. Texts are written by AI and not yet read by native speakers.
+- **The tour runs in the real window** (maintainer, 2026-12-30: "interactive, not a static click through"). See DECISIONS.
+
 ## Next (maintainer, 2026-12-29)
 
 "Make the app better, add features, make the engine cleaner and faster" (2026-12-30). Real sizes are done (`Sizing.cs`). The web

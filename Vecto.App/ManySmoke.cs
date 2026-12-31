@@ -36,15 +36,15 @@ internal static class ManySmoke
         PumpUntil(() => opening.IsCompleted, "the second page was read");
         WaitForResult(vm);
         Require(Shows(vm, Blue) && !Shows(vm, Red) && vm.PlaceText == "2 of 2", "the second page is shown: " + vm.PlaceText);
-        Require(vm.SuggestedName == "two page 2.svg" && vm.WindowTitle.StartsWith("two.pdf, page 2", StringComparison.Ordinal), "and has a name of its own: " + vm.SuggestedName);
+        Require(vm.SuggestedName == "two-2.svg" && vm.WindowTitle.StartsWith("two.pdf, page 2", StringComparison.Ordinal), "and has a name of its own: " + vm.SuggestedName);
         var panel = new ManyPanel();
         var run = panel.Run(pages, output, "SVG", vm.Recipe(), vm.Closed, null);
         PumpUntil(() => run.IsCompleted, "both pages were exported", () => panel.Heading.Text);
-        Require(File.ReadAllText(Path.Combine(output, "two page 1.svg")).Contains("#c81e1e") && File.Exists(Path.Combine(output, "two page 2.svg")), "one file for each page");
+        Require(File.ReadAllText(Path.Combine(output, "two-1.svg")).Contains("#c81e1e") && File.Exists(Path.Combine(output, "two-2.svg")), "one file for each page");
         Require(PdfImport.DpiFor(595, 842) == 600 && PdfImport.DpiFor(2384, 3370) is > 200 and < 300, "A4 in full, a plan on A0 with fewer dots");
         opening = vm.LoadPdf(pdf + "?3");
         PumpUntil(() => opening.IsCompleted, "a page that is not there was refused");
-        Require(vm.SuggestedName == "two page 2.svg", "and the picture before it stays");
+        Require(vm.SuggestedName == "two-2.svg", "and the picture before it stays");
     }
 
     /// <summary>What other programs get when the drawing is copied or dragged.</summary>
@@ -55,7 +55,7 @@ internal static class ManySmoke
         Require((string)data.GetData(System.Windows.DataFormats.UnicodeText) == svg, "text for drawing programs");
         Require(data.GetData("image/svg+xml") is MemoryStream m && System.Text.Encoding.UTF8.GetString(m.ToArray()) == svg, "a graphic for Office");
         var file = PictureFiles.ForDragging(vm.Finished!, "PDF", vm.SuggestedName, vm.Closed);
-        Require(Path.GetFileName(file) == "two page 2.pdf" && new FileInfo(file).Length > 100, "a file to drag: " + file);
+        Require(Path.GetFileName(file) == "two-2.pdf" && new FileInfo(file).Length > 100, "a file to drag: " + file);
         Directory.Delete(Path.GetDirectoryName(file)!, recursive: true);
     }
 

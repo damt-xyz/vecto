@@ -22,8 +22,9 @@
 - **Zoom** with the mouse wheel, **move** by dragging, **0** or a click on the percentage fits the picture into the window.
   Hold the **space bar** to see the original.
 - **Light or dark:** the half circle at the top right. Until you use it, Vecto follows Windows.
-- **Help** (the question mark, or F1): three short pages on what Vecto does. They open by themselves on the very first
-  start.
+- **Language:** the globe at the top right. Vecto speaks 25 languages and starts in the one Windows uses.
+- **Tour** (the question mark, or F1): a walk of about a minute through the window, in which you try everything once. It
+  opens by itself on the very first start. When it is over, all settings are as they were before.
 - **Tips** appear under the colors when something would make this picture come out better, for example a larger version
   of a small picture, or "Line drawing" for a plan.
 

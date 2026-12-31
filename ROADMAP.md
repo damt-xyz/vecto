@@ -30,7 +30,7 @@
    empty edge cut off, PNG of any size (`Vecto.Core/Sizing.cs`).
 
 ## Next version (v0.4.5) — MUST
-- [x] **First-launch onboarding** — done 2026-12-29, unreleased (`WelcomePanel`) (owner requirement 2026-10-15, same for Laydown and Eqho). A short, skippable
+- [x] **First-launch onboarding** — done 2026-12-29; since 2026-12-30 an interactive tour through the real window (`Tour`, `MainWindow.Tour.cs`), unreleased (owner requirement 2026-10-15, same for Laydown and Eqho). A short, skippable
   welcome on the very first start, plain language a first-time user understands:
   1. What Vecto does: picture in, clean SVG out — best for logos, icons and flat illustrations.
   2. How to start: drop, paste (Ctrl+V) or open a picture.
@@ -43,6 +43,8 @@
   window (bring it to the front; pass along a picture it was asked to open) and then exit.
 
 ## v0.4.6 — the app in many languages (owner 2026-10-16)
+**Done 2026-12-30 (unreleased) for the app:** wave 1 and Arabic, 25 languages (`Vecto.App/Texts`, see `docs/development/translations.md`).
+Still open: a check by native speakers, the website.
 - **Interface languages:** move every UI text (window, menus, buttons, tips, onboarding, messages, installer/Store
   strings) into translation files; follow the Windows display language, with a language picker in onboarding and
   settings. Same plan as Eqho and Laydown/Vecto, shared word list where possible.

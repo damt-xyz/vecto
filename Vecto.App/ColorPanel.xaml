@@ -8,16 +8,16 @@
         <StackPanel>
             <Border x:Name="Where" Style="{StaticResource Bar}" Margin="0,0,0,13">
                 <UniformGrid Rows="1">
-                    <RadioButton x:Name="Here" Style="{StaticResource BarPart}" Content="This area" Checked="OnWhere"/>
-                    <RadioButton x:Name="Everywhere" Style="{StaticResource BarPart}" Content="All of this color" Checked="OnWhere"/>
+                    <RadioButton x:Name="Here" Style="{StaticResource BarPart}" Content="{DynamicResource T.color.here}" Checked="OnWhere"/>
+                    <RadioButton x:Name="Everywhere" Style="{StaticResource BarPart}" Content="{DynamicResource T.color.all}" Checked="OnWhere"/>
                 </UniformGrid>
             </Border>
 
-            <TextBlock Text="Make it one of these" Style="{StaticResource Heading}"/>
+            <TextBlock Text="{DynamicResource T.color.others}" Style="{StaticResource Heading}"/>
             <WrapPanel x:Name="Others" Margin="0,0,-5,9"/>
 
-            <TextBlock Text="Or any color" Style="{StaticResource Heading}"/>
-            <Grid x:Name="Square" Height="118" Cursor="Cross" Background="Transparent" MouseLeftButtonDown="OnSquareDown" MouseMove="OnSquareMove" MouseLeftButtonUp="OnUp">
+            <TextBlock Text="{DynamicResource T.color.any}" Style="{StaticResource Heading}"/>
+            <Grid x:Name="Square" FlowDirection="LeftToRight" Height="118" Cursor="Cross" Background="Transparent" MouseLeftButtonDown="OnSquareDown" MouseMove="OnSquareMove" MouseLeftButtonUp="OnUp">
                 <Border CornerRadius="8" x:Name="Tint"/>
                 <Border CornerRadius="8">
                     <Border.Background>
@@ -43,7 +43,7 @@
                     </Ellipse>
                 </Canvas>
             </Grid>
-            <Grid x:Name="Rainbow" Height="14" Margin="0,11,0,13" Cursor="Hand" Background="Transparent" MouseLeftButtonDown="OnRainbowDown" MouseMove="OnRainbowMove" MouseLeftButtonUp="OnUp">
+            <Grid x:Name="Rainbow" FlowDirection="LeftToRight" Height="14" Margin="0,11,0,13" Cursor="Hand" Background="Transparent" MouseLeftButtonDown="OnRainbowDown" MouseMove="OnRainbowMove" MouseLeftButtonUp="OnUp">
                 <Border CornerRadius="7">
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
@@ -66,10 +66,10 @@
                 </Canvas>
             </Grid>
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Remove" Click="OnRemove" Height="32" Margin="8,0,0,0" ToolTip="Leaves it empty (transparent)"/>
-                <Button DockPanel.Dock="Right" Content="Copy" Click="OnCopy" Height="32" Margin="8,0,0,0" ToolTip="Copies the color's number"/>
+                <Button DockPanel.Dock="Right" Content="{DynamicResource T.color.remove}" Click="OnRemove" Height="32" Margin="8,0,0,0" ToolTip="{DynamicResource T.color.remove.tip}"/>
+                <Button DockPanel.Dock="Right" Content="{DynamicResource T.export.copy}" Click="OnCopy" Height="32" Margin="8,0,0,0" ToolTip="{DynamicResource T.color.copy.tip}"/>
                 <TextBox x:Name="Number" Height="32" HorizontalContentAlignment="Left" Padding="6,0" TextChanged="OnNumber" MaxLength="7"
-                         AutomationProperties.Name="Color as a number"/>
+                         AutomationProperties.Name="{DynamicResource T.color.number}"/>
             </DockPanel>
         </StackPanel>
     </Border>

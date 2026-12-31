@@ -12,7 +12,7 @@ public partial class App : Application
         {
             var log = Path.Combine(Path.GetTempPath(), "vecto-crash.log");
             File.AppendAllText(log, $"{DateTime.Now:O}\n{ex.Exception}\n\n");
-            MessageBox.Show(ex.Exception.Message, "Vecto — unexpected error", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(Words.T("app.error") + "\n\n" + ex.Exception.Message, "Vecto", MessageBoxButton.OK, MessageBoxImage.Error);
             ex.Handled = true;
         };
         if (e.Args.Contains("--smoke"))
@@ -49,6 +49,15 @@ public partial class App : Application
     {
         try
         {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;   // the self-test opens and closes windows
+            Words.Use("en");
+            // some languages alone: for looking at them, or for several self-tests side by side
+            if (Environment.GetEnvironmentVariable("VECTO_LANGUAGES") is { Length: > 0 } some)
+            {
+                WordsSmoke.Run(some.Split(','));
+                Shutdown(0);
+                return;
+            }
             var img = new RasterImage(96, 96);
             for (int y = 0; y < 96; y++)
             {
@@ -68,7 +77,7 @@ public partial class App : Application
             RenderingSmoke.Run();
             ExportSmoke.Run();
             OneWindowSmoke.Run();
-            WelcomePanel.Smoke();
+            WordsSmoke.Run();
             PictureView.Smoke();
             LimitSmoke.Run();
             ColorPanel.Smoke();

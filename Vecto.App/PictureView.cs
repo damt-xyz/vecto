@@ -1,8 +1,9 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
+using static Vecto.App.Words;
 
 namespace Vecto.App;
 
@@ -27,7 +28,8 @@ public sealed class PictureView : FrameworkElement
     BitmapSource? _source;
     Drawing? _picture;
     ViewMode _mode;
-    double _zoom = 1, _x, _y, _split = 0.5;
+    double _zoom = 1, _x, _y;
+    (Point At, double Zoom)? _look;
     bool _peek, _marking, _fitted = true;
     Point? _pan;
     bool _splitting, _moved;
@@ -55,8 +57,58 @@ public sealed class PictureView : FrameworkElement
     /// <summary>Where the divider is, from 0 (left) to 1.</summary>
     public double Split
     {
-        get => _split;
-        set { _split = Math.Clamp(value, 0, 1); Place(); }
+        get => (double)GetValue(SplitProperty);
+        set
+        {
+            BeginAnimation(SplitProperty, null);
+            SetValue(SplitProperty, value);
+        }
+    }
+
+    public static readonly DependencyProperty SplitProperty = DependencyProperty.Register(nameof(Split), typeof(double), typeof(PictureView),
+        new PropertyMetadata(0.5, (view, _) => ((PictureView)view).Place(), (_, value) => Math.Clamp((double)value, 0, 1)));
+
+    /// <summary>The user has pulled the divider.</summary>
+    public event Action? Pulled;
+    /// <summary>The place of the divider, as when the user pulls it there.</summary>
+    internal void Pull(double to)
+    {
+        Split = to;
+        Pulled?.Invoke();
+    }
+
+    internal bool HasPicture => _picture != null;
+
+    /// <summary>The user has put a hand on it.</summary>
+    public event Action? Touched;
+
+    /// <summary>"Original" and "Drawing" in the corners.</summary>
+    public bool Labels { get; set; } = true;
+
+    /// <summary>The divider moves by itself, to show that it can be moved.</summary>
+    public void Sway(bool forever, bool stop = false)
+    {
+        double at = Split;
+        Split = at;   // ends a movement where it is
+        if (stop || !SystemParameters.ClientAreaAnimation) return;
+        var way = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
+        if (forever) way.RepeatBehavior = RepeatBehavior.Forever;
+        double wide = forever ? 0.27 : 0.08, seconds = forever ? 7 : 1.6;
+        foreach (var (when, where) in new[] { (0.25, 0.5 - wide), (0.75, 0.5 + wide), (1.0, 0.5) })
+            way.KeyFrames.Add(new EasingDoubleKeyFrame(where, TimeSpan.FromSeconds(when * seconds), new SineEase { EasingMode = EasingMode.EaseInOut }));
+        BeginAnimation(SplitProperty, way);
+    }
+
+    /// <summary>Puts a place of the picture into the middle, this large; also when the window gets its size later.</summary>
+    public void LookAt(Point at, double zoom)
+    {
+        _look = (at, zoom);
+        _fitted = false;
+        var pane = Pane;
+        if (pane.Width < 1) return;
+        _zoom = zoom;
+        (_x, _y) = (pane.Width / 2 - at.X * zoom, pane.Height / 2 - at.Y * zoom);
+        Place();
     }
 
     public ViewMode Mode
@@ -85,7 +137,8 @@ public sealed class PictureView : FrameworkElement
             if (source != null) dc.DrawImage(source, new Rect(0, 0, source.PixelWidth, source.PixelHeight));
         SetPicture(null);
         Mark(null);
-        _split = 0.5;
+        _look = null;
+        Split = 0.5;
         Fit();
     }
 
@@ -112,6 +165,7 @@ public sealed class PictureView : FrameworkElement
 
     public void Fit()
     {
+        _look = null;
         _fitted = true;
         if (_source is not { } s || ActualWidth < 1 || ActualHeight < 1) return;
         var pane = Pane;
@@ -132,6 +186,7 @@ public sealed class PictureView : FrameworkElement
         _y = p.Y - (p.Y - _y) * to / _zoom;
         _zoom = to;
         _fitted = false;
+        _look = null;
         Place();
     }
 
@@ -141,7 +196,7 @@ public sealed class PictureView : FrameworkElement
         bool sides = _mode == ViewMode.SideBySide && !Alone;
         _place.Matrix = new Matrix(_zoom, 0, 0, _zoom, _x, _y);
         _placeRight.Matrix = new Matrix(_zoom, 0, 0, _zoom, sides ? _x + pane.Width : _x, _y);
-        double x = Math.Round(_split * ActualWidth), w = Math.Max(0, ActualWidth), h = Math.Max(0, ActualHeight);
+        double x = Math.Round(Split * ActualWidth), w = Math.Max(0, ActualWidth), h = Math.Max(0, ActualHeight);
         bool left = _peek || (!_marking && _mode is not ViewMode.Result) || sides;
         bool right = !_peek;
         Rect all = new(0, 0, w, h);
@@ -177,7 +232,7 @@ public sealed class PictureView : FrameworkElement
         if (sides) front.DrawRectangle(Paint("VBorder"), null, new Rect(pane.Width, 0, 1, pane.Height));
         else if (_mode == ViewMode.Compare && !Alone)
         {
-            double x = Math.Round(_split * ActualWidth), y = Math.Round(ActualHeight / 2);
+            double x = Math.Round(Split * ActualWidth), y = Math.Round(ActualHeight / 2);
             var shade = new SolidColorBrush(Color.FromArgb(70, 0, 0, 0));
             front.DrawRectangle(shade, null, new Rect(x - 2, 0, 4, ActualHeight));
             front.DrawRectangle(Brushes.White, null, new Rect(x - 1, 0, 2, ActualHeight));
@@ -186,19 +241,19 @@ public sealed class PictureView : FrameworkElement
             var pen = new Pen(new SolidColorBrush(Color.FromRgb(0x0F, 0x1F, 0x45)), 1.7) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
             front.DrawGeometry(null, pen, Geometry.Parse(FormattableString.Invariant($"M{x - 4},{y - 4} L{x - 8},{y} L{x - 4},{y + 4} M{x + 4},{y - 4} L{x + 8},{y} L{x + 4},{y + 4}")));
         }
-        if (_marking && !_peek) return;
-        if (_peek || _mode is ViewMode.Compare or ViewMode.SideBySide) Label(front, "Original", 14, false);
-        if (!_peek) Label(front, _mode == ViewMode.Outlines ? "Outlines" : "Vector", ActualWidth - 14, true);
+        if ((_marking && !_peek) || !Labels) return;
+        if (_peek || _mode is ViewMode.Compare or ViewMode.SideBySide) Label(front, T("view.original"), 14, false);
+        if (!_peek) Label(front, T(_mode == ViewMode.Outlines ? "view.outlines" : "view.drawing"), ActualWidth - 14, true);
     }
 
     void Label(DrawingContext dc, string text, double x, bool right)
     {
-        var t = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+        var t = new FormattedText(text, Language.GetSpecificCulture(), Words.Current.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
             new Typeface(new FontFamily("Inter, Segoe UI Variable, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
             12, Brushes.White, VisualTreeHelper.GetDpi(this).PixelsPerDip);
         var box = new Rect(right ? x - t.Width - 22 : x, 14, t.Width + 22, 25);
         dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(0xD0, 0x0F, 0x1F, 0x45)), null, box, 12.5, 12.5);
-        dc.DrawText(t, new Point(box.X + 11, box.Y + (box.Height - t.Height) / 2));
+        dc.DrawText(t, new Point(box.X + 11 + (Words.Current.RightToLeft ? t.Width : 0), box.Y + (box.Height - t.Height) / 2));
     }
 
     protected override int VisualChildrenCount => _children.Count;
@@ -209,10 +264,11 @@ public sealed class PictureView : FrameworkElement
     {
         base.OnRenderSizeChanged(info);
         if (_fitted) Fit();
+        else if (_look is { } look) LookAt(look.At, look.Zoom);
         else Place();
     }
 
-    bool OnDivider(Point p) => _mode == ViewMode.Compare && !Alone && _picture != null && Math.Abs(p.X - _split * ActualWidth) <= Grip;
+    bool OnDivider(Point p) => _mode == ViewMode.Compare && !Alone && _picture != null && Math.Abs(p.X - Split * ActualWidth) <= Grip;
 
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
@@ -222,8 +278,10 @@ public sealed class PictureView : FrameworkElement
         _moved = e.ChangedButton != MouseButton.Left;
         _splitting = e.ChangedButton == MouseButton.Left && OnDivider(e.GetPosition(this));
         _pan = e.GetPosition(this);
+        if (_splitting) Split = Split;   // it may be moving by itself
         CaptureMouse();
         e.Handled = true;
+        Touched?.Invoke();
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -235,6 +293,7 @@ public sealed class PictureView : FrameworkElement
         if (_splitting)
         {
             Split = p.X / Math.Max(1, ActualWidth);
+            Pulled?.Invoke();
             return;
         }
         // a hand is never quite still while it clicks
@@ -243,6 +302,7 @@ public sealed class PictureView : FrameworkElement
         (_x, _y) = (_x + p.X - from.X, _y + p.Y - from.Y);
         _pan = p;
         _fitted = false;
+        _look = null;
         Place();
     }
 

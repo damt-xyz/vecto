@@ -26,14 +26,14 @@ internal static class PictureFiles
     public static string NameOf(string picture)
     {
         var (file, page) = PdfImport.Split(picture);
-        return Path.GetFileName(file) + (file == picture ? "" : $", page {page}");
+        return file == picture ? Path.GetFileName(file) : Words.T("app.page", Path.GetFileName(file), page);
     }
 
     /// <summary>What a drawing of it is called, without an ending.</summary>
     public static string DrawingOf(string picture)
     {
         var (file, page) = PdfImport.Split(picture);
-        return Path.GetFileNameWithoutExtension(file) + (file == picture ? "" : $" page {page}");
+        return Path.GetFileNameWithoutExtension(file) + (file == picture ? "" : $"-{page}");
     }
 
     static IEnumerable<string> In(string folder)
@@ -98,17 +98,16 @@ internal static class PictureFiles
     }
 
     /// <summary>For people: why a file could not be opened. What Windows says about pictures helps nobody.</summary>
-    public static string WhyNot(Exception reason, string? file) => reason switch
+    public static string WhyNot(Exception reason, string? file) => Words.T(reason switch
     {
-        InsufficientMemoryException or OutOfMemoryException or OverflowException or ArgumentOutOfRangeException => "This picture is too large for the memory of this computer.",
-        PDFtoImage.Exceptions.PdfPasswordProtectedException => "This PDF is locked with a password.",
-        FileNotFoundException or DirectoryNotFoundException => "This file is not there any more.",
-        IOException or UnauthorizedAccessException => "This file cannot be opened. Is another program using it?",
-        _ when Path.GetExtension(file) is ".svg" or ".SVG" => "This file is a drawing already. Vecto makes drawings from pictures.",
-        _ when file != null && !Endings.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase) =>
-            "Vecto cannot read this kind of file. It reads PNG, JPG, WebP, BMP, GIF, TIFF and PDF.",
-        _ => "This picture is damaged, or it is of a kind that Vecto cannot read.",
-    };
+        InsufficientMemoryException or OutOfMemoryException or OverflowException or ArgumentOutOfRangeException => "why.memory",
+        PDFtoImage.Exceptions.PdfPasswordProtectedException => "why.password",
+        FileNotFoundException or DirectoryNotFoundException => "why.gone",
+        IOException or UnauthorizedAccessException => "why.inuse",
+        _ when Path.GetExtension(file) is ".svg" or ".SVG" => "why.svg",
+        _ when file != null && !Endings.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase) => "why.kind",
+        _ => "why.damaged",
+    });
 
     /// <summary>The pixels of a picture, or of a page of a PDF.</summary>
     public static RasterImage Read(string picture) => PdfImport.IsPdf(picture) ? PdfImport.Load(picture) : ImageInterop.ToRaster(Bitmap(picture));

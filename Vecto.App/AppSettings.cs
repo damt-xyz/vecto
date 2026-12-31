@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Vecto.Core;
 
 namespace Vecto.App;
@@ -23,6 +24,8 @@ public sealed class AppSettings
     public bool WindowMaximized { get; set; }
     /// <summary>The user's own choice; without one Vecto follows Windows.</summary>
     public bool? Light { get; set; }
+    /// <summary>The user's own choice; without one Vecto speaks the language of Windows.</summary>
+    public string? Language { get; set; }
     /// <summary>Greet at the next start? A settings file from before there was a greeting belongs to someone who
     /// knows Vecto already.</summary>
     public bool? ShowWelcome { get; set; }
@@ -33,6 +36,10 @@ public sealed class AppSettings
         File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.txt"))
             ? AppContext.BaseDirectory
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Vecto");
+
+    /// <summary>For the self-test: nothing of it reaches the user's own settings, or the shop.</summary>
+    [JsonIgnore]
+    public bool Temporary { get; init; }
 
     static string FilePath => Path.Combine(Folder, "settings.json");
 
@@ -71,6 +78,7 @@ public sealed class AppSettings
 
     public void Save()
     {
+        if (Temporary) return;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);

@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <Resource Include="Examples\*.png" />
+    <EmbeddedResource Include="Texts\*.json" LogicalName="Texts.%(Filename).json" />
   </ItemGroup>
 
   <ItemGroup>

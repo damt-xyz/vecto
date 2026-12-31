@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Vecto speaks 25 languages:** English, German, Spanish, French, Italian, Portuguese, Dutch, Polish, Czech, Slovak, Serbian,
+  Croatian, Slovenian, Macedonian, Bulgarian, Albanian, Romanian, Greek, Turkish, Russian, Ukrainian, Arabic, Japanese,
+  Chinese and Korean. It starts in the language of Windows; the globe at the top changes it at once. Arabic runs from right
+  to left.
+- **A tour through the real window** takes the place of the three pages with drawings. The first card shows what Vecto does
+  with Vecto itself: pull the line across a picture that has just been traced. Then eight steps point at the parts of the
+  window, and in each you try the thing yourself: choose a picture, compare, look at the outlines, choose the kind,
+  change a color, remove the background, set a size, export. Afterwards all settings are as they were. Behind the question
+  mark you find it again, also with your own picture.
 - **EPS export,** for print shops, cutters and older drawing programs, with colors, fades and real sizes. On the command line:
   `-o logo.eps`.
 - **WebP and TIFF pictures.** The app opens them like PNG and JPG, also on a Windows that cannot show WebP itself.

@@ -1,0 +1,48 @@
+<UserControl x:Class="Vecto.App.Tour"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- the shade has holes: what the tour talks about can be used while it talks -->
+    <Grid x:Name="Whole">
+        <Path x:Name="Shade" Fill="#99050810" MouseLeftButtonDown="OnShade"/>
+        <Canvas IsHitTestVisible="False">
+            <Border x:Name="Ring" CornerRadius="14" BorderThickness="2.5" BorderBrush="{DynamicResource VAccent}"/>
+        </Canvas>
+        <Canvas>
+            <Border x:Name="Card" Width="344" CornerRadius="14" Padding="20,16,20,16" Background="{DynamicResource VSurface}" BorderBrush="{DynamicResource VBorder}" BorderThickness="1"
+                    KeyboardNavigation.TabNavigation="Continue">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="28" ShadowDepth="6" Direction="270" Opacity="0.35"/>
+                </Border.Effect>
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBlock x:Name="Place" DockPanel.Dock="Right" FontSize="12" Foreground="{DynamicResource VFgFaint}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        <Border Height="4" CornerRadius="2" Background="{DynamicResource VSurfacePress}" VerticalAlignment="Center">
+                            <Border x:Name="Bar" CornerRadius="2" Background="{DynamicResource VAccent}" RenderTransformOrigin="0,0">
+                                <Border.RenderTransform>
+                                    <ScaleTransform x:Name="Progress" ScaleX="0"/>
+                                </Border.RenderTransform>
+                            </Border>
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="Heading" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                    <TextBlock x:Name="Body" FontSize="13.5" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource VFgMuted}" AutomationProperties.LiveSetting="Polite"/>
+                    <Border x:Name="Todo" CornerRadius="10" Background="{DynamicResource VAccentSoft}" Padding="12,10" Margin="0,13,0,0">
+                        <DockPanel>
+                            <Grid Width="20" Height="20" Margin="0,0,10,0" VerticalAlignment="Center">
+                                <Ellipse x:Name="Circle" Stroke="{DynamicResource VAccent}" StrokeThickness="1.8"/>
+                                <Path x:Name="Tick" Data="M5.5,10.5 L8.7,13.7 L14.6,7" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      FlowDirection="LeftToRight" Visibility="Hidden"/>
+                            </Grid>
+                            <TextBlock x:Name="TodoText" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </Border>
+                    <DockPanel LastChildFill="False" Margin="0,16,0,0">
+                        <Button x:Name="End" Content="{DynamicResource T.tour.end}" Click="OnEnd" Style="{StaticResource LinkButton}" FontSize="12.5"/>
+                        <Button x:Name="Next" DockPanel.Dock="Right" Click="OnNext" Height="34" Padding="18,0" FontSize="13"/>
+                        <Button x:Name="Back" DockPanel.Dock="Right" Content="{DynamicResource T.tour.back}" Click="OnBack" Height="34" Padding="13,0" FontSize="13" Margin="0,0,8,0"/>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </Canvas>
+    </Grid>
+</UserControl>

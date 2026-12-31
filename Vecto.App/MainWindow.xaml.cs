@@ -9,6 +9,7 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Vecto.Core;
+using static Vecto.App.Words;
 using Path = System.IO.Path;
 
 namespace Vecto.App;
@@ -23,11 +24,17 @@ public partial class MainWindow : Window
     readonly DispatcherTimer _outlines = new() { Interval = TimeSpan.FromMilliseconds(60) };
     int _swatch;
 
-    public MainWindow()
+    public MainWindow() : this(AppSettings.Load())
     {
-        _settings = AppSettings.Load();
+    }
+
+    internal MainWindow(AppSettings settings)
+    {
+        _settings = settings;
         Look.Use(_settings.Light);
+        Words.Use(_settings.Language);
         InitializeComponent();
+        Words.Dress(this);
         DataContext = ViewModel;
         Width = _settings.WindowWidth;
         Height = _settings.WindowHeight;
@@ -69,9 +76,20 @@ public partial class MainWindow : Window
         Colors.Closed += (_, _) => ViewModel.Keep();
         Colors.CopyWanted += number =>
         {
-            if (Copy(number)) Say(number + " copied");
+            if (Copy(number)) Say(T("color.copied", number));
         };
-        Welcome.Closed += again => _settings.ShowWelcome = again;
+        Welcome.Closed += tour =>
+        {
+            _settings.ShowWelcome = false;
+            if (tour) StartTour();
+        };
+        Welcome.LanguageWanted += Tongues.Open;
+        Welcome.LookWanted += UseLook;
+        Tongues.Chosen += tag => Words.Use(_settings.Language = tag);
+        Words.Changed += Speak;
+        Closed += (_, _) => Words.Changed -= Speak;
+        PrepareTour();
+        Speak();
         Closing += (_, _) =>
         {
             _settings.AutoColors = ViewModel.AutoColors;
@@ -97,7 +115,7 @@ public partial class MainWindow : Window
         base.OnSourceInitialized(e);
         Look.Frame(this);
         // here and not earlier: a shop needs the window its own ones belong to
-        if (Shop.Open(this) is not { } shop) return;
+        if (_settings.Temporary || Shop.Open(this) is not { } shop) return;
         _limit = new DailyLimit(shop, Path.Combine(AppSettings.Folder, "today.json"));
         _limit.Changed += () => Dispatcher.BeginInvoke(ShowLeft);
         Activated += (_, _) => ShowLeft();   // the day may have changed
@@ -115,9 +133,23 @@ public partial class MainWindow : Window
             return;
         }
         Today.Visibility = Visibility.Visible;
-        LeftToday.Text = _limit.Left > 0 ? $"{_limit.Left} of {DailyLimit.Free} pictures left today"
-            : _limit.Allows(ViewModel.Picture) ? "This picture is still free" : "No free pictures left today";
+        LeftToday.Text = _limit.Left > 0 ? T("limit.left", _limit.Left, DailyLimit.Free) : T(_limit.Allows(ViewModel.Picture) ? "limit.still" : "limit.none");
+        LeftToday.ToolTip = T("limit.tip", DailyLimit.Free);
     }
+
+    /// <summary>The texts that are put together here; the others change by themselves with the language.</summary>
+    void Speak()
+    {
+        Export.Content = T("export.do", Format);
+        ViewModel.Speak();
+        ShowLeft();
+        ShowPixels();
+        View.InvalidateVisual();
+        Welcome.Speak();
+        Guide.Speak();
+    }
+
+    void OnLanguage(object sender, RoutedEventArgs e) => Tongues.Open(Tongue, System.Windows.Controls.Primitives.PlacementMode.Bottom);
 
     /// <summary>May this picture leave Vecto? If not, says what would help.</summary>
     bool MayExport(string? picture)
@@ -159,11 +191,14 @@ public partial class MainWindow : Window
         Toast.BeginAnimation(OpacityProperty, show);
     }
 
-    void OnTheme(object sender, RoutedEventArgs e)
+    void OnTheme(object sender, RoutedEventArgs e) => UseLook(!Look.IsLight);
+
+    void UseLook(bool light)
     {
-        _settings.Light = !Look.IsLight;
-        Look.Use(_settings.Light);
+        _settings.Light = light;
+        Look.Use(light);
         View.InvalidateVisual();
+        Welcome.Speak();
     }
 
     void OnMode(object sender, RoutedEventArgs e)
@@ -180,7 +215,7 @@ public partial class MainWindow : Window
     void OnFormat(object sender, RoutedEventArgs e)
     {
         if (Export == null) return;
-        Export.Content = "Export " + Format;
+        Export.Content = T("export.do", Format);
         NoLines.Visibility = Format is "SVG" or "PDF" or "EPS" ? Visibility.Visible : Visibility.Collapsed;
         ShowPixels();
     }
@@ -192,7 +227,7 @@ public partial class MainWindow : Window
         Pixels.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
         if (!shown) return;
         var (width, height, dpi) = Sizing.Picture(ViewModel.Finished!);
-        Pixels.Text = $"{width:N0} × {height:N0} pixels, {dpi:0} per inch";
+        Pixels.Text = T("size.dots", width.ToString("N0"), height.ToString("N0"), dpi.ToString("0"));
     }
 
     void OnSizeFocus(object sender, KeyboardFocusChangedEventArgs e) => ((TextBox)sender).SelectAll();
@@ -265,16 +300,16 @@ public partial class MainWindow : Window
     /// <summary>On the very first start; not over a picture the user has just opened.</summary>
     public void GreetIfNew()
     {
-        if (_settings.ShowWelcome == true) Welcome.Open(again: false);
+        if (_settings.ShowWelcome == true) Welcome.Open();
     }
 
-    void OnHelp(object sender, RoutedEventArgs e) => Welcome.Open(again: true);
+    void OnHelp(object sender, RoutedEventArgs e) => Welcome.Open();
 
     /// <summary>What was dropped or chosen together: one picture, or several to go through.</summary>
     void Open(string[] paths)
     {
         var files = PictureFiles.Among(paths);
-        if (files.Count == 0 && paths.Length > 0 && Directory.Exists(paths[0])) Say("There are no pictures in this folder.");
+        if (files.Count == 0 && paths.Length > 0 && Directory.Exists(paths[0])) Say(T("why.empty"));
         else if (paths.Length > 0)
         {
             ViewModel.Files = files;   // one alone is not kept there
@@ -310,7 +345,7 @@ public partial class MainWindow : Window
             return;
         }
         ViewModel.TidySize();
-        var dlg = new OpenFolderDialog { Title = $"Where should the {ViewModel.Files.Count:N0} drawings go?" };
+        var dlg = new OpenFolderDialog { Title = T("many.where") };
         if (dlg.ShowDialog(this) == true) await Many.Run(ViewModel.Files, dlg.FolderName, Format, ViewModel.Recipe(), ViewModel.Closed, _limit);
     }
 
@@ -344,7 +379,7 @@ public partial class MainWindow : Window
 
     void OnOpen(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFileDialog { Filter = $"Pictures and PDFs|{PictureFiles.Pattern}|All files|*.*", Multiselect = true };
+        var dlg = new OpenFileDialog { Filter = $"{T("app.pictures")}|{PictureFiles.Pattern}|{T("app.files")}|*.*", Multiselect = true };
         if (dlg.ShowDialog(this) == true) Open(dlg.FileNames);
     }
 
@@ -364,19 +399,19 @@ public partial class MainWindow : Window
             bmp = data == null ? null : PictureFiles.Copied(data);
             if (bmp == null && !Clipboard.ContainsImage())
             {
-                Say("There is no picture on the clipboard.");
+                Say(T("why.nopicture"));
                 return;
             }
             if (bmp == null && Clipboard.GetImage() is { } img) bmp = BitmapFrame.Create(img);
         }
         catch (Exception ex) when (ex is COMException or ExternalException)
         {
-            Say("The clipboard is busy. Try again in a moment.");
+            Say(T("why.busy"));
             return;
         }
         if (bmp == null)
         {
-            Say("The picture on the clipboard cannot be read.");
+            Say(T("why.clipboard"));
             return;
         }
         ViewModel.Files = [];
@@ -397,24 +432,25 @@ public partial class MainWindow : Window
         var dlg = new SaveFileDialog { Filter = $"{format}|*{extension}", FileName = Path.ChangeExtension(ViewModel.SuggestedName, extension) };
         if (dlg.ShowDialog(this) != true) return;
         _saving = true;
-        Export.Content = "Saving …";   // a large PNG takes a moment
+        Export.Content = T("export.saving");   // a large PNG takes a moment
         try
         {
             await Task.Run(() => PictureFiles.Save(doc, format, dlg.FileName, closed));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Say("Could not export: " + ex.Message);
+            Say(T("export.failed"));
             return;
         }
         finally
         {
             _saving = false;
-            Export.Content = "Export " + Format;
+            Export.Content = T("export.do", Format);
         }
         _limit?.Count(picture);
         var (width, height, _) = Sizing.Picture(doc);
-        Say(Path.GetFileName(dlg.FileName) + (format == "PNG" ? $" saved, {width:N0} × {height:N0} pixels" : " saved"));
+        var name = Path.GetFileName(dlg.FileName);
+        Say(format == "PNG" ? T("export.saved.png", name, width.ToString("N0"), height.ToString("N0")) : T("export.saved", name));
     }
 
     bool Copy(string text) => Copy(new DataObject(DataFormats.UnicodeText, text));
@@ -428,7 +464,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is COMException or ExternalException)
         {
-            Say("The clipboard is busy. Try again in a moment.");
+            Say(T("why.busy"));
             return false;
         }
     }
@@ -437,7 +473,7 @@ public partial class MainWindow : Window
     {
         if (!ViewModel.HasResult || !MayExport(ViewModel.Picture) || !Copy(AsGraphic(ViewModel.BuildSvg()))) return;
         _limit?.Count(ViewModel.Picture);
-        Say("Copied. Paste it into Word, PowerPoint, Figma, Illustrator, Inkscape or Affinity.");
+        Say(T("export.copied"));
     }
 
     /// <summary>
@@ -476,7 +512,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException)
         {
-            Say("Could not export: " + ex.Message);
+            Say(T("export.failed"));
         }
     }
 
@@ -516,7 +552,7 @@ public partial class MainWindow : Window
                 ViewModel.LoadBitmap(picture, promised.Name);
             }, promised.Name);
         }
-        else Say("This picture did not arrive. Copy it there, and paste it here.");
+        else Say(T("why.browser"));
     }
 
     void OnKeyDown(object sender, KeyEventArgs e)
@@ -528,8 +564,14 @@ public partial class MainWindow : Window
         }
         if (e.Key == Key.F1 || (e.Key == Key.Escape && Welcome.IsOpen))
         {
-            if (e.Key == Key.F1) Welcome.Open(again: true);
+            if (e.Key == Key.F1 && !Guide.IsOpen) Welcome.Open();
             else Welcome.Close();
+            e.Handled = true;
+            return;
+        }
+        if (Guide.IsOpen && e.Key == Key.Escape && !Colors.IsOpen)
+        {
+            Guide.Close();
             e.Handled = true;
             return;
         }
@@ -580,6 +622,7 @@ public partial class MainWindow : Window
             case Key.Subtract or Key.OemMinus: View.ZoomBy(1 / 1.5); return true;
             case Key.Left or Key.Right when View.IsKeyboardFocused && View.Mode == ViewMode.Compare:
                 View.Split += key == Key.Left ? -0.02 : 0.02;
+                Guide.Did("compare");
                 return true;
             // on a button the space bar presses it
             case Key.Space when Keyboard.FocusedElement is not Control { Focusable: true } or Window:
@@ -588,7 +631,7 @@ public partial class MainWindow : Window
             default: return false;
         }
 
-        void Press(int mode) => ((RadioButton)Modes.Children[mode]).IsChecked = true;
+        void Press(int mode) => this.Press(Modes, mode);
     }
 
     void OnKeyUp(object sender, KeyEventArgs e)

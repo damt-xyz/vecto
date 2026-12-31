@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Vecto.App"
         Title="{Binding WindowTitle}"
-        Height="800" Width="1280" MinWidth="720" MinHeight="520"
+        Height="800" Width="1280" MinWidth="900" MinHeight="560"
         Background="{DynamicResource VBg}"
         Foreground="{DynamicResource VFg}"
         FontFamily="Inter, Segoe UI Variable, Segoe UI"
@@ -24,6 +24,7 @@
             <Setter Property="Width" Value="66"/>
             <Setter Property="Height" Value="50"/>
             <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="FlowDirection" Value="LeftToRight"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FocusVisualStyle" Value="{DynamicResource Focus}"/>
             <Setter Property="Template">
@@ -51,11 +52,11 @@
             <Border DockPanel.Dock="Top" Height="52" Background="{DynamicResource VSurface}"
                     BorderBrush="{DynamicResource VBorderSoft}" BorderThickness="0,0,0,1" Padding="12,0">
                 <Grid>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
-                        <Button Content="Open picture" Click="OnOpen" ToolTip="Ctrl + O" Margin="0,0,7,0"/>
-                        <Button Content="Paste" Click="OnPaste" ToolTip="Ctrl + V"/>
+                    <StackPanel x:Name="Openers" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Button Content="{DynamicResource T.app.open}" Click="OnOpen" ToolTip="{DynamicResource T.app.open.tip}" Margin="0,0,7,0"/>
+                        <Button Content="{DynamicResource T.app.paste}" Click="OnPaste" ToolTip="{DynamicResource T.app.paste.tip}"/>
                     </StackPanel>
-                    <Border VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <Border x:Name="ModesPart" VerticalAlignment="Center" HorizontalAlignment="Center">
                         <Border.Style>
                             <Style TargetType="Border" BasedOn="{StaticResource Bar}">
                                 <Setter Property="Visibility" Value="Collapsed"/>
@@ -67,27 +68,31 @@
                             </Style>
                         </Border.Style>
                         <StackPanel x:Name="Modes" Orientation="Horizontal">
-                            <RadioButton Style="{StaticResource BarPart}" Content="Compare" ToolTip="1" IsChecked="True" Checked="OnMode"/>
-                            <RadioButton Style="{StaticResource BarPart}" Content="Side by side" ToolTip="2" Checked="OnMode"/>
-                            <RadioButton Style="{StaticResource BarPart}" Content="Result" ToolTip="3" Checked="OnMode"/>
-                            <RadioButton Style="{StaticResource BarPart}" Content="Outlines" ToolTip="4" Checked="OnMode"/>
+                            <RadioButton Style="{StaticResource BarPart}" Content="{DynamicResource T.view.compare}" ToolTip="1" IsChecked="True" Checked="OnMode"/>
+                            <RadioButton Style="{StaticResource BarPart}" Content="{DynamicResource T.view.sides}" ToolTip="2" Checked="OnMode"/>
+                            <RadioButton Style="{StaticResource BarPart}" Content="{DynamicResource T.view.result}" ToolTip="3" Checked="OnMode"/>
+                            <RadioButton Style="{StaticResource BarPart}" Content="{DynamicResource T.view.outlines}" ToolTip="4" Checked="OnMode"/>
                         </StackPanel>
                     </Border>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
-                        <Button Style="{StaticResource IconButton}" Click="OnTheme" ToolTip="Light or dark" AutomationProperties.Name="Light or dark">
+                    <StackPanel x:Name="Others" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <Button x:Name="Tongue" Style="{StaticResource IconButton}" Click="OnLanguage" ToolTip="{DynamicResource T.app.language}" AutomationProperties.Name="{DynamicResource T.app.language}">
+                            <Path Style="{StaticResource Icon}" Width="18" Height="18" StrokeThickness="1.6"
+                                  Data="M21,12 A9,9 0 1 1 3,12 A9,9 0 1 1 21,12 M3,12 H21 M12,3 C6.8,8.5 6.8,15.5 12,21 M12,3 C17.2,8.5 17.2,15.5 12,21"/>
+                        </Button>
+                        <Button Style="{StaticResource IconButton}" Click="OnTheme" ToolTip="{DynamicResource T.app.look}" AutomationProperties.Name="{DynamicResource T.app.look}">
                             <Grid Width="18" Height="18">
                                 <Ellipse Stroke="{DynamicResource VFgMuted}" StrokeThickness="1.6"/>
                                 <Path Data="M 9 1 A 8 8 0 0 1 9 17 Z" Fill="{DynamicResource VFgMuted}"/>
                             </Grid>
                         </Button>
-                        <Button Style="{StaticResource IconButton}" Click="OnHelp" ToolTip="Help (F1)" AutomationProperties.Name="Help"
+                        <Button Style="{StaticResource IconButton}" Click="OnHelp" ToolTip="{DynamicResource T.app.help}" AutomationProperties.Name="{DynamicResource T.app.help}"
                                 Content="?" FontSize="16" FontWeight="SemiBold"/>
                     </StackPanel>
                 </Grid>
             </Border>
 
             <!-- read from top to bottom, ends with the export -->
-            <Border DockPanel.Dock="Right" Width="300" Background="{DynamicResource VSurface}"
+            <Border DockPanel.Dock="Right" Width="320" Background="{DynamicResource VSurface}"
                     BorderBrush="{DynamicResource VBorderSoft}" BorderThickness="1,0,0,0">
                 <Border.Style>
                     <Style TargetType="Border">
@@ -101,24 +106,24 @@
                 </Border.Style>
                 <DockPanel>
                     <Border DockPanel.Dock="Bottom" Padding="18,14,18,16" BorderBrush="{DynamicResource VBorderSoft}" BorderThickness="0,1,0,0">
-                        <StackPanel>
+                        <StackPanel x:Name="ExportPart">
                             <TextBlock Text="{Binding Facts}" Foreground="{DynamicResource VFgMuted}" FontSize="12" Margin="0,0,0,10"/>
                             <Border Style="{StaticResource Bar}" Margin="0,0,0,9">
                                 <UniformGrid x:Name="Formats" Rows="1">
-                                    <RadioButton Style="{StaticResource BarPart}" Padding="0,5" Content="SVG" IsChecked="True" Checked="OnFormat" AutomationProperties.HelpText="For drawing programs and the web"/>
-                                    <RadioButton Style="{StaticResource BarPart}" Padding="0,5" Content="PNG" Checked="OnFormat" AutomationProperties.HelpText="A picture"/>
-                                    <RadioButton Style="{StaticResource BarPart}" Padding="0,5" Content="PDF" Checked="OnFormat" AutomationProperties.HelpText="For printing"/>
-                                    <RadioButton Style="{StaticResource BarPart}" Padding="0,5" Content="EPS" Checked="OnFormat" AutomationProperties.HelpText="For print shops, cutters and older programs"/>
-                                    <RadioButton Style="{StaticResource BarPart}" Padding="0,5" Content="DXF" Checked="OnFormat" AutomationProperties.HelpText="For CAD programs"/>
+                                    <RadioButton Style="{StaticResource BarPart}" Padding="0,5" Content="SVG" IsChecked="True" Checked="OnFormat" AutomationProperties.HelpText="{DynamicResource T.format.svg}"/>
+                                    <RadioButton Style="{StaticResource BarPart}" Padding="0,5" Content="PNG" Checked="OnFormat" AutomationProperties.HelpText="{DynamicResource T.format.png}"/>
+                                    <RadioButton Style="{StaticResource BarPart}" Padding="0,5" Content="PDF" Checked="OnFormat" AutomationProperties.HelpText="{DynamicResource T.format.pdf}"/>
+                                    <RadioButton Style="{StaticResource BarPart}" Padding="0,5" Content="EPS" Checked="OnFormat" AutomationProperties.HelpText="{DynamicResource T.format.eps}"/>
+                                    <RadioButton Style="{StaticResource BarPart}" Padding="0,5" Content="DXF" Checked="OnFormat" AutomationProperties.HelpText="{DynamicResource T.format.dxf}"/>
                                 </UniformGrid>
                             </Border>
-                            <DockPanel Margin="0,0,0,9">
+                            <DockPanel x:Name="SizePart" Margin="0,0,0,9" FlowDirection="LeftToRight">
                                 <Border DockPanel.Dock="Right" Style="{StaticResource Bar}" Margin="8,0,0,0">
                                     <StackPanel Orientation="Horizontal">
-                                        <RadioButton Style="{StaticResource BarPart}" Padding="6,5" GroupName="Unit" Content="px" IsChecked="{Binding UnitIndex, Converter={StaticResource Is}, ConverterParameter=0}" AutomationProperties.Name="Pixels"/>
-                                        <RadioButton Style="{StaticResource BarPart}" Padding="6,5" GroupName="Unit" Content="mm" IsChecked="{Binding UnitIndex, Converter={StaticResource Is}, ConverterParameter=1}" AutomationProperties.Name="Millimeters"/>
-                                        <RadioButton Style="{StaticResource BarPart}" Padding="6,5" GroupName="Unit" Content="cm" IsChecked="{Binding UnitIndex, Converter={StaticResource Is}, ConverterParameter=2}" AutomationProperties.Name="Centimeters"/>
-                                        <RadioButton Style="{StaticResource BarPart}" Padding="6,5" GroupName="Unit" Content="in" IsChecked="{Binding UnitIndex, Converter={StaticResource Is}, ConverterParameter=3}" AutomationProperties.Name="Inches"/>
+                                        <RadioButton Style="{StaticResource BarPart}" Padding="6,5" GroupName="Unit" Content="px" IsChecked="{Binding UnitIndex, Converter={StaticResource Is}, ConverterParameter=0}" AutomationProperties.Name="{DynamicResource T.size.px}"/>
+                                        <RadioButton Style="{StaticResource BarPart}" Padding="6,5" GroupName="Unit" Content="mm" IsChecked="{Binding UnitIndex, Converter={StaticResource Is}, ConverterParameter=1}" AutomationProperties.Name="{DynamicResource T.size.mm}"/>
+                                        <RadioButton Style="{StaticResource BarPart}" Padding="6,5" GroupName="Unit" Content="cm" IsChecked="{Binding UnitIndex, Converter={StaticResource Is}, ConverterParameter=2}" AutomationProperties.Name="{DynamicResource T.size.cm}"/>
+                                        <RadioButton Style="{StaticResource BarPart}" Padding="6,5" GroupName="Unit" Content="in" IsChecked="{Binding UnitIndex, Converter={StaticResource Is}, ConverterParameter=3}" AutomationProperties.Name="{DynamicResource T.size.in}"/>
                                     </StackPanel>
                                 </Border>
                                 <Grid IsEnabled="{Binding HasResult}">
@@ -127,128 +132,133 @@
                                         <ColumnDefinition Width="16"/>
                                         <ColumnDefinition/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBox Text="{Binding WidthText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Width. The height follows." AutomationProperties.Name="Width" MaxLength="9"
+                                    <TextBox Text="{Binding WidthText, UpdateSourceTrigger=PropertyChanged}" ToolTip="{DynamicResource T.size.width.tip}" AutomationProperties.Name="{DynamicResource T.size.width}" MaxLength="9"
                                              GotKeyboardFocus="OnSizeFocus" LostKeyboardFocus="OnSizeDone" PreviewMouseLeftButtonDown="OnSizeClick"/>
                                     <TextBlock Grid.Column="1" Text="×" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource VFgMuted}"/>
-                                    <TextBox Grid.Column="2" Text="{Binding HeightText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Height. The width follows." AutomationProperties.Name="Height" MaxLength="9"
+                                    <TextBox Grid.Column="2" Text="{Binding HeightText, UpdateSourceTrigger=PropertyChanged}" ToolTip="{DynamicResource T.size.height.tip}" AutomationProperties.Name="{DynamicResource T.size.height}" MaxLength="9"
                                              GotKeyboardFocus="OnSizeFocus" LostKeyboardFocus="OnSizeDone" PreviewMouseLeftButtonDown="OnSizeClick"/>
                                 </Grid>
                             </DockPanel>
-                            <CheckBox x:Name="NoLines" Content="No light lines between shapes" IsChecked="{Binding Closed}" FontSize="12" Margin="0,1,0,11">
+                            <CheckBox x:Name="NoLines" Content="{DynamicResource T.seams}" IsChecked="{Binding Closed}" FontSize="12" Margin="0,1,0,11">
                                 <CheckBox.ToolTip>
-                                    <TextBlock MaxWidth="300" TextWrapping="Wrap" Text="Browsers and other programs show a hair-thin light line where two shapes meet. Vecto closes it with thin lines in the same color underneath. Leave this off for cutting machines: they would follow these lines."/>
+                                    <TextBlock MaxWidth="300" TextWrapping="Wrap" Text="{DynamicResource T.seams.tip}"/>
                                 </CheckBox.ToolTip>
                             </CheckBox>
                             <TextBlock x:Name="Pixels" FontSize="12" Foreground="{DynamicResource VFgMuted}" Margin="0,0,0,10" Visibility="Collapsed"/>
                             <DockPanel>
-                                <Button DockPanel.Dock="Right" Content="Copy" Click="OnCopySvg" IsEnabled="{Binding HasResult}" Height="42" Padding="15,0" Margin="8,0,0,0"
-                                        ToolTip="For Word, PowerPoint and drawing programs"/>
-                                <Button x:Name="Export" Content="Export SVG" Click="OnExport" IsEnabled="{Binding HasResult}" Height="42"
-                                        FontSize="15" Style="{StaticResource AccentButton}" ToolTip="Ctrl + S, or drag it into a folder or another program"
+                                <Button DockPanel.Dock="Right" Content="{DynamicResource T.export.copy}" Click="OnCopySvg" IsEnabled="{Binding HasResult}" Height="42" Padding="15,0" Margin="8,0,0,0"
+                                        ToolTip="{DynamicResource T.export.copy.tip}"/>
+                                <Button x:Name="Export" Click="OnExport" IsEnabled="{Binding HasResult}" Height="42"
+                                        FontSize="15" Style="{StaticResource AccentButton}" ToolTip="{DynamicResource T.export.tip}"
                                         PreviewMouseLeftButtonDown="OnExportDown" PreviewMouseMove="OnExportMove"/>
                             </DockPanel>
                             <Button Content="{Binding ExportAllText}" Click="OnExportAll" Height="36" FontSize="13" Margin="0,8,0,0"
-                                    ToolTip="With these settings, into a folder of your choice" Visibility="{Binding HasMany, Converter={StaticResource Shown}}"/>
+                                    ToolTip="{DynamicResource T.export.all.tip}" Visibility="{Binding HasMany, Converter={StaticResource Shown}}"/>
                             <DockPanel x:Name="Today" Margin="0,11,0,0" Visibility="Collapsed">
-                                <Button DockPanel.Dock="Right" Content="Get unlimited" Click="OnUnlimited" Style="{StaticResource LinkButton}"/>
-                                <TextBlock x:Name="LeftToday" FontSize="12" Foreground="{DynamicResource VFgMuted}" VerticalAlignment="Center"
-                                           ToolTip="Free: 3 different pictures a day. Exporting the same picture again does not count."/>
+                                <Button DockPanel.Dock="Right" Content="{DynamicResource T.limit.get}" Click="OnUnlimited" Style="{StaticResource LinkButton}"/>
+                                <TextBlock x:Name="LeftToday" FontSize="12" Foreground="{DynamicResource VFgMuted}" VerticalAlignment="Center"/>
                             </DockPanel>
                         </StackPanel>
                     </Border>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                         <StackPanel Margin="18,18,18,10">
-                            <TextBlock Text="What kind of picture is it?" Style="{StaticResource Heading}"/>
-                            <RadioButton Style="{StaticResource Tile}" GroupName="Kind" IsChecked="{Binding StyleIndex, Converter={StaticResource Is}, ConverterParameter=0}">
-                                <StackPanel Orientation="Horizontal">
-                                    <Path Style="{StaticResource Icon}" Data="M12,4 L13.8,8.9 L19,10.7 L13.8,12.500 L12,17.500 L10.2,12.500 L5,10.7 L10.2,8.9 Z M19,16 V20 M17,18 H21"/>
-                                    <TextBlock Text="Let Vecto decide" Margin="10,0,0,0" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </RadioButton>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition/>
-                                    <ColumnDefinition Width="7"/>
-                                    <ColumnDefinition/>
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition/>
-                                    <RowDefinition/>
-                                </Grid.RowDefinitions>
-                                <RadioButton Style="{StaticResource Tile}" GroupName="Kind" IsChecked="{Binding StyleIndex, Converter={StaticResource Is}, ConverterParameter=2}" ToolTip="Clean shapes with soft edges">
-                                    <StackPanel>
-                                        <Path Style="{StaticResource Icon}" HorizontalAlignment="Left" Data="M14.500,9 A5.500,5.500 0 1 1 3.500,9 A5.500,5.500 0 1 1 14.500,9 M13.500,12.500 L20,20.500 H8.500 L11,14.8"/>
-                                        <TextBlock Text="Logo, drawing" Margin="0,7,0,0"/>
+                            <StackPanel x:Name="KindPart">
+                                <TextBlock Text="{DynamicResource T.kind.title}" Style="{StaticResource Heading}"/>
+                                <RadioButton Style="{StaticResource Tile}" GroupName="Kind" IsChecked="{Binding StyleIndex, Converter={StaticResource Is}, ConverterParameter=0}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource Icon}" Data="M12,4 L13.8,8.9 L19,10.7 L13.8,12.500 L12,17.500 L10.2,12.500 L5,10.7 L10.2,8.9 Z M19,16 V20 M17,18 H21"/>
+                                        <TextBlock Text="{DynamicResource T.kind.auto}" Margin="10,0,0,0" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </RadioButton>
-                                <RadioButton Grid.Column="2" Style="{StaticResource Tile}" GroupName="Kind" IsChecked="{Binding StyleIndex, Converter={StaticResource Is}, ConverterParameter=1}" ToolTip="Every pixel stays a square">
-                                    <StackPanel>
-                                        <Path Style="{StaticResource Icon}" HorizontalAlignment="Left" Data="M4,8 H8 V4 H12 V8 H16 V4 H20 V12 H16 V16 H12 V20 H8 V16 H4 Z"/>
-                                        <TextBlock Text="Pixel art" Margin="0,7,0,0"/>
-                                    </StackPanel>
-                                </RadioButton>
-                                <RadioButton Grid.Row="1" Style="{StaticResource Tile}" GroupName="Kind" IsChecked="{Binding StyleIndex, Converter={StaticResource Is}, ConverterParameter=4}" ToolTip="Plans, technical drawings, patents: lines become lines">
-                                    <StackPanel>
-                                        <Path Style="{StaticResource Icon}" HorizontalAlignment="Left" Data="M4,20 L20,4 M4,20 H20 M4,20 V9 M20,20 V4 M9,20 V15"/>
-                                        <TextBlock Text="Line drawing" Margin="0,7,0,0"/>
-                                    </StackPanel>
-                                </RadioButton>
-                                <RadioButton Grid.Row="1" Grid.Column="2" Style="{StaticResource Tile}" GroupName="Kind" IsChecked="{Binding StyleIndex, Converter={StaticResource Is}, ConverterParameter=3}" ToolTip="Comes out like a poster">
-                                    <StackPanel>
-                                        <Path Style="{StaticResource Icon}" HorizontalAlignment="Left" Data="M3.500,5 H20.500 V19 H3.500 Z M10.7,10 A1.7,1.7 0 1 1 7.3,10 A1.7,1.7 0 1 1 10.7,10 M4,17 L9,13 L12.500,15.500 L16,11 L20.500,15.500"/>
-                                        <TextBlock Text="Photo" Margin="0,7,0,0"/>
-                                    </StackPanel>
-                                </RadioButton>
-                            </Grid>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="7"/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition/>
+                                        <RowDefinition/>
+                                    </Grid.RowDefinitions>
+                                    <RadioButton Style="{StaticResource Tile}" GroupName="Kind" IsChecked="{Binding StyleIndex, Converter={StaticResource Is}, ConverterParameter=2}" ToolTip="{DynamicResource T.kind.logo.tip}">
+                                        <StackPanel>
+                                            <Path Style="{StaticResource Icon}" HorizontalAlignment="Left" Data="M14.500,9 A5.500,5.500 0 1 1 3.500,9 A5.500,5.500 0 1 1 14.500,9 M13.500,12.500 L20,20.500 H8.500 L11,14.8"/>
+                                            <TextBlock Text="{DynamicResource T.kind.logo}" Margin="0,7,0,0"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton Grid.Column="2" Style="{StaticResource Tile}" GroupName="Kind" IsChecked="{Binding StyleIndex, Converter={StaticResource Is}, ConverterParameter=1}" ToolTip="{DynamicResource T.kind.pixel.tip}">
+                                        <StackPanel>
+                                            <Path Style="{StaticResource Icon}" HorizontalAlignment="Left" Data="M4,8 H8 V4 H12 V8 H16 V4 H20 V12 H16 V16 H12 V20 H8 V16 H4 Z"/>
+                                            <TextBlock Text="{DynamicResource T.kind.pixel}" Margin="0,7,0,0"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton Grid.Row="1" Style="{StaticResource Tile}" GroupName="Kind" IsChecked="{Binding StyleIndex, Converter={StaticResource Is}, ConverterParameter=4}" ToolTip="{DynamicResource T.kind.lines.tip}">
+                                        <StackPanel>
+                                            <Path Style="{StaticResource Icon}" HorizontalAlignment="Left" Data="M4,20 L20,4 M4,20 H20 M4,20 V9 M20,20 V4 M9,20 V15"/>
+                                            <TextBlock Text="{DynamicResource T.kind.lines}" Margin="0,7,0,0"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton Grid.Row="1" Grid.Column="2" Style="{StaticResource Tile}" GroupName="Kind" IsChecked="{Binding StyleIndex, Converter={StaticResource Is}, ConverterParameter=3}" ToolTip="{DynamicResource T.kind.photo.tip}">
+                                        <StackPanel>
+                                            <Path Style="{StaticResource Icon}" HorizontalAlignment="Left" Data="M3.500,5 H20.500 V19 H3.500 Z M10.7,10 A1.7,1.7 0 1 1 7.3,10 A1.7,1.7 0 1 1 10.7,10 M4,17 L9,13 L12.500,15.500 L16,11 L20.500,15.500"/>
+                                            <TextBlock Text="{DynamicResource T.kind.photo}" Margin="0,7,0,0"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                </Grid>
 
-                            <TextBlock Text="Detail" Style="{StaticResource Heading}" Margin="0,15,0,8"/>
-                            <Border Style="{StaticResource Bar}">
-                                <UniformGrid Rows="1">
-                                    <RadioButton Style="{StaticResource BarPart}" GroupName="Detail" Content="Simple" IsChecked="{Binding DetailIndex, Converter={StaticResource Is}, ConverterParameter=0}"/>
-                                    <RadioButton Style="{StaticResource BarPart}" GroupName="Detail" Content="Balanced" IsChecked="{Binding DetailIndex, Converter={StaticResource Is}, ConverterParameter=1}"/>
-                                    <RadioButton Style="{StaticResource BarPart}" GroupName="Detail" Content="Fine" IsChecked="{Binding DetailIndex, Converter={StaticResource Is}, ConverterParameter=2}"/>
-                                </UniformGrid>
-                            </Border>
+                                <TextBlock Text="{DynamicResource T.detail.title}" Style="{StaticResource Heading}" Margin="0,15,0,8"/>
+                                <Border Style="{StaticResource Bar}">
+                                    <UniformGrid Rows="1">
+                                        <RadioButton Style="{StaticResource BarPart}" Padding="2,5" GroupName="Detail" Content="{DynamicResource T.detail.simple}" IsChecked="{Binding DetailIndex, Converter={StaticResource Is}, ConverterParameter=0}"/>
+                                        <RadioButton Style="{StaticResource BarPart}" Padding="2,5" GroupName="Detail" Content="{DynamicResource T.detail.balanced}" IsChecked="{Binding DetailIndex, Converter={StaticResource Is}, ConverterParameter=1}"/>
+                                        <RadioButton Style="{StaticResource BarPart}" Padding="2,5" GroupName="Detail" Content="{DynamicResource T.detail.fine}" IsChecked="{Binding DetailIndex, Converter={StaticResource Is}, ConverterParameter=2}"/>
+                                    </UniformGrid>
+                                </Border>
 
-                            <DockPanel Margin="0,22,0,9">
-                                <CheckBox DockPanel.Dock="Right" Content="Automatic" IsChecked="{Binding AutoColors}" Foreground="{DynamicResource VFgMuted}"/>
-                                <TextBlock Text="Colors" Style="{StaticResource Heading}" Margin="0"/>
-                            </DockPanel>
-                            <DockPanel Margin="0,0,0,10" Visibility="{Binding ManualColors, Converter={StaticResource Shown}}">
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding ColorCountText}" MinWidth="26" TextAlignment="Right"
-                                           Foreground="{DynamicResource VFgMuted}" VerticalAlignment="Center"/>
-                                <Slider Minimum="2" Maximum="32" Value="{Binding ColorCount}" IsSnapToTickEnabled="True" TickFrequency="1"
-                                        SmallChange="1" LargeChange="1" AutomationProperties.Name="Number of colors"/>
-                            </DockPanel>
-                            <ItemsControl ItemsSource="{Binding Swatches}" Margin="0,0,-5,0" AutomationProperties.Name="Colors of the drawing">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel/>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Button Style="{StaticResource Swatch}" Background="{Binding Brush}" Margin="0,0,5,5" Click="OnSwatch" MouseEnter="OnSwatchEnter"
-                                                MouseLeave="OnSwatchLeave" ToolTip="{Binding Tooltip}" AutomationProperties.Name="{Binding Hex}"/>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <TextBlock Text="Click a color, or an area in the picture, to change or remove it." TextWrapping="Wrap" FontSize="12"
-                                       Foreground="{DynamicResource VFgFaint}" Margin="0,4,0,0"/>
-                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding CanUndo, Converter={StaticResource Shown}}">
-                                <Button Content="Undo" Click="OnUndo" ToolTip="Ctrl + Z" Margin="0,0,7,0"/>
-                                <Button Content="Original colors" Click="OnOriginalColors"/>
                             </StackPanel>
+                            <StackPanel x:Name="ColorsPart" Margin="0,22,0,0">
+                                <DockPanel Margin="0,0,0,9">
+                                    <CheckBox DockPanel.Dock="Right" Content="{DynamicResource T.colors.auto}" IsChecked="{Binding AutoColors}" Foreground="{DynamicResource VFgMuted}"/>
+                                    <TextBlock Text="{DynamicResource T.colors.title}" Style="{StaticResource Heading}" Margin="0"/>
+                                </DockPanel>
+                                <DockPanel Margin="0,0,0,10" Visibility="{Binding ManualColors, Converter={StaticResource Shown}}">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding ColorCountText}" MinWidth="26" TextAlignment="Right"
+                                               Foreground="{DynamicResource VFgMuted}" VerticalAlignment="Center"/>
+                                    <Slider Minimum="2" Maximum="32" Value="{Binding ColorCount}" IsSnapToTickEnabled="True" TickFrequency="1"
+                                            SmallChange="1" LargeChange="1" AutomationProperties.Name="{DynamicResource T.colors.count}"/>
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding Swatches}" Margin="0,0,-5,0" AutomationProperties.Name="{DynamicResource T.colors.list}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource Swatch}" Background="{Binding Brush}" Margin="0,0,5,5" Click="OnSwatch" MouseEnter="OnSwatchEnter"
+                                                    MouseLeave="OnSwatchLeave" ToolTip="{Binding Tooltip}" AutomationProperties.Name="{Binding Hex}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{DynamicResource T.colors.hint}" TextWrapping="Wrap" FontSize="12"
+                                           Foreground="{DynamicResource VFgFaint}" Margin="0,4,0,0"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding CanUndo, Converter={StaticResource Shown}}">
+                                    <Button Content="{DynamicResource T.colors.undo}" Click="OnUndo" ToolTip="{DynamicResource T.colors.undo.tip}" Margin="0,0,7,0"/>
+                                    <Button Content="{DynamicResource T.colors.original}" Click="OnOriginalColors"/>
+                                </StackPanel>
 
-                            <TextBlock Text="Background" Style="{StaticResource Heading}" Margin="0,22,0,9"/>
-                            <CheckBox Content="Make it transparent" IsChecked="{Binding NoBackground}" IsEnabled="{Binding HasBackground}"
-                                      ToolTipService.ShowOnDisabled="True" ToolTip="For pictures with one color along most of the edge"/>
-                            <CheckBox Content="{Binding InsideText}" IsChecked="{Binding InsideToo}" Margin="23,9,0,0"
-                                      ToolTip="The same color inside the drawing, for example the hole of an O"
-                                      Visibility="{Binding OffersInside, Converter={StaticResource Shown}}"/>
-                            <CheckBox Content="Cut off the empty edge" IsChecked="{Binding Trim}" Margin="0,9,0,0"
-                                      ToolTip="The file ends where the drawing ends. The size below is then the size of the drawing itself."
-                                      Visibility="{Binding HasEmptyEdge, Converter={StaticResource Shown}}"/>
+                            </StackPanel>
+                            <StackPanel x:Name="GroundPart" Margin="0,22,0,0">
+                                <TextBlock Text="{DynamicResource T.ground.title}" Style="{StaticResource Heading}" Margin="0,0,0,9"/>
+                                <CheckBox Content="{DynamicResource T.ground.clear}" IsChecked="{Binding NoBackground}" IsEnabled="{Binding HasBackground}"
+                                          ToolTipService.ShowOnDisabled="True" ToolTip="{DynamicResource T.ground.clear.tip}"/>
+                                <CheckBox Content="{Binding InsideText}" IsChecked="{Binding InsideToo}" Margin="23,9,0,0"
+                                          ToolTip="{DynamicResource T.ground.inside.tip}"
+                                          Visibility="{Binding OffersInside, Converter={StaticResource Shown}}"/>
+                                <CheckBox Content="{DynamicResource T.ground.trim}" IsChecked="{Binding Trim}" Margin="0,9,0,0"
+                                          ToolTip="{DynamicResource T.ground.trim.tip}"
+                                          Visibility="{Binding HasEmptyEdge, Converter={StaticResource Shown}}"/>
+                            </StackPanel>
                             <Border CornerRadius="10" Background="{DynamicResource VSurfaceAlt}" Padding="12,10" Margin="0,18,0,4">
                                 <Border.Style>
                                     <Style TargetType="Border">
@@ -261,7 +271,7 @@
                                 </Border.Style>
                                 <StackPanel>
                                     <TextBlock Text="{Binding Tip}" TextWrapping="Wrap" FontSize="12" LineHeight="17"/>
-                                    <Button Content="Use Line drawing" Click="OnUseLines" HorizontalAlignment="Left" Margin="0,9,0,2"
+                                    <Button Content="{DynamicResource T.hint.lines.use}" Click="OnUseLines" HorizontalAlignment="Left" Margin="0,9,0,2"
                                             Visibility="{Binding OffersLines, Converter={StaticResource Shown}}"/>
                                 </StackPanel>
                             </Border>
@@ -271,23 +281,23 @@
             </Border>
 
             <Grid>
-                <local:PictureView x:Name="View" AutomationProperties.Name="Original and drawing"/>
+                <local:PictureView x:Name="View" FlowDirection="LeftToRight" AutomationProperties.Name="{DynamicResource T.view.both}"/>
                 <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="14" CornerRadius="10" Style="{x:Null}"
                         Background="{DynamicResource VSurface}" BorderBrush="{DynamicResource VBorder}" BorderThickness="1"
                         Visibility="{Binding HasImage, Converter={StaticResource Shown}}">
                     <StackPanel Orientation="Horizontal">
-                        <Button Style="{StaticResource IconButton}" Content="−" FontSize="16" Click="OnZoomOut" ToolTip="Zoom out (−)" AutomationProperties.Name="Zoom out"/>
-                        <Button x:Name="Percent" Style="{StaticResource IconButton}" Width="58" Content="100%" Click="OnZoomFit" ToolTip="Fit to window (0)"/>
-                        <Button Style="{StaticResource IconButton}" Content="+" FontSize="16" Click="OnZoomIn" ToolTip="Zoom in (+)" AutomationProperties.Name="Zoom in"/>
+                        <Button Style="{StaticResource IconButton}" Content="−" FontSize="16" Click="OnZoomOut" ToolTip="{DynamicResource T.view.out}" AutomationProperties.Name="{DynamicResource T.view.out}"/>
+                        <Button x:Name="Percent" Style="{StaticResource IconButton}" Width="58" Content="100%" Click="OnZoomFit" ToolTip="{DynamicResource T.view.fit}"/>
+                        <Button Style="{StaticResource IconButton}" Content="+" FontSize="16" Click="OnZoomIn" ToolTip="{DynamicResource T.view.in}" AutomationProperties.Name="{DynamicResource T.view.in}"/>
                     </StackPanel>
                 </Border>
                 <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14" CornerRadius="10"
                         Background="{DynamicResource VSurface}" BorderBrush="{DynamicResource VBorder}" BorderThickness="1"
                         Visibility="{Binding HasMany, Converter={StaticResource Shown}}">
                     <StackPanel Orientation="Horizontal">
-                        <Button Style="{StaticResource IconButton}" Content="‹" FontSize="19" Click="OnPrevious" ToolTip="Previous picture (Page up)" AutomationProperties.Name="Previous picture"/>
+                        <Button Style="{StaticResource IconButton}" Content="‹" FontSize="19" Click="OnPrevious" ToolTip="{DynamicResource T.view.previous}" AutomationProperties.Name="{DynamicResource T.view.previous}"/>
                         <TextBlock Text="{Binding PlaceText}" VerticalAlignment="Center" TextAlignment="Center" MinWidth="58" Foreground="{DynamicResource VFgMuted}"/>
-                        <Button Style="{StaticResource IconButton}" Content="›" FontSize="19" Click="OnNext" ToolTip="Next picture (Page down)" AutomationProperties.Name="Next picture"/>
+                        <Button Style="{StaticResource IconButton}" Content="›" FontSize="19" Click="OnNext" ToolTip="{DynamicResource T.view.next}" AutomationProperties.Name="{DynamicResource T.view.next}"/>
                     </StackPanel>
                 </Border>
                 <Border x:Name="Busy" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,20" Width="260" CornerRadius="12" Padding="14,10,14,13"
@@ -321,12 +331,12 @@
                             <DockPanel Margin="48,44">
                                 <Image Source="Examples/mark.png" Width="146" Height="146" Margin="0,0,38,0" RenderOptions.BitmapScalingMode="HighQuality"/>
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Drop pictures here" FontSize="26" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                    <TextBlock Text="{DynamicResource T.start.title}" FontSize="26" FontWeight="SemiBold" Margin="0,0,0,6"/>
                                     <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="21" Foreground="{DynamicResource VFgMuted}" Margin="0,0,0,20"
-                                               Text="Vecto turns them into clean drawings that stay sharp at any size. Best with logos, icons, flat pictures and line drawings."/>
+                                               Text="{DynamicResource T.start.body}"/>
                                     <StackPanel Orientation="Horizontal">
-                                        <Button Content="Choose files" Click="OnOpen" Style="{StaticResource AccentButton}" FontSize="14" Padding="16,8" Margin="0,0,8,0"/>
-                                        <Button Content="Paste" Click="OnPaste" FontSize="14" Padding="16,8"/>
+                                        <Button Content="{DynamicResource T.start.choose}" Click="OnOpen" Style="{StaticResource AccentButton}" FontSize="14" Padding="16,8" Margin="0,0,8,0"/>
+                                        <Button Content="{DynamicResource T.app.paste}" Click="OnPaste" FontSize="14" Padding="16,8"/>
                                     </StackPanel>
                                 </StackPanel>
                             </DockPanel>
@@ -335,14 +345,14 @@
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                 <Path Style="{StaticResource Icon}" Width="16" Height="16" Stroke="{DynamicResource VFgMuted}"
                                       Data="M7,11 H17 A2,2 0 0 1 19,13 V18 A2,2 0 0 1 17,20 H7 A2,2 0 0 1 5,18 V13 A2,2 0 0 1 7,11 Z M8,11 V8 A4,4 0 0 1 16,8 V11"/>
-                                <TextBlock Text="Your picture stays on this computer" Margin="8,0,0,0" Foreground="{DynamicResource VFgMuted}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{DynamicResource T.start.private}" Margin="8,0,0,0" Foreground="{DynamicResource VFgMuted}" VerticalAlignment="Center"/>
                             </StackPanel>
-                            <TextBlock Text="Or try one:" Foreground="{DynamicResource VFgMuted}" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                            <StackPanel x:Name="Tries" Orientation="Horizontal">
-                                <Button Style="{StaticResource Example}" Tag="Examples/sunset.png" Click="OnExample" AutomationProperties.Name="sunset"/>
-                                <Button Style="{StaticResource Example}" Tag="Examples/logo.png" Click="OnExample" AutomationProperties.Name="logo"/>
-                                <Button Style="{StaticResource Example}" Tag="Examples/heart.png" Click="OnExample" AutomationProperties.Name="heart"/>
-                                <Button Style="{StaticResource Example}" Tag="Examples/house.png" Click="OnExample" AutomationProperties.Name="house"/>
+                            <TextBlock Text="{DynamicResource T.start.try}" Foreground="{DynamicResource VFgMuted}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                            <StackPanel x:Name="Tries" Orientation="Horizontal" HorizontalAlignment="Left">
+                                <Button Style="{StaticResource Example}" Tag="Examples/sunset.png" Click="OnExample" AutomationProperties.Name="{DynamicResource T.start.sunset}" ToolTip="{DynamicResource T.start.sunset}"/>
+                                <Button Style="{StaticResource Example}" Tag="Examples/logo.png" Click="OnExample" AutomationProperties.Name="{DynamicResource T.start.logo}" ToolTip="{DynamicResource T.start.logo}"/>
+                                <Button Style="{StaticResource Example}" Tag="Examples/heart.png" Click="OnExample" AutomationProperties.Name="{DynamicResource T.start.heart}" ToolTip="{DynamicResource T.start.heart}"/>
+                                <Button Style="{StaticResource Example}" Tag="Examples/house.png" Click="OnExample" AutomationProperties.Name="{DynamicResource T.start.house}" ToolTip="{DynamicResource T.start.house}"/>
                             </StackPanel>
                         </DockPanel>
                     </StackPanel>
@@ -357,5 +367,7 @@
         <local:ManyPanel x:Name="Many"/>
         <local:OfferPanel x:Name="Offers"/>
         <local:ColorPanel x:Name="Colors"/>
+        <local:Tour x:Name="Guide"/>
+        <local:LanguagePanel x:Name="Tongues"/>
     </Grid>
 </Window>

@@ -25,6 +25,30 @@
 
   <Resources>
     <Resource Language="en-us" />
+    <Resource Language="de-de" />
+    <Resource Language="es-es" />
+    <Resource Language="fr-fr" />
+    <Resource Language="it-it" />
+    <Resource Language="pt-br" />
+    <Resource Language="nl-nl" />
+    <Resource Language="pl-pl" />
+    <Resource Language="cs-cz" />
+    <Resource Language="sk-sk" />
+    <Resource Language="sr-latn-rs" />
+    <Resource Language="hr-hr" />
+    <Resource Language="sl-si" />
+    <Resource Language="mk-mk" />
+    <Resource Language="bg-bg" />
+    <Resource Language="sq-al" />
+    <Resource Language="ro-ro" />
+    <Resource Language="el-gr" />
+    <Resource Language="tr-tr" />
+    <Resource Language="ru-ru" />
+    <Resource Language="uk-ua" />
+    <Resource Language="ar-sa" />
+    <Resource Language="ja-jp" />
+    <Resource Language="zh-hans" />
+    <Resource Language="ko-kr" />
   </Resources>
 
   <Applications>
