@@ -10,6 +10,6 @@ Paste this to start a new lead session:
 > Show me something visible early, with before and after pictures on real images. **CAD work is on the back burner** — it
 > used a lot of resources for a long time with no clear result. Do not spend on it unless I ask.
 >
-> The v0.4.5 must-haves are first-run onboarding and a single window. The 15-day trial is off; the Store version has 10 free pictures a day instead.
+> The v0.4.5 must-haves are first-run onboarding and a single window. The 15-day trial is off; the Store version has 3 free pictures a day instead.
 >
 > Rules: plan, delegate to workers where the project uses them, check their output yourself, and get an independent review before merging. Pull requests into `dev`; never `main` or a release without my explicit request. Keep updates short and in plain language.

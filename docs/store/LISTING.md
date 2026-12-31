@@ -25,7 +25,7 @@ What you can do:
 
 What it costs:
 
-• Free: every feature, and 10 different pictures a day to export, for as long as you
+• Free: every feature, and 3 different pictures a day to export, for as long as you
   like. Choose "Free trial" on this page; it does not run out
 • Unlimited exports: buy Vecto once, or subscribe by the month inside the app
   (renews every month until you cancel in your Microsoft account)
@@ -49,7 +49,7 @@ source; paying for it on the Store directly supports development.
 ## Short description (optional, ~270 chars — shows near the top of the listing)
 Turn PNG and JPG images into clean, editable SVG vectors — true lines and
 exact circles, no gaps between shapes, live comparison. Runs on your computer.
-Free for 10 pictures a day; unlimited once or by the month.
+Free for 3 pictures a day; unlimited once or by the month.
 
 ## Product features (optional — up to 20 short bullets, one per row)
 - PNG, JPG, BMP or GIF in — clean SVG out
@@ -59,7 +59,7 @@ Free for 10 pictures a day; unlimited once or by the month.
 - Automatic or manual color count
 - Export SVG, PNG, PDF or DXF, or copy to clipboard
 - Works offline — nothing is uploaded
-- Free for 10 pictures a day, without an end
+- Free for 3 pictures a day, without an end
 
 ## What's new in this version
 Version 0.4.3 — cleaner traces
@@ -112,7 +112,7 @@ Optional 16:9 hero image: vecto-hero-art-16x9-no-text.
 No violence, no user content, no data collection → rates EVERYONE / 3+ everywhere.
 
 ## Pricing & availability
-The app: **$29 USD** base price (lifetime; later $49) · **free trial: Unlimited** · public. Plus one add-on, the monthly
+The app: **$29.99 USD** base price (lifetime) · **free trial: Unlimited** · public. Plus one add-on, the monthly
 subscription at **$3.99 USD**. Step by step in [SUBMISSION.md](SUBMISSION.md#4-pricing-and-availability).
 Set the single base price and let the Store auto-localize it to comparable local price
 points across all markets (€7.99, £6.99, etc.) — no per-market/PPP overrides; sanity-check
@@ -125,6 +125,6 @@ Desktop image-to-vector tracer (win32 full trust). Tracing is fully offline; onl
 Store interface of Windows (Windows.Services.Store) is asked for the licence and prices.
 To test: open any PNG or JPG (Open picture, paste, or drag & drop, or one of the four
 examples on the start page); pull the divider to compare; "Export SVG" writes the file.
-With a trial licence, 10 different pictures a day can be exported (the examples do not
+With a trial licence, 3 different pictures a day can be exported (the examples do not
 count). The line under the export button shows how many are left, and "Get unlimited"
 opens the two purchase options: the full app, and the monthly subscription add-on.

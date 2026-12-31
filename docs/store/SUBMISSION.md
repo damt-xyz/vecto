@@ -68,7 +68,7 @@ controlled-substance/gambling references. Result: **rated for everyone (3+/E)** 
 ## 4. Pricing and availability
 | Field | Value |
 |-------|-------|
-| Base price | **$29 USD**: this is the lifetime purchase (planned: $49 later) |
+| Base price | **$29.99 USD**: this is the lifetime purchase |
 | Free trial | **Unlimited**: this is the free version. Not "15 days": then Windows would refuse to start Vecto after them |
 | Market pricing | Set the base once; the Store auto-localizes to comparable local tiers. No per-market/PPP overrides — the free GitHub build covers anyone priced out. Review US/EU/UK/CA/AU in the conversion table before publishing. |
 | Markets | **All markets** |
@@ -83,7 +83,7 @@ The Store edition (`build.ps1 -Store`, code in `Vecto.App/Shops/Store.cs`) asks 
 | Licence | Vecto |
 |---|---|
 | app bought, at whatever price and whenever | unlimited. **Everyone who has already paid is in this group**, nothing has to be moved |
-| trial, no subscription | 10 different pictures a day |
+| trial, no subscription | 3 different pictures a day |
 | trial and a running subscription | unlimited |
 | Windows cannot tell | unlimited: nobody who has paid may be held up |
 
@@ -119,8 +119,8 @@ the trial (counter, both offers with prices), a purchase of the subscription, an
 only the package differs: the lifetime price shown is the one the app has at that moment, and a trial must be switched on.
 To try the window without the Store, build with `-p:Shop=Pretend`.
 
-Do not show a crossed-out "$49" next to $29 while nobody has ever paid $49: Store policy 10.8.7 forbids invented discounts.
-When the price goes up, the app needs no change.
+Do not show a crossed-out higher price that nobody has ever paid: Store policy 10.8.7 forbids invented discounts.
+When the price goes up one day, the app needs no change.
 
 ## 5. System requirements — the real numbers
 In Partner Center these live under Properties → "Minimum hardware" / "Recommended hardware"
