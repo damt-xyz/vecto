@@ -1,3 +1,5 @@
+> **History.** The current state is in [HANDOFF.md](HANDOFF.md).
+
 # STATUS — Vecto (release, Store and CAD facts; snapshot 2026-11-04, engine and CAD notes updated 2026-12-28)
 
 Release, Store and packaging facts, and the CAD measurements. The current state of the code is in
