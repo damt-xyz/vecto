@@ -2,7 +2,7 @@
 
 ## Reading ritual (start of every session)
 1. AGENTS.md — this file
-2. docs/ai/START_HERE.md — orientation; follow its links as the task needs
+2. docs/ai/HANDOFF.md — where things stand, what comes next, how to work with the maintainer. All of it.
 
 ## Navigation — find code without crawling files
 - Structure / "where is X?", callers, call paths → CodeGraph (`codegraph_explore` or
@@ -14,20 +14,22 @@
 
 ## Where things are
 - `engine/` — the tracing engine, Rust, no third-party crates. Everything that decides what a drawing looks like.
-- `Vecto.Core` — picture and drawing types, SVG/PDF/DXF writers, `NativeEngine.cs` (the door to the engine).
+- `Vecto.Core` — picture and drawing types, SVG/PDF/EPS/DXF writers, `NativeEngine.cs` (the door to the engine).
 - `Vecto.App` (WPF), `Vecto.Cli`, `Vecto.Tests`.
 
 ## docs/ai/ map
 | File | Owns |
 |------|------|
-| START_HERE.md | Orientation, current priority, how to run |
-| STATUS.md | Point-in-time snapshot: what's live, store, next steps, known issues |
+| HANDOFF.md | Where things stand, next steps, build and test, known weak spots |
+| NEXT_AGENT.md | The first message for a new AI session |
+| STATUS.md | Old release and CAD facts, history only |
 | ALGORITHM_INDEX.md | Pipeline stage → algorithm → parameters → code anchor |
 | DECISIONS.md | Durable "why" choices |
 | GOTCHAS.md | Build/run/env traps, licensing constraints |
 
 ## Workflow
 - Plan → implement → build → test → summarize in one go. Milestone-sized steps.
+- `bash tools/dev/check.sh` runs everything below at once (Windows, Git Bash).
 - Every change: `dotnet build -c Release` must stay at 0 warnings / 0 errors (TreatWarningsAsErrors is on; it
   builds the engine too), `dotnet test` green, and in `engine/` `cargo test --release` and
   `cargo clippy --release --all-targets -- -D warnings`, plus a CHANGELOG.md entry.
@@ -46,7 +48,7 @@
 - CHANGELOG.md = what shipped (the session log; don't make a second one).
 - Update DECISIONS.md on a durable choice; ALGORITHM_INDEX.md when a pipeline stage,
   algorithm, or tuning parameter changes.
-- Keep START_HERE's "current priority" in sync with ROADMAP.md.
+- Bring HANDOFF.md up to date when a piece of work is finished.
 
 ## License & Contributor License Agreement (CLA)
 

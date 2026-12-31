@@ -1,104 +1,140 @@
-# Handoff — 2026-12-29
+# Handoff: read this first
 
-Current state for the next person or AI agent.
+Written on 2026-12-31 for whoever continues, a person or an AI of any make. Everything you need to start is on this page;
+links lead to details. When you finish a piece of work, bring this page up to date.
 
-## State
+## 1. What Vecto is
 
-- **The tracing engine is Rust now** and merged into `dev`. It lives in `engine/`; C# keeps the app, the command line, the
-  picture and drawing types, the SVG/PDF/DXF writers and `NativeEngine.cs`, the door to the engine. The C# engine is deleted.
-- **Merged into `dev` on 2026-12-29** with the maintainer's yes: pull requests #7 to #11 and #13 to #19. `main` and releases
-  are untouched; the last release is v0.4.4.
-- **Open:** only #12 `feat/web-engine` (the engine in a web page), an experiment without a decision.
-- Checks on the merged state: Release build 0 warnings / 0 errors, 441 .NET tests, the app's self-test. Windows and Linux
-  passed in CI for #18 and #19. The Mac checks did not all run there (GitHub had no Mac free): look at the run on `dev`.
-  Not run: the CAD quality matrix, the Python CAD tools' tests.
-  Not tried: the real Store (licence, prices, purchases), touch, screen readers, several monitors, Windows 10.
+A Windows app that turns a picture (PNG, JPG, PDF …) into a drawing made of shapes (SVG, PDF, EPS, DXF, large PNG). Two
+neighbouring shapes always share exactly the same border, so there are no gaps. There is also a command-line tool.
 
-## What changed for users (all unreleased, see CHANGELOG)
+| Folder | What it is |
+|---|---|
+| `engine/` | The tracing engine, Rust, no foreign packages. Everything that decides how a drawing looks. |
+| `Vecto.Core/` | Picture and drawing types, the SVG/PDF/EPS/DXF writers, sizes, colour changes, the door to the engine (`NativeEngine.cs`). C#. |
+| `Vecto.App/` | The Windows app (WPF). Texts in 25 languages in `Texts/`, the tour in `Tour.xaml` and `MainWindow.Tour.cs`, the daily limit in `DailyLimit.cs`, the shops in `Shops/`. |
+| `Vecto.Cli/` | The command line, `vecto`. |
+| `Vecto.Tests/` | The .NET tests. |
+| `site/` | The website https://vecto.damt.xyz/. It publishes itself from the branch `main`. |
+| `docs/store/` | Everything for the Microsoft Store: texts and pictures in 25 languages, every field of the form. |
 
-Colours come out as they are in the picture, up to 32 of them on automatic; thin lines no longer vanish; logos with
-smoothed edges get fewer shapes; large pictures trace two to three times faster than in
-0.4.4, small ones about as fast (the often quoted 7.7 s for 12 megapixels was the C# engine of `feat/gradient-fills`,
-not a release); small text is readable and gradients are real gradients. In the app: a new look, one window, change, join
-or remove colours, transparent background, several pictures at once, phone photos upright, line drawings.
-A slow PDF no longer replaces a newer picture, and `vecto render` / `vecto bench` refuse to write over their
-input.
+## 2. Where things stand
 
-## Decisions
+- **Released:** v0.4.4 (2026-10-15), on GitHub and in the Microsoft Store. Users have only this one.
+- **Finished, but not released:** everything in the branch `dev`. All of it is tested and merged; no pull request waits except
+  #12, an experiment with Vecto in a web page. The full list is "Unreleased" in the [changelog](../../CHANGELOG.md). In short:
+  a new, faster engine; true colours, gradients, fine lines and small text; a new look; 25 languages; a tour; changing and
+  removing colours; transparent background; real sizes in mm; many pictures at once; technical drawings; EPS, WebP, TIFF.
+- **`main`** is still the old state. That is on purpose: see the rules.
 
-- **The engine moves to Rust**, chosen by the maintainer on 2026-12-28; improvements go into the Rust engine. See
-  DECISIONS.
-- **10 free pictures a day** in the Store version, unlimited for $3.99 a month or $29.99 once (maintainer,
-  2026-12-30). Replaces the 15-day trial. Built (`DailyLimit.cs`, `Shops/`, `OfferPanel`), not yet tried with the real Store;
-  the steps are in `docs/store/SUBMISSION.md` section 4. The texts on the website and in the README go live with `main`: merge
-  them there only when the Store has changed.
-- Work goes through pull requests into `dev`, merged with a merge commit once CI passes. `main` and releases only on the maintainer's explicit request.
+## 3. What to do next: the release
 
-- **25 languages** (maintainer, 2026-12-30: "top 15 + Balkan + Czech and Slovak"): wave 1 of the roadmap and Arabic. Bosnian Windows
-  gets Croatian, traditional Chinese gets English. Texts are written by AI and not yet read by native speakers.
-- **The Store page** is built like Eqho's (maintainer, 2026-12-30): texts and pictures in 25 languages, `docs/store/LISTING.md`. To be
-  imported with `docs/store/fill.py`; not tried with the real Partner Center.
-- **The tour runs in the real window** (maintainer, 2026-12-30: "interactive, not a static click through"). See DECISIONS.
+The maintainer agreed that this comes next. In this order; **you** is the AI, **maintainer** is the person who owns Vecto.
 
-## Next (maintainer, 2026-12-29)
+1. **Maintainer:** use the app for a while, and read the texts in the languages they speak. They were written by an AI, and no
+   native speaker has read them. Corrections go into `Vecto.App/Texts/<language>.json` and `docs/store/listing/<language>.md`.
+2. **You:** move from .NET 8 to .NET 10, in a pull request of its own. .NET 8 has had no security updates since November 2026.
+   Places: the four `.csproj` files, `global.json`, `.github/workflows/ci.yml`, `tools/dev/check.sh`, and `net8.0` in the docs.
+   The drawings must stay byte-identical (CI compares them). The .NET 10 SDK has to be installed first.
+3. **You:** look at what happens with huge or broken pictures (20,000 pixels on a side, a damaged PDF, little memory). The app
+   should say what is wrong in plain words and never close. Fix what does not.
+4. **You:** prepare version 0.4.5: the number in `Directory.Build.props`, `engine/Cargo.toml` and `engine/Cargo.lock`; the
+   changelog's "Unreleased" becomes "v0.4.5" with a date and is shortened to what users notice; new pictures of the app in
+   `assets/readme/` (see "Pictures of the app" below).
+5. **You:** build the packages, in Windows PowerShell: `packaging\windows\build.ps1` for the free downloads, and again with
+   `-Store` for the Store. The three names it asks for are in [SUBMISSION.md](../store/SUBMISSION.md), "Product identity".
+   The command line for Linux and macOS comes from the workflow "Command-line builds" on GitHub.
+6. **Maintainer, with your help:** the Microsoft Store. [SUBMISSION.md, section 4](../store/SUBMISSION.md#4-pricing-and-availability)
+   has every step: first the monthly subscription as an add-on, then a test with a *package flight*, then the real submission
+   with new package, prices and texts together. **The buying has never been tried with the real Store.** All 25 Store pages can
+   be imported at once: [LISTING.md](../store/LISTING.md). The page that is live now promises a command-line tool that the
+   Store version does not have; the new texts correct that.
+7. **When the Store shows the new version, and the maintainer says yes:** merge `dev` into `main` (this publishes the website),
+   tag `v0.4.5`, and make the GitHub release with the files of step 5. Not earlier: the website already names the new prices.
 
-"Make the app better, add features, make the engine cleaner and faster" (2026-12-30). Real sizes are done (`Sizing.cs`). The web
-version waits; the maintainer chose the app first. More languages: ROADMAP v0.4.6.
+After that, in no fixed order: the website in more languages; an answer to issue #1 (technical drawings) once the release is
+out; the web version (#12), for which the maintainer has not decided anything; the weak spots in section 7.
 
-## Priorities (maintainer, 2026-12-07)
+## 4. Decisions of the maintainer
 
-**First: the main tracer's quality.**
+- **Price:** 10 different pictures a day free, for ever. Unlimited for $3.99 a month or $29.99 once. Looking and trying settings
+  never count. Whoever bought Vecto before stays unlimited. The version on GitHub is free and has no limit.
+- **The number 10 is in many places:** `DailyLimit.Free`, all guides, the website, 25 Store pages. Eight languages also change the
+  words after it. `TextsTests` finds Store pages that were forgotten.
+- **Languages:** the 15 big ones, the Balkan languages, Czech and Slovak. Serbian in Latin letters only; Bosnian Windows gets
+  Croatian. No flags: a language is not a country. How to change or add one: [translations.md](../development/translations.md).
+- **Words:** plain and true, as if for a five-year-old. A *picture* goes in, a *drawing* comes out. No GitHub addresses and no
+  names of competitors in the Store.
+- **Licence:** AGPL-3.0-only. The reasons for everything technical are in [DECISIONS.md](DECISIONS.md).
 
-1. **Better small text in JPEGs** — done 2026-12-27 (`smalltext.rs`, see ALGORITHM_INDEX 5a and DECISIONS).
-2. **Real gradient fills** — done 2026-12-27 (`fades.rs`, see ALGORITHM_INDEX 2c and DECISIONS). The store
-   listing, website and README still say gradients become bands: update them with the release that ships this.
-3. **Truer colours** — done 2026-12-28 (`palette.rs`, see ALGORITHM_INDEX 3 and DECISIONS).
+## 5. How to work with the maintainer
 
-Known weak spots, none scheduled:
+- They are not a programmer. Write short messages in plain words. Say what changed for users, not which files.
+- Show things: before-and-after pictures, a program to try. Say honestly what was not tested.
+- **Never without a clear yes:** merge a pull request, touch `main`, release, change the Store or the website, spend money, write
+  to other people. Never sign the contributor agreement (CLA) for them.
+- Everything new goes through a pull request into `dev`, merged with a merge commit when all checks are green.
+- Commits are made as `damt.xyz and contributors <dev@damt.xyz>` (`git config user.email` in the clone). An AI adds a
+  `Co-Authored-By:` line of its own.
 
-- hard pixel lines (no soft edges) keep their place, but on a slope they are thinner than they look, and waver a little;
-- a gradient under film grain or dithering (about 2 levels of noise and more) is taken for a photo and comes out as bands;
-- the last crumbs of memory: when a thread's stack cannot grow, the system still ends the program. Seen only within a
-  few megabytes of the limit, and rarely;
-- a screenshot in front of a grainy gradient gets many small shapes;
-- soft shadows, cone-shaped and layered fades, gradient lettering in JPEGs come out as bands;
-- text under about 12 px, tilted text and text on photos; a word can still break in strongly compressed JPEGs;
-- thin light lines between shapes are closed with lines underneath (`Seams.cs`, 2026-12-30), on by default for the screen and
-  off for real sizes, because cutting machines follow every line. Programs that do not know `non-scaling-stroke` can still
-  show some light when the drawing is much reduced.
+## 6. Build, test, look
 
-**Technical drawings** are wanted again (maintainer, 2026-12-29). `feat/line-drawings` finds lines, arcs, circles and
-dashes in the grey picture first. Known weak spots there: ellipses and free curves become several arcs; dashed circles
-stay single dashes; a thick line under about eight widths long beside a solid can stay filled; pages full of text take
-3 to 5 seconds for 10 megapixels. Measure with `tools/line_drawings` and look at real scans, not only at the numbers.
+You need Windows, the .NET SDK, Rust 1.88+ and Git Bash. `cargo` may be installed without being found: it is in `~/.cargo/bin`.
 
-Measure tracing changes on real JPEG inputs before and after, and show the pictures side by side.
+```bash
+dotnet build -c Release            # everything, the engine too; must end with 0 warnings
+bash tools/dev/check.sh            # build and ALL tests; must end with "ALL GOOD"
+Vecto.App/bin/Release/net8.0-windows/Vecto.exe                                  # the app
+Vecto.Cli/bin/Release/net8.0/vecto.exe trace picture.png -o drawing.svg --check   # the command line
+```
 
-## Other work (when the maintainer asks)
+- **To try the daily limit and the purchase window:** `dotnet run --project Vecto.App -c Release -p:Shop=Pretend`. A made-up shop,
+  nothing is sold.
+- **One file to hand to the maintainer:** `dotnet publish Vecto.App -c Release -r win-x64 --self-contained true
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o some/folder`
+- **Pictures of the app:** set the environment variables `VECTO_LANGUAGES=en,de` and `VECTO_PICTURES=C:\some\folder`, then start
+  `Vecto.exe --smoke`. It saves every step of the tour, and `en-app-light.png` and `en-app-dark.png` in double size.
+- **After every change of the engine:** `python tools/dev/compare.py <old vecto.exe> <new vecto.exe> <folder> <pictures>` on at
+  least thirty different pictures, JPEGs among them, and look at the pictures it makes. For line drawings also
+  [`tools/line_drawings`](../../tools/line_drawings/README.md): 712 of 714 lines found is the mark to keep.
 
-- v0.4.5 must-haves: first-run onboarding, and one running window that receives files.
-- Test the Store edition in a package flight, then change over (`docs/store/SUBMISSION.md`).
-- Release builds: run `packaging/windows/build.ps1` for Windows and the "Command-line builds" workflow for the
-  command line on all systems.
-- Before a release: input size limits, and the move to .NET 10 (.NET 8 is out of support since November 2026).
+**Rules the code lives by**
 
-Open question for the maintainer: when the next release happens, do the CAD, PDF and DXF features already on `dev`
-ship (marked experimental) or stay hidden?
+- The same picture gives the same bytes on every system and with any number of threads. In the engine: only `+ - * /` and
+  `sqrt`, everything else from `math.rs`; never the order of a hash map. CI compares Windows, Linux and both Macs.
+- Zero warnings. No new package without a very good reason; the engine has none at all.
+- A text people can see is never written into the code. It goes into `Texts/en.json` and into the 24 other languages.
+- Every change gets a line in the changelog, in the words of a user.
 
-## Evidence limits
+**Traps that cost time**
 
-The figures for technical drawings (99 % found, 98 % as one clean stroke) come from three drawings made by a program, each clean and with scan noise. On real scans the result was only looked at, not measured.
+- A build that failed leaves the old programs in place, and the tests then check those. Test only after a good build.
+- `Vecto.exe` has no console. `--smoke` answers with its exit code (0 is good) and writes the reason to
+  `%TEMP%\vecto-smoke-error.log`. Two self-tests at the same time need different `TEMP` folders.
+- A Mac check on GitHub that "failed" after 20 minutes without a log never ran: there was no free Mac. `gh run rerun <run> --failed`.
+- `vecto render` does not draw stroked lines. For a picture of a line drawing use `vecto trace … -o picture.png`.
+- More in [GOTCHAS.md](GOTCHAS.md).
 
-## Known issues from review (not filed yet)
+## 7. What is not known or not good yet
 
-- A folder holding only case-inverted names (`a.png`, `A.PNG`) is refused (fails safe).
-- `tools/cad_reference/diagnostics.py`: rows with no stroke count as grader disagreements; a possible Markdown formatting crash when viewport disagreement is missing; "straightness" listed for every multi-segment stroke; "best covering" may name a stroke with zero coverage.
+**Never tried:** buying in the real Store; importing the Store pages; the EPS in Illustrator; a real cutting machine; dragging a
+picture out of a real browser by hand (the self-test plays the browser); touch, screen readers, several monitors, Windows 10.
 
-## Traps
+**Known weak spots of the drawings:**
 
-- Run Windows tools from WSL as `timeout 900 dotnet.exe … > log 2>&1 < /dev/null`; an agent shell once stalled on `dotnet.exe`.
-- The Windows .NET runtime cannot follow Linux symlinks. To test Linux behaviour (symlinks, case-sensitive folders), publish with `-r linux-x64 --self-contained true` and run the binary natively, keeping the whole output folder (it carries the native PDF library).
-- To compare two versions of the engine on many pictures, use `engine/examples/parity.rs`: it runs a list of raw
-  pictures and prints counts and a fingerprint per trace. The scripts and pictures used for the figures here
-  (`vecto-bench`) are on the maintainer's computer, not in the repository.
-- See `GOTCHAS.md` for build, Rust, licensing and push notes.
+- soft shadows, cone-shaped fades and fades with film grain come out as bands of colour;
+- text under about 12 pixels, tilted text and text on photos can lose its shape;
+- lines without soft edges on a slope come out a little thin and waver;
+- line drawings: ellipses become several arcs, dashed circles stay single dashes, thick short lines at a solid can stay filled,
+  pages full of text take 3 to 5 seconds;
+- when Windows has almost no memory left (a few megabytes), the program can still close.
+
+## 8. Where to read more
+
+| Question | Page |
+|---|---|
+| How does the engine work, step by step? | [ALGORITHM_INDEX.md](ALGORITHM_INDEX.md) |
+| Why is it built this way? | [DECISIONS.md](DECISIONS.md) |
+| What can go wrong when building? | [GOTCHAS.md](GOTCHAS.md) |
+| What is planned? | [ROADMAP.md](../../ROADMAP.md) |
+| Old release and CAD facts | [STATUS.md](STATUS.md), history only |
