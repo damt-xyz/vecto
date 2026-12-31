@@ -1,0 +1,2 @@
+# scripts for bash do not run with Windows line ends
+*.sh text eol=lf

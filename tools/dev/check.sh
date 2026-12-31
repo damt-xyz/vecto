@@ -1,5 +1,5 @@
 #!/bin/bash
-# tools/dev/check.sh: everything a change has to pass before a pull request. For Git Bash on Windows; two to four minutes.
+# tools/dev/check.sh: everything a change has to pass before a pull request. For Git Bash on Windows; about a minute and a half, the first time four.
 # Ends with "ALL GOOD" and code 0, or shows what is wrong and ends with code 1.
 cd "$(dirname "$0")/../.." || exit 1
 export PATH="$PATH:$HOME/.cargo/bin"

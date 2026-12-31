@@ -83,7 +83,7 @@ You need Windows, the .NET SDK, Rust 1.88+ and Git Bash. `cargo` may be installe
 
 ```bash
 dotnet build -c Release            # everything, the engine too; must end with 0 warnings
-bash tools/dev/check.sh            # build and ALL tests; must end with "ALL GOOD"
+bash tools/dev/check.sh            # build and ALL tests; must end with "ALL GOOD" (1.5 minutes; the first time 4)
 Vecto.App/bin/Release/net8.0-windows/Vecto.exe                                  # the app
 Vecto.Cli/bin/Release/net8.0/vecto.exe trace picture.png -o drawing.svg --check   # the command line
 ```
