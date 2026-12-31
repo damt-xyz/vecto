@@ -439,7 +439,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             if (load != _loads) return;
             Work = null;
-            Say("Could not open the PDF: " + ex.Message);
+            Say(PictureFiles.WhyNot(ex, path));
         }
     }
 

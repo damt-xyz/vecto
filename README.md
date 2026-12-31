@@ -90,7 +90,7 @@ and scans. Smooth gradients, photos and small text are not its strength. Use the
 ## Contributing
 
 - Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
-- The tracing engine is written in Rust and lives in `engine/`; the app, the command-line tool and the PDF and DXF
+- The tracing engine is written in Rust and lives in `engine/`; the app, the command-line tool and the PDF, EPS and DXF
   writers are C#.
 - The build must stay at 0 warnings, `dotnet test` and `cargo test` must pass, and engine changes are checked with
   `vecto trace --check` and `vecto bench` before and after.

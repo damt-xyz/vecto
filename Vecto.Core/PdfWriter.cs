@@ -17,10 +17,17 @@ public static class PdfWriter
     /// <param name="closed">Closes the light lines between shapes with thin lines under them (<see cref="Seams"/>).</param>
     public static void Write(VectorDocument doc, string path, bool closed = false) => File.WriteAllBytes(path, Write(doc, closed));
 
-    public static byte[] Write(VectorDocument doc, bool closed = false)
+    /// <summary>Points on the page for one unit of the drawing.</summary>
+    internal static double Scale(VectorDocument doc) =>
+        doc.Size is not { } size ? 1 : size.Unit == LengthUnit.Pixel ? size.PerPixel : size.PerPixel / Sizing.PerInch(size.Unit) * 72;
+
+    internal static List<int> Gradients(VectorDocument doc) => Enumerable.Range(0, doc.Palette.Count).Where(i => doc.Palette[i].Gradient != null).ToList();
+
+    /// <summary>The drawing itself; <see cref="EpsWriter"/> teaches PostScript the same operators.</summary>
+    internal static string Content(VectorDocument doc, bool closed)
     {
         var content = new StringBuilder(1 << 16);
-        double scale = doc.Size is not { } size ? 1 : size.Unit == LengthUnit.Pixel ? size.PerPixel : size.PerPixel / Sizing.PerInch(size.Unit) * 72;
+        double scale = Scale(doc);
         if (scale != 1) content.Append(N(scale)).Append(" 0 0 ").Append(N(scale)).Append(" 0 0 cm\n");
         if (closed && Seams.Of(doc) is { Count: > 0 } seams)
         {
@@ -62,10 +69,15 @@ public static class PdfWriter
             content.Append("S\n");
             if (dashed) content.Append("[] 0 d\n");
         }
+        return content.ToString();
+    }
 
-        var stream = Compress(Encoding.Latin1.GetBytes(content.ToString()));
+    public static byte[] Write(VectorDocument doc, bool closed = false)
+    {
+        double scale = Scale(doc);
+        var stream = Compress(Encoding.Latin1.GetBytes(Content(doc, closed)));
         using var pdf = new MemoryStream();
-        var gradients = Enumerable.Range(0, doc.Palette.Count).Where(i => doc.Palette[i].Gradient != null).ToList();
+        var gradients = Gradients(doc);
         var resources = gradients.Count == 0 ? "<< >>"
             : "<< /Pattern << " + string.Concat(gradients.Select((g, k) => FormattableString.Invariant($"/{PatternName(g)} {5 + k} 0 R "))) + ">> >>";
         var offsets = new long[4 + gradients.Count];
@@ -92,7 +104,7 @@ public static class PdfWriter
         return pdf.ToArray();
     }
 
-    static string PatternName(int paletteIndex) => "P" + (paletteIndex + 1).ToString(CultureInfo.InvariantCulture);
+    internal static string PatternName(int paletteIndex) => "P" + (paletteIndex + 1).ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
     /// A gradient as an axial or radial shading pattern. Coordinates are the image's own; the
@@ -100,6 +112,12 @@ public static class PdfWriter
     /// the scaled drawing.
     /// </summary>
     static string Pattern(Gradient g, double height, double scale)
+    {
+        var (shading, matrix) = Shading(g, height, scale);
+        return $"<< /Type /Pattern /PatternType 2 /Matrix {matrix} /Shading {shading} >>";
+    }
+
+    internal static (string Shading, string Matrix) Shading(Gradient g, double height, double scale)
     {
         static string Rgb(Rgba32 c) => $"{C(c.R)} {C(c.G)} {C(c.B)}";
         // the function covers offsets 0-1: constant up to the first stop and beyond the last
@@ -112,7 +130,7 @@ public static class PdfWriter
         var (matrix, coords, type) = g.Radial
             ? ($"{N(g.RadiusX * scale)} 0 0 {N(-g.RadiusY * scale)} {N(g.Start.X * scale)} {N((height - g.Start.Y) * scale)}", "0 0 0 0 0 1", 3)
             : ($"{N(scale)} 0 0 {N(-scale)} 0 {N(height * scale)}", $"{N(g.Start.X)} {N(g.Start.Y)} {N(g.End.X)} {N(g.End.Y)}", 2);
-        return $"<< /Type /Pattern /PatternType 2 /Matrix [{matrix}] /Shading << /ShadingType {type.ToString(CultureInfo.InvariantCulture)} /ColorSpace /DeviceRGB /Coords [{coords}] /Extend [true true] /Function {function} >> >>";
+        return ($"<< /ShadingType {type.ToString(CultureInfo.InvariantCulture)} /ColorSpace /DeviceRGB /Coords [{coords}] /Extend [true true] /Function {function} >>", $"[{matrix}]");
     }
 
     /// <summary>One loop as one subpath: move, line/curve operators, close. y is flipped
@@ -170,7 +188,7 @@ public static class PdfWriter
         if (closed) sb.Append("h\n");
     }
 
-    static string N(double v) => v.ToString("0.######", CultureInfo.InvariantCulture);
+    internal static string N(double v) => v.ToString("0.######", CultureInfo.InvariantCulture);
 
     static string D(double v) => v.ToString("0.00", CultureInfo.InvariantCulture);
 

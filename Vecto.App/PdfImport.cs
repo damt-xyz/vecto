@@ -17,8 +17,15 @@ internal static class PdfImport
     /// <summary>Fixed render DPI — the CLI's default; scanned drawings need the resolution.</summary>
     public const int Dpi = 600;
 
-    /// <summary>Pages that would rasterize to more than this on a side are rejected (pathological MediaBox guard).</summary>
+    /// <summary>A page that would get larger than this on a side, for example a plan on A0, is drawn with fewer dots per inch.</summary>
     public const int MaxSidePx = 16000;
+    const int LargePageSidePx = 12000;
+
+    internal static int DpiFor(double widthPt, double heightPt)
+    {
+        double side = Math.Max(widthPt, heightPt) / 72;
+        return side * Dpi <= MaxSidePx ? Dpi : Math.Max(1, (int)(LargePageSidePx / side));
+    }
 
     /// <summary>
     /// A PDF of several pages is several pictures: each page goes by the name of the file with <c>?</c> and its number
@@ -48,9 +55,8 @@ internal static class PdfImport
     }
 
     /// <summary>
-    /// Rasterizes a page at <see cref="Dpi"/>. Page size comes from PDFium in points (1/72");
-    /// a page that would exceed <see cref="MaxSidePx"/> on a side is rejected. Throws on any
-    /// failure — the caller shows the message in the status line and keeps the current image.
+    /// Rasterizes a page. Its size comes from PDFium in points (1/72"). Throws on any failure: the caller says so and
+    /// keeps the picture before it.
     /// </summary>
     public static RasterImage Load(string picture)
     {
@@ -60,12 +66,7 @@ internal static class PdfImport
         if (number < 1 || number > sizes.Count)
             throw new ArgumentException($"{Path.GetFileName(path)}: PDF has {(sizes.Count == 0 ? "no pages" : "no page " + number)}");
         var size = sizes[number - 1];
-        int w = (int)Math.Ceiling(size.Width * Dpi / 72.0);
-        int h = (int)Math.Ceiling(size.Height * Dpi / 72.0);
-        if (w > MaxSidePx || h > MaxSidePx)
-            throw new ArgumentException(FormattableString.Invariant(
-                $"{Path.GetFileName(path)}: page {number} would rasterize to {w}x{h} px at {Dpi} DPI (cap is {MaxSidePx} px per side)"));
-        var options = new RenderOptions(Dpi)
+        var options = new RenderOptions(DpiFor(size.Width, size.Height))
         {
             // no Images flag => PDFium renders with RENDER_NO_SMOOTHIMAGE; text and vector
             // paths keep their anti-aliasing so vector PDFs still rasterize cleanly
